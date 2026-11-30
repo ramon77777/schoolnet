@@ -5,6 +5,10 @@ import { getAdminSchools, getActiveSchoolAdmins } from "@/features/schools/lib/s
 import { filterSchoolsForLocalAdmin } from "@/features/schools/lib/schoolPedagogyOverview";
 import { getSchoolGradeConfiguration } from "@/features/schools/lib/schoolGradeConfigurationApi";
 import { type SchoolGradeConfig } from "@/features/schools/lib/schoolGradeConfigurationModel";
+import { readOfficialSubjectCatalog } from "@/features/schools/lib/schoolOfficialSubjectCatalogApi";
+import {
+  officialClassesForYear, officialSubjectOptions, type OfficialSubjectCatalog,
+} from "@/features/schools/lib/schoolOfficialSubjectCatalogModel";
 import {
   readOfficialCurriculum, readOfficialGeneralPreview,
   saveOfficialCurriculum, approveOfficialCurriculum, officialGeneralActivationPending,
@@ -40,6 +44,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const [schoolId, setSchoolId] = useState("");
   const [schoolsError, setSchoolsError] = useState<string | null>(null);
   const [config, setConfig] = useState<SchoolGradeConfig | null>(null);
+  const [academicCatalog, setAcademicCatalog] = useState<OfficialSubjectCatalog | null>(null);
   const [configFor, setConfigFor] = useState("");
   const [configState, setConfigState] = useState<LoadState>("idle");
   const [revision, setRevision] = useState(0);
@@ -92,15 +97,20 @@ export default function LocalSchoolOfficialGeneralAverages() {
     if (!allowed || !selectedSchoolId || !configKey) return;
     let cancelled = false;
     const schoolIdToLoad = selectedSchoolId;
-    void getSchoolGradeConfiguration(schoolIdToLoad)
-      .then((value) => {
-        if (cancelled) return;
-        setConfig(value); setConfigFor(configKey); setConfigState("ready");
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setConfig(null); setConfigFor(configKey); setConfigState("error");
-      });
+    // Both sources must load successfully: the C.3-A grade configuration covers
+    // teacher assignments, while the official academic catalogue does NOT.
+    void Promise.all([
+      getSchoolGradeConfiguration(schoolIdToLoad),
+      readOfficialSubjectCatalog(schoolIdToLoad),
+    ]).then(([value, catalog]) => {
+      if (cancelled) return;
+      setConfig(value); setAcademicCatalog(catalog);
+      setConfigFor(configKey); setConfigState("ready");
+    }).catch(() => {
+      if (cancelled) return;
+      setConfig(null); setAcademicCatalog(null);
+      setConfigFor(configKey); setConfigState("error");
+    });
     return () => { cancelled = true; };
   }, [allowed, selectedSchoolId, configKey]);
 
@@ -108,12 +118,15 @@ export default function LocalSchoolOfficialGeneralAverages() {
     configState === "ready" && config?.schoolId === selectedSchool?.id ? config : null;
   const activeYearId = currentConfig?.years.some((year) => year.id === yearId)
     ? yearId : currentConfig?.years[0]?.id ?? "";
+  const currentAcademicCatalog = currentConfig && academicCatalog?.schoolId === selectedSchoolId
+    ? academicCatalog : null;
   const yearSubjects = useMemo(() => currentConfig?.subjects
     .filter((subject) => subject.schoolYearId === activeYearId) ?? [],
     [currentConfig, activeYearId]);
-  const classes = useMemo(() => [...new Map(yearSubjects.map((subject) =>
-    [subject.classId, { id: subject.classId, name: subject.className }])).values()]
-    .sort((a, b) => a.name.localeCompare(b.name, "fr")), [yearSubjects]);
+  // An official school class exists even when its teachers have not been assigned.
+  const classes = useMemo(() => currentAcademicCatalog
+    ? officialClassesForYear(currentAcademicCatalog, activeYearId) : [],
+    [currentAcademicCatalog, activeYearId]);
   const activeClassId = classes.some((item) => item.id === classId)
     ? classId : classes[0]?.id ?? "";
   const periods = useMemo(() => currentConfig?.periods
@@ -123,7 +136,11 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const activePeriodId = periods.some((item) => item.id === periodId)
     ? periodId : periods[0]?.id ?? "";
   const selectedPeriod = periods.find((p) => p.id === activePeriodId) ?? null;
-  const availableSubjects = yearSubjects.filter((subject) => subject.classId === activeClassId);
+  // Academic subjects are global catalog entries, NOT teacher assignment records.
+  // The assignment state is display-only; it never defines mandatory subjects.
+  const availableSubjects = useMemo(() => currentAcademicCatalog
+    ? officialSubjectOptions(currentAcademicCatalog, activeClassId, yearSubjects) : [],
+    [currentAcademicCatalog, activeClassId, yearSubjects]);
   const reviewKey = selectedSchool && activeYearId && activeClassId && activePeriodId
     ? [ownerKey, selectedSchool.id, activeYearId, activeClassId, activePeriodId,
       revision].join("|") : "";
@@ -300,7 +317,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
             onChange={(event) => {
               setClassId(event.target.value); setPeriodId(""); changeContext();
             }}>
-            {!classes.length && <option value="">Aucune classe avec matière active</option>}
+            {!classes.length && <option value="">Aucune classe officielle pour cette année</option>}
             {classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
@@ -331,7 +348,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
           Configuration scolaire indisponible. Vérifiez vos habilitations et les RPC existantes.
         </p>}
       {currentConfig && !classes.length && <p role="status" className="text-sm text-amber-800">
-        Aucune classe avec matière affectée pour cette année. Vérifiez les affectations officielles.
+        Aucune classe officielle pour cette année. Vérifiez les classes de l'établissement.
       </p>}
       {currentConfig && !periods.length && <p role="status" className="text-sm text-amber-800">
         Aucune période configurée. Utilisez « Périodes et coefficients » pour créer une période.
@@ -415,23 +432,43 @@ export default function LocalSchoolOfficialGeneralAverages() {
           className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
           <h3 className="font-bold text-slate-900">Matières proposées pour cette classe</h3>
           <p className="text-xs text-slate-600">
-            Choisissez 1 à 60 matières. Une modification des matières invalide toute approbation antérieure.
+            Choisissez 1 à 60 matières officielles pour cette classe. Ce référentiel est
+            indépendant des enseignants affectés. Une modification invalide toute approbation antérieure.
           </p>
           {missingAvailable && <p role="alert" className="text-sm text-amber-900">
-            Certaines matières déjà enregistrées ne figurent plus dans les affectations actives.
-            Vérifiez-les avant de remplacer la liste afin d'éviter une suppression involontaire.
+            Certaines matières déjà enregistrées ne figurent plus dans le référentiel académique actif.
+            Vérifiez-les avec l'administration SCHOOLNET avant de remplacer la liste.
+          </p>}
+          <p className="text-xs text-slate-700">
+            {availableSubjects.length} matière(s) dans le référentiel académique SCHOOLNET.
+            Une matière peut être retenue même sans enseignant affecté ; elle restera
+            sans moyenne calculable jusqu'à ce que ses coefficients et évaluations soient prêts.
+          </p>
+          {availableSubjects.length <= 1 && <p role="status"
+            className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Référentiel académique restreint : vérifiez le programme réel de la classe.
+            Les matières absentes doivent être ajoutées explicitement par le
+            Super Administrateur SCHOOLNET dans « Matières académiques ».
+            Ne validez pas un programme incomplet.
           </p>}
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {availableSubjects.map((subject) =>
               <label key={subject.subjectId}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-indigo-600"
-                  checked={draftSubjectIds.includes(subject.subjectId)}
-                  disabled={busy || missingAvailable}
-                  onChange={(event) => setDraftSubjectIds((old) =>
-                    event.target.checked ? [...old, subject.subjectId] :
-                      old.filter((value) => value !== subject.subjectId))}/>
-                {subject.subjectName}
+                className="flex cursor-pointer flex-col gap-1 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                <span className="flex items-center gap-3">
+                  <input type="checkbox" className="h-4 w-4 accent-indigo-600"
+                    checked={draftSubjectIds.includes(subject.subjectId)}
+                    disabled={busy || missingAvailable}
+                    onChange={(event) => setDraftSubjectIds((old) =>
+                      event.target.checked ? [...old, subject.subjectId] :
+                        old.filter((value) => value !== subject.subjectId))}/>
+                  <span className="font-semibold">{subject.subjectName}</span>
+                </span>
+                <span className={"pl-7 text-xs " +
+                  (subject.teacherAssigned ? "text-emerald-700" : "text-amber-800")}>
+                  {subject.teacherAssigned ? "Enseignant affecté" :
+                    "Enseignant non affecté — configuration à compléter"}
+                </span>
               </label>)}
           </div>
           <button type="button" className="sn-btn-primary" onClick={saveCurriculum}
