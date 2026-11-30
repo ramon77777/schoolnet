@@ -190,7 +190,8 @@ export async function downloadS4D8LabPdf(
   if(hex!==doc.pdfSha256)throw new Error("Échec de l'intégrité SHA-256 du PDF.");
   return new Blob([bytes],{type:"application/pdf"});
 }
-export function s4d8LabError(_error:unknown):string {
+export function s4d8LabError(error:unknown):string {
+  void error; // Deliberately never disclose SQL errors or private paths to the browser.
   // No underlying SQL response or private file path in a browser error.
   return "Action impossible ou droits modifiés. Actualisez la liste et vérifiez le laboratoire local.";
 }
