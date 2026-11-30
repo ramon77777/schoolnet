@@ -12,7 +12,7 @@ export type SchoolAttendanceOverview = {
 const classFields = ["classId","className","schoolYearId","closedSessions",
   "unfinishedSessions","cancelledSessions","presentMarks","absentMarks",
   "lateMarks","lastClosedOn"];
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const record=(v:unknown):v is Record<string,unknown> =>
   v!==null&&typeof v==="object"&&!Array.isArray(v);
 const natural=(v:unknown):v is number =>
