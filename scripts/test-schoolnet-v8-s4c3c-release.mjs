@@ -99,9 +99,14 @@ test("V8 C3C: private SQL and grants never publish or rewrite submitted marks", 
   assert.doesNotMatch(kernel,/\b(INSERT|UPDATE|DELETE)\s+(INTO\s+|FROM\s+)?public\.(assessment_submissions|report_cards)/i);
 });
 
-test("V8 C3C: main migrations untouched and realistic test stack is strictly localhost", () => {
+test("V8 C3C: production SQL migration is archived once, and real JWT test stack stays localhost", () => {
   const migrations = readdirSync(new URL("../supabase/migrations/",import.meta.url));
-  assert.equal(migrations.filter((x)=>/s4c3c|v8_s4c3c|general_averages/i.test(x)).length,0);
+  const official = migrations.filter((x)=>/schoolnet_v8_s4c3c_official_general_averages_20261130/i.test(x));
+  assert.deepEqual(official,["20261130091246_schoolnet_v8_s4c3c_official_general_averages_20261130.sql"]);
+  const installed = read("supabase/migrations/" + official[0]);
+  assert.match(installed,/CREATE TABLE schoolnet_private\.school_official_curricula/);
+  assert.match(installed,/CREATE FUNCTION public\.schoolnet_school_official_general_averages/);
+  assert.doesNotMatch(installed,/\bDROP\s+(TABLE|SCHEMA|FUNCTION)\b|\bTRUNCATE\b/i);
   const ci=read(".github/workflows/schoolnet-v8-s4c3c-release-ci.yml");
   assert.match(ci,/supabase start/);
   assert.match(ci,/supabase stop --no-backup/);
