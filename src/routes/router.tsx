@@ -28,6 +28,7 @@ import LocalSchoolPedagogy from "@/features/schools/pages/LocalSchoolPedagogy";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
 import LocalSchoolOfficialGeneralAverages from "@/features/schools/pages/LocalSchoolOfficialGeneralAverages";
+import LocalSchoolAcademicSubjects from "@/features/schools/pages/LocalSchoolAcademicSubjects";
 import LocalSchoolCourses from "@/features/schools/pages/LocalSchoolCourses";
 import AdminAverages from "@/features/admin/pages/AdminAverages";
 import AdminPublicSite from "@/features/admin/pages/AdminPublicSite";
@@ -414,6 +415,7 @@ export const router = createBrowserRouter([
               { path: "school/pedagogy", element: <LocalSchoolPedagogy /> },
               { path: "school/courses", element: <LocalSchoolCourses /> },
                { path: "school/assessments", element: <LocalSchoolAssessmentSupervision /> },
+              { path: "school/academic-subjects", element: <LocalSchoolAcademicSubjects /> },
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
                { path: "school/official-general-averages", element: <LocalSchoolOfficialGeneralAverages /> },
             ],
