@@ -16,6 +16,7 @@ import AdminClasses from "../features/admin/pages/AdminClasses";
 import AdminContent from "../features/admin/pages/AdminContent";
 import AdminSettings from "../features/admin/pages/AdminSettings";
 import AdminSchoolYears from "@/features/admin/pages/AdminSchoolYears";
+import AdminAcademicSubjects from "@/features/admin/pages/AdminAcademicSubjects";
 import AdminSchools from "@/features/admin/pages/AdminSchools";
 import AdminSchoolInvitations from "@/features/admin/pages/AdminSchoolInvitations";
 import LocalSchoolDashboard from "@/features/schools/pages/LocalSchoolDashboard";
@@ -434,7 +435,8 @@ export const router = createBrowserRouter([
               { path: "admin/attendance", element: <AdminAttendance />, },
               { path: "admin/timetable",  element: <AdminTimetable />, },
               { path: "admin/rooms", element: <AdminRooms />, },
-              { path: "admin/school-years", element: <AdminSchoolYears />, },
+              { path: "admin/school-years", element: <AdminSchoolYears />, }
+              { path: "admin/academic-subjects", element: <AdminAcademicSubjects />, },,
               { path: "admin/averages", element: <AdminAverages /> },
               { path: "/app/admin/report-cards", element: <AdminReportCards />, },
               { path: "admin/messages", element: <MessagingPage />,},
