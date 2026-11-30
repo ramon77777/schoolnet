@@ -30,6 +30,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.academic_subjects
     GROUP BY upper(btrim(code)) HAVING count(*)>1)
   THEN RAISE EXCEPTION 'C3C_LOCAL_EXISTING_CODE_COLLISION'; END IF;
+  IF EXISTS (SELECT 1 FROM public.academic_subjects
+    GROUP BY lower(btrim(name)) HAVING count(*)>1)
+  THEN RAISE EXCEPTION 'C3C_LOCAL_EXISTING_NAME_COLLISION'; END IF;
 END $preflight$;
 
 ALTER TABLE public.academic_subjects
@@ -43,6 +46,13 @@ CREATE UNIQUE INDEX academic_subjects_global_code_ci_idx
   WHERE school_id IS NULL;
 CREATE UNIQUE INDEX academic_subjects_local_code_ci_idx
   ON public.academic_subjects (school_id, (upper(btrim(code))))
+  WHERE school_id IS NOT NULL;
+-- Also avoid indistinguishable names within each scope.
+CREATE UNIQUE INDEX academic_subjects_global_name_ci_idx
+  ON public.academic_subjects ((lower(btrim(name))))
+  WHERE school_id IS NULL;
+CREATE UNIQUE INDEX academic_subjects_local_name_ci_idx
+  ON public.academic_subjects (school_id, (lower(btrim(name))))
   WHERE school_id IS NOT NULL;
 
 -- The original global UNIQUE(code) forbids equal LOCAL codes in different schools.
@@ -95,14 +105,19 @@ BEGIN
     END IF;
   END IF;
   -- Serialize equal-code writes, including a common-vs-local race.
+  -- Both global/local names and codes are locked to prevent a concurrent cross-scope race.
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.code, 830316));
+  PERFORM pg_advisory_xact_lock(hashtextextended(lower(btrim(NEW.name)), 830317));
   IF EXISTS (
     SELECT 1 FROM public.academic_subjects other
     WHERE other.id IS DISTINCT FROM NEW.id
-      AND upper(btrim(other.code))=NEW.code
+      AND (
+        upper(btrim(other.code))=NEW.code
+        OR lower(btrim(other.name))=lower(btrim(NEW.name))
+      )
       AND (other.school_id IS NULL OR NEW.school_id IS NULL)
   ) THEN
-    RAISE EXCEPTION 'C3C_LOCAL_CODE_CLASHES_WITH_COMMON'
+    RAISE EXCEPTION 'C3C_LOCAL_CLASHES_WITH_COMMON'
       USING ERRCODE='23505';
   END IF;
   RETURN NEW;
@@ -243,7 +258,7 @@ BEGIN
    END IF;
    parts:=string_to_array(t,'.');
    EXECUTE format('CREATE TRIGGER c3c_local_fk_scope_guard
-     BEFORE INSERT OR UPDATE OF subject_id ON %I.%I
+     BEFORE INSERT OR UPDATE ON %I.%I
      FOR EACH ROW EXECUTE FUNCTION schoolnet_private.c3c_subject_fk_scope_guard()',
      parts[1],parts[2]);
  END LOOP;
