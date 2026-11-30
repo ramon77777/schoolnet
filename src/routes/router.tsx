@@ -27,6 +27,7 @@ import LocalSchoolPedagogy from "@/features/schools/pages/LocalSchoolPedagogy";
 import LocalSchoolOfficialReportReadiness from "@/features/schools/pages/LocalSchoolOfficialReportReadiness";
 import LocalSchoolOfficialReportSpecimen from "@/features/schools/pages/LocalSchoolOfficialReportSpecimen";
 import LocalSchoolBulletinApprovalLab from "@/features/schools/pages/LocalSchoolBulletinApprovalLab";
+import SchoolnetV2FamilyLabGate from "@/features/official-documents/pages/SchoolnetV2FamilyLabGate";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
 import LocalSchoolCourses from "@/features/schools/pages/LocalSchoolCourses";
@@ -166,6 +167,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "student/enrollments", element: <EnrollmentRecordsPage /> },
+              { path: "student/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="student" /> },
 
               {
                 path: "student/courses",
@@ -297,6 +299,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "parent/children", element: <ParentChildren /> },
+              { path: "parent/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="parent" /> },
               { path: "parent/enrollments", element: <EnrollmentRecordsPage /> },
               { path: "parent/live", element: <ParentLiveSessionsPage /> },
               { path: "parent/deadlines", element: <ParentDeadlines /> },
