@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {renderPrivateLabBulletin,assertApprovedLabSnapshot} from "../lib/schoolnetPrivatePdf.mjs";
+import {renderPrivateLabBulletin,assertApprovedLabSnapshot} from "./lib/schoolnetPrivatePdf.mjs";
 
-const read=path=>readFileSync(new URL("../../"+path,import.meta.url),"utf8");
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const id=x=>"00000000-0000-4000-8000-"+String(x).padStart(12,"0");
 const source={
  caseId:id(11),schoolId:id(12),schoolYearId:id(13),classId:id(14),periodId:id(15),
