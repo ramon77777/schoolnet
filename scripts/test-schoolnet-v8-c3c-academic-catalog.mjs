@@ -114,6 +114,8 @@ test("V8 C3C-CAT: no public taxonomy automatic migration and no auto approval",(
  assert.doesNotMatch(admin,/\.from\("public_subjects"\)/);
  assert.match(admin,/aucun programme officiel|aucun programme officiel/i);
  assert.match(page,/window\.confirm\("Approuver les matières/);
+ assert.match(page,/!programmeVerified \|\| missingAvailable/);
+ assert.match(page,/toutes les matières attendues/);
 });
 
 test("V8 C3C-CAT: platform academic management is admin-only in existing role gate",()=>{
