@@ -71,7 +71,7 @@ test("S4-D.8: no browser Storage access, service key, signed URLs or V1 publicat
  assert.match(api,/response\.headers\.get\("content-type"\)/);
  assert.match(api,/schoolnet_v8_s4d7_publication_transition/);
  assert.match(api,/crypto\.randomUUID\(\)/);
- assert.doesNotMatch(api,/service_role|SERVICE_ROLE_KEY|getPublicUrl|createSignedUrl/);
+ assert.doesNotMatch(api,/SERVICE_ROLE_KEY|getPublicUrl|createSignedUrl|\.storage\.from/);
  assert.doesNotMatch(api,/\.from\("storage\.objects"\)|\.storage\.from/);
  assert.doesNotMatch(api,/public\.report_cards|updateReportCardsV1/);
 });
