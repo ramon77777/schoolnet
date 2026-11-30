@@ -17,7 +17,7 @@ export function schoolAttendanceRpcPending(cause:unknown):boolean {
 export async function getSchoolAttendanceOverview(
  schoolId:string,
 ):Promise<SchoolAttendanceOverview>{
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId))
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId))
   throw new Error("Identifiant d'établissement invalide.");
  const {data,error}=await supabase.rpc("schoolnet_school_attendance_overview",
   {p_school_id:schoolId});
