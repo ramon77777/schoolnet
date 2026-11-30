@@ -16,6 +16,8 @@ on:
       - 'src/layouts/DashboardLayout.tsx'
       - 'scripts/test-schoolnet-v8-s4c3c-release.mjs'
       - 'scripts/test-schoolnet-v8-c3c-academic-catalog.mjs'
+      - 'scripts/test-schoolnet-v8-c3c-local-subjects-sql.mjs'
+      - 'supabase/proposals/s4c3c_v8_school_local_academic_subjects_CANDIDATE_ONLY.sql'
       - 'scripts/test-schoolnet-s4c3c2-general-averages.mjs'
       - 'supabase/proposals/s4c3c3_*.sql'
       - 'tests/s4c3c35-supabase-ci/**'
@@ -46,6 +48,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run qa:v8-s4c3c
       - run: npm run qa:v8-s4c3c-catalog
+      - run: node --test scripts/test-schoolnet-v8-c3c-local-subjects-sql.mjs
       - run: npm run qa:s4c3c2
       - run: npm run qa:s4c3b6-2
       - run: npm run lint
