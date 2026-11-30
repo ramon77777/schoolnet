@@ -1,0 +1,66 @@
+# SCHOOLNET V8 — R2 / Sauvegarde privée actualisée et restauration locale
+
+**30 novembre 2026 — PR #74 en brouillon ; aucun SQL appliqué au Supabase principal.**
+
+## Décision et limites
+
+Le propriétaire de SCHOOLNET a **autorisé** une nouvelle sauvegarde de l'état actuel de Supabase et la **préparation/vérification de sa restauration dans une cible isolée**, mais **pas** l'application des deux SQL S4-C.3-C, une fusion main ni un déploiement.
+
+L'assistant a accès aux métadonnées Supabase et au dépôt GitHub mais **pas** au disque local Windows ni aux identifiants PostgreSQL privés. Les scripts sont stockés sur la PR uniquement comme **code sans secrets**, et sont à **exécuter par le propriétaire sur son PC**. Ils ne font **aucune** sauvegarde distante automatiquement.
+
+- Sauvegardes historiques du 17/11 et 24/11 : 3 archives non vides avec catalogue lisible, 4 fichiers de 0 Ko inutilisables ; pas de restauration prouvée. La dernière archive précède main du 25/11.
+- Les contrôles CI R2 sur deux PostgreSQL 17.6 synthétiques sont déjà validés et **ne doivent pas être répétés**.
+- Aucune archive, aucun mot de passe ni journal confidentiel ne doit être transféré vers GitHub, ChatGPT ou Vercel.
+
+## A. Nouvelle sauvegarde du Supabase principal (lecture seule)
+
+**Fichier GitHub :** scripts/private-backups/Schoolnet-V8-Backup-Principal.ps1
+
+Dans Supabase Studio, projet principal SCHOOLNET :
+1. Ouvrir **Connect** et choisir **Direct connection** (port 5432) si le réseau permet IPv6 ; sinon **Session pooler** (port 5432), **jamais Transaction pooler** (6543).
+2. Relever **uniquement** Host et User. **Ne jamais copier-coller la connexion entière ou le mot de passe dans le chat, le dépôt ou une commande PowerShell**.
+3. Dans PowerShell 5.1, worktree de test synchronisé sur PR #74 :
+
+    cd "D:\Bakary\10 autres\schoolnet-tests"
+    git pull --ff-only
+    & ".\scripts\private-backups\Schoolnet-V8-Backup-Principal.ps1"
+
+4. Le script valide que Host/User correspondent à la référence du projet \`anttmbhaphkhmkoqsofd\`, n'accepte que le port 5432, demande le mot de passe via la **saisie masquée de pg_dump --password**, puis crée une archive \`pg_dump -Fc --no-owner\` dans \`D:\SCHOOLNET_BACKUPS_PRIVES\`. Les ACL sont conservées dans l'archive ; le mot de passe n'est jamais enregistré dans le dépôt.
+5. Il contrôle la taille, le catalogue \`pg_restore --list\`, les tables public.profiles et public.schoolnet_schools, puis écrit un fichier d'empreinte \`SHA256\`. Les anciens dumps ne sont jamais écrasés.
+6. Le message attendu est **BACKUP_CREATED_AND_CATALOGUE_READABLE** et non pas "restauration prouvée". Les messages \`ContainsAuthUsers\` et \`ContainsSchoolnetPrivateSchema\` qualifient le contenu de l'archive.
+
+**Si le dump échoue (IPv6, session pooler, permissions, réseau)** : arrêter et diagnostiquer la sortie SANS coller de mots de passe. Ne pas réessayer par \`db push\` ou une manipulation Supabase principal.
+
+## B. Essai de restauration séparé, sur l'ordinateur
+
+**Fichier GitHub :** scripts/private-backups/Schoolnet-V8-Verify-Private-Restore.ps1
+
+Dans PowerShell 5.1, Docker Desktop doit afficher Engine running et son contexte local doit être \`desktop-linux\`.
+
+    cd "D:\Bakary\10 autres\schoolnet-tests"
+    & ".\scripts\private-backups\Schoolnet-V8-Verify-Private-Restore.ps1"
+
+Le script retrouve la dernière archive V8 non vide et vérifie l'empreinte SHA-256 avant toute opération. Il refuse un contexte Docker distant, un hôte distant, une archive hors \`D:\SCHOOLNET_BACKUPS_PRIVES\`, un nom inattendu et une empreinte incorrecte.
+
+Il crée un **nouveau** conteneur temporaire officiel \`postgres:17.6\` avec \`--network none\`, **aucun port publié, aucun volume attaché**. La copie de l'archive reste sur la machine ; le conteneur est supprimé dans \`finally\`. Il vérifie une seconde fois l'empreinte dans le conteneur puis tente un \`pg_restore --single-transaction --exit-on-error --no-owner --no-acl\` sur cette base exclusivement. Les statistiques affichées sont des **comptages agrégés** de profils, établissements, affectations et remises, jamais des identités.
+
+**Point de vérité :** l'archive brute de Supabase peut dépendre de rôles, extensions ou schémas gérés qui **n'existent pas** dans le conteneur PostgreSQL standard. En cas d'échec, le message **RESTORE_NOT_VALIDATED** est attendu et n'implique pas que l'archive soit corrompue. Les diagnostics restent dans un fichier local privé \`SCHOOLNET_V8_RESTORE_DIAGNOSTIC_*.log\`; ils ne doivent pas être envoyés en entier. Nous choisirons alors une restauration compatible Supabase, sans répéter inutilement tous les tests.
+
+Même si le test PostgreSQL réussit, il ne démontre ni le redémarrage de GoTrue/Auth, ni la validité des sessions, ni les octets Storage. Le fichier \`.dump\` comprend éventuellement la table \`auth.users\` mais pas tous les paramètres du service Auth ni les fichiers stockés dans des buckets Storage.
+
+## C. Conditions d'acceptation V8
+
+- [ ] Nouvelle archive de la base courante créée **après** le 25/11/2026, non vide, avec SHA256.
+- [ ] Catalogue public, private et Auth répertorié ; exclusions explicitées.
+- [ ] Vérification sur une cible de restauration **indépendante** et résultat enregistré, y compris les restrictions de rôles Supabase.
+- [ ] Aucune fuite d'identifiants, d'archives ou de journaux confidentiels.
+- [ ] Comparaison des comptages métier avec le cliché de référence, sans exposer de données personnelles.
+- [ ] Revue de l'écart des migrations hébergées/Git **62/54**, sans réparation automatique.
+- [ ] Autorisation **SQL principal distincte**, uniquement après restauration jugée suffisante.
+- [ ] Recette avec **les utilisateurs existants**, puis GO de fusion main et Vercel distincts.
+
+Les conditions non cochées **interdisent** de déclarer S4-C.3-C livré.
+
+## Source externe et avertissement
+
+Supabase recommande ses exports CLI pour reconstituer un projet, car une sauvegarde \`pg_dump\` brute comprend des objets gérés et peut poser des difficultés lors d'une restauration. Le test dans un conteneur PostgreSQL standard constitue un **diagnostic** utile, pas une preuve de migration totale vers Supabase. Supabase rappelle également que les backups DB stockent les métadonnées Storage, mais **pas** les octets des fichiers : https://supabase.com/docs/guides/platform/backups et https://supabase.com/docs/guides/self-hosting/restore-from-platform .
