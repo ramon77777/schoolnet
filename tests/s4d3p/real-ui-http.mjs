@@ -110,10 +110,9 @@ test("S4-D.8: real UI read models and localhost CORS with JWT & private PDFs",as
   denied(await controls(approver.jwt,randomUUID()));
  });
  await t.test("admin readiness respects live scoped publication capability",async()=>{
-  const sub=ok(await controls(admin.jwt,caseA1));
-  assert.equal(sub.canPrepare,false);
-  assert.equal(sub.canPublish,false);
-  assert.equal(sub.pdfPrepared,false);
+  // S4-D.5 explicitly revoked the requester's sole submit mandate.
+  // Even a school_admin role cannot read admin controls without a live grant.
+  denied(await controls(admin.jwt,caseA1));
   const ready=ok(await controls(approver.jwt,caseA1));
   assert.equal(ready.version,4);assert.equal(ready.documentRevision,1);
   assert.equal(ready.canPrepare,true);assert.equal(ready.canPublish,false);
