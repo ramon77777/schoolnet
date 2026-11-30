@@ -59,10 +59,7 @@ export default function LocalSchoolOfficialReportReadiness() {
     ? [user.id, selectedSchool.id, revision].join("|") : "";
 
   useEffect(() => {
-    if (!allowed || !user?.id) {
-      setSchools([]); setSchoolsFor(""); setSchoolId("");
-      return;
-    }
+    if (!allowed || !user?.id) return;
     const uid = user.id;
     let cancelled = false;
     void Promise.all([getAdminSchools(), getActiveSchoolAdmins()])
@@ -84,15 +81,10 @@ export default function LocalSchoolOfficialReportReadiness() {
   }, [allowed, user?.id]);
 
   useEffect(() => {
-    if (!selectedSchool || !catalogKey) {
-      setClasses([]); setConfiguration(null); setCatalogFor("");
-      setCatalogState("idle"); return;
-    }
+    if (!selectedSchool || !catalogKey) return;
     const id = selectedSchool.id;
     const key = catalogKey;
     let cancelled = false;
-    setClasses([]); setConfiguration(null); setCatalogFor("");
-    setCatalogState("loading");
     void Promise.all([
       getLocalSchoolClasses(id),
       getSchoolGradeConfiguration(id),
@@ -112,7 +104,7 @@ export default function LocalSchoolOfficialReportReadiness() {
       setCatalogState("error");
     });
     return () => { cancelled = true; };
-  }, [selectedSchool?.id, catalogKey]);
+  }, [selectedSchool, catalogKey]);
 
   const catalogReady = Boolean(
     selectedSchool && catalogFor === catalogKey &&
@@ -134,10 +126,7 @@ export default function LocalSchoolOfficialReportReadiness() {
     ? [catalogKey, currentYearId, currentClassId, currentPeriodId].join("|") : "";
 
   useEffect(() => {
-    if (!previewKey || !selectedSchool) {
-      setReadiness(null); setReadinessFor(""); setReadinessState("idle");
-      return;
-    }
+    if (!previewKey || !selectedSchool) return;
     const key = previewKey;
     const scope: OfficialReportScope = {
       schoolId: selectedSchool.id,
@@ -146,7 +135,6 @@ export default function LocalSchoolOfficialReportReadiness() {
       periodId: currentPeriodId,
     };
     let cancelled = false;
-    setReadiness(null); setReadinessFor(""); setReadinessState("loading");
     void readOfficialReportReadiness(scope).then(result => {
       if (cancelled) return;
       setReadiness(result); setReadinessFor(key); setReadinessState("ready");
@@ -156,7 +144,7 @@ export default function LocalSchoolOfficialReportReadiness() {
       setReadinessState(isOfficialReportReadinessPending(error) ? "pending" : "error");
     });
     return () => { cancelled = true; };
-  }, [previewKey, selectedSchool?.id, currentYearId, currentClassId, currentPeriodId]);
+  }, [previewKey, selectedSchool, currentYearId, currentClassId, currentPeriodId]);
 
   const shown = readinessState === "ready" && readinessFor === previewKey &&
     readiness?.schoolId === selectedSchool?.id ? readiness : null;
