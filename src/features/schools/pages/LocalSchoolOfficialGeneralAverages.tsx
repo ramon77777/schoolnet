@@ -35,7 +35,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const { user, loading: authLoading } = useAuth();
   const allowed = Boolean(!authLoading && user?.id && !user.isDemo &&
     user.role === "school_admin");
-const [schools, setSchools] = useState<SchoolOption[]>([]);
+  const [schools, setSchools] = useState<SchoolOption[]>([]);
   const [schoolsFor, setSchoolsFor] = useState("");
   const [schoolId, setSchoolId] = useState("");
   const [schoolsError, setSchoolsError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ const [schools, setSchools] = useState<SchoolOption[]>([]);
     if (!allowed || !user?.id) return;
     const uid = user.id;
     let cancelled = false;
-void Promise.all([getAdminSchools(), getActiveSchoolAdmins()])
+    void Promise.all([getAdminSchools(), getActiveSchoolAdmins()])
       .then(([all, members]) => {
         if (cancelled) return;
         const list = filterSchoolsForLocalAdmin(all, members, uid)
@@ -92,7 +92,7 @@ void Promise.all([getAdminSchools(), getActiveSchoolAdmins()])
     if (!allowed || !selectedSchoolId || !configKey) return;
     let cancelled = false;
     const schoolIdToLoad = selectedSchoolId;
-void getSchoolGradeConfiguration(schoolIdToLoad)
+    void getSchoolGradeConfiguration(schoolIdToLoad)
       .then((value) => {
         if (cancelled) return;
         setConfig(value); setConfigFor(configKey); setConfigState("ready");
@@ -251,7 +251,7 @@ void getSchoolGradeConfiguration(schoolIdToLoad)
         </Link>
       </div>
     </header>
-{!authLoading && !allowed && <p role="alert" className="sn-card p-5 text-red-800">
+    {!authLoading && !allowed && <p role="alert" className="sn-card p-5 text-red-800">
       Accès réservé aux administrateurs d'établissement connectés et habilités.
       Les comptes de démonstration ne peuvent pas consulter de moyennes réelles.
     </p>}
@@ -411,7 +411,7 @@ void getSchoolGradeConfiguration(schoolIdToLoad)
               {busy ? "Enregistrement…" : "Approuver le programme"}
             </button>
           </div>}
-{editing && <div
+        {editing && <div
           className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
           <h3 className="font-bold text-slate-900">Matières proposées pour cette classe</h3>
           <p className="text-xs text-slate-600">
