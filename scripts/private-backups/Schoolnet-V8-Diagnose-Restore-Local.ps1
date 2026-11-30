@@ -71,6 +71,46 @@ if ($firstError -match '(?i)\brole\b.*(?:does not exist|not found)') {
 } elseif ($firstError -match '(?i)(?:invalid input syntax|malformed array literal)') {
     $category = "DATA_FORMAT_INCOMPATIBLE"
 }
+# Additional *bounded enum* diagnostics for an already-existing object.
+# Never print captured identifier, schema name, SQL or any raw error text.
+if ($category -eq "OBJECT_ALREADY_PRESENT") {
+    $kind = "UNKNOWN"
+    # The first SQL error line typically starts with: ERROR: schema "..." already exists
+    # Classify grammar, not the name. Order matters (multiword kinds first).
+    foreach ($item in @(
+        @{ Label="MATERIALIZED_VIEW"; Pattern='(?i)\bmaterialized view\b' },
+        @{ Label="SCHEMA"; Pattern='(?i)\bschema\b' },
+        @{ Label="EXTENSION"; Pattern='(?i)\bextension\b' },
+        @{ Label="TABLE"; Pattern='(?i)\btable\b' },
+        @{ Label="VIEW"; Pattern='(?i)\bview\b' },
+        @{ Label="FUNCTION"; Pattern='(?i)\bfunction\b' },
+        @{ Label="TYPE"; Pattern='(?i)\btype\b' },
+        @{ Label="INDEX"; Pattern='(?i)\bindex\b' },
+        @{ Label="SEQUENCE"; Pattern='(?i)\bsequence\b' },
+        @{ Label="CONSTRAINT"; Pattern='(?i)\bconstraint\b' },
+        @{ Label="TRIGGER"; Pattern='(?i)\btrigger\b' },
+        @{ Label="POLICY"; Pattern='(?i)\bpolicy\b' },
+        @{ Label="PUBLICATION"; Pattern='(?i)\bpublication\b' },
+        @{ Label="ROLE"; Pattern='(?i)\brole\b' }
+    )) {
+        if ($firstError -match $item.Pattern) { $kind = $item.Label; break }
+    }
+
+    # This flag is only set for a SHORT explicit allowlist of well-known
+    # Supabase-managed/default schemas. Never disclose a private identifier.
+    $scope = "UNDETERMINED"
+    if ($kind -eq "SCHEMA" -and
+        $firstError -match '(?i)\bschema\s+"(?:public|auth|storage|extensions|cron|realtime|vault|graphql_public)"\s+already exists') {
+        $scope = "BUILTIN_SCHEMA"
+    } elseif ($kind -eq "SCHEMA" -and
+              $firstError -match '(?i)\bschema\s+"schoolnet_private"\s+already exists') {
+        $scope = "SCHOOLNET_SCHEMA"
+    } elseif ($kind -eq "EXTENSION") {
+        $scope = "EXTENSION"
+    }
+    Write-Host "PRIVATE_RESTORE_OBJECT_KIND=$kind"
+    Write-Host "PRIVATE_RESTORE_OBJECT_SCOPE=$scope"
+}
 Write-Host "PRIVATE_RESTORE_DIAG=$category"
 Write-Host "PRIVATE_RESTORE_DIAG_ERROR_LINE_COUNT=$totalErrors"
 Write-Host "PRIVATE_RESTORE_DIAG_LOG_RETAINED=TRUE"
