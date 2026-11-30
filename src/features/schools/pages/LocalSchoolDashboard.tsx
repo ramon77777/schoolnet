@@ -90,6 +90,9 @@ export default function LocalSchoolDashboard() {
           <Link to="/app/school/assignments" className="sn-btn-ghost inline-flex">
             Consulter les affectations
           </Link>
+          <Link to="/app/school/attendance" className="sn-btn-ghost inline-flex">
+            Présences officielles · S4-D.1
+          </Link>
           <Link to="/app/school/pedagogy" className="sn-btn-primary inline-flex">
             Pilotage pédagogique · S4-A
           </Link>
