@@ -59,7 +59,9 @@ test("S4-D.6: private PDF generated only from approved revision 2, no family vis
  });
  await t.test("worker creates one private PDF and immutable manifest",()=>{
   const r=worker(schoolCase);
-  assert.equal(r.status,0,"Trusted local PDF worker failed");
+  assert.equal(r.status,0,"Trusted local PDF worker failed, safe diagnostic: "+
+   ([...(r.stderr||"").matchAll(/(?:S4D6_[A-Z_]+|Error \[ERR_[A-Z_]+\]|TypeError: [^\n]{0,100}|SyntaxError: [^\n]{0,100})/g)]
+    .map(match=>match[0]).slice(0,5).join(" | ")||"no-code"));
   assert.match(r.stdout,/S4D6_PRIVATE_PDF_PREPARED/);
   const raw=db("SELECT jsonb_build_object("+
    "'path',a.object_path,'sha256',a.pdf_sha256,'bytes',a.bytes,"+
