@@ -1,0 +1,77 @@
+name: SCHOOLNET V8 S4-D.6 - Private PDF from approved immutable snapshot
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d5-bulletin-revisions-20261130
+    paths:
+      - 'scripts/lib/schoolnetPrivatePdf.mjs'
+      - 'scripts/schoolnet-v8-s4d6-private-pdf.mjs'
+      - 'scripts/test-schoolnet-v8-s4d6-private-pdf.mjs'
+      - 'tests/s4d3n/**'
+      - 'scripts/schoolnet-s4d3l-local-setup.mjs'
+      - '.github/workflows/schoolnet-v8-s4d6-private-pdf-ci.yml'
+      - 'docs/releases/SCHOOLNET_V8_S4D6_PRIVATE_PDF_2026-11-30.md'
+      - 'vercel.json'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4d6-pdf
+  cancel-in-progress: true
+jobs:
+  code-render:
+    name: PDF contracts, A4 raster QA, lint and application build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run qa:v8-s4d6-private-pdf
+      - run: npm run qa:v8-s4d5-revision
+      - run: npm run lint
+      - run: npm run build
+      - name: Render fictional PDF to PNG and verify text, geometry and page breaks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          node tests/s4d3n/visual-pdf-smoke.mjs
+  real-disposable-storage:
+    name: GoTrue JWT, versioned approval, private Supabase Storage and SHA256
+    runs-on: ubuntu-latest
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: npm ci
+      - name: Start fresh localhost Supabase with Storage enabled (NO hosted project)
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          set -euo pipefail
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Initialize original JWT lab, revisions and private PDF manifest
+        run: npm run lab:s4d3l:setup
+      - name: Original real JWT maker/checker regression
+        run: node --test tests/s4d3l/real-ui-lab-http.mjs
+      - name: Real data correction and new revision reapproval
+        run: node --test tests/s4d3m/real-revision-http.mjs
+      - name: Private Storage upload, independent download denial and immutable SHA256 ledger
+        run: node --test tests/s4d3n/real-private-pdf-http.mjs
+      - name: Remove disposable local Supabase and storage containers
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true

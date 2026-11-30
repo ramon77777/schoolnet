@@ -137,6 +137,7 @@ await setCurriculum("admin_b",
 callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
 callSql(read("tests/s4d3m/disposable-revision-restart.sql"));
+callSql(read("tests/s4d3n/disposable-private-pdf-manifest.sql"));
 callSql("NOTIFY pgrst, 'reload schema';");
 
 const env=[

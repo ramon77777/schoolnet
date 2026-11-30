@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import {renderPrivateLabBulletin,assertApprovedLabSnapshot} from "./lib/schoolnetPrivatePdf.mjs";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const id=x=>"00000000-0000-4000-8000-"+String(x).padStart(12,"0");
+const source={
+ caseId:id(11),schoolId:id(12),schoolYearId:id(13),classId:id(14),periodId:id(15),
+ studentId:id(16),snapshotId:id(17),documentRevision:2,caseState:"approved",
+ sourceDigest:"a".repeat(64),
+ projection:{
+  projection:"schoolnet_v2_report_card_provisional_v1",previewOnly:true,state:"ready",
+  schoolId:id(12),schoolYearId:id(13),classId:id(14),periodId:id(15),studentId:id(16),
+  studentName:"Élève démonstration (fictif)",expectedSubjects:2,readySubjects:2,
+  averageOn20:13.88,
+  subjects:[
+   {subjectId:id(21),subjectName:"Français",coefficient:4,state:"ready",averageOn20:13.25},
+   {subjectId:id(22),subjectName:"Mathématiques",coefficient:4,state:"ready",averageOn20:14.5},
+  ],
+ },
+};
+const copy=()=>structuredClone(source);
+const invalid=value=>assert.throws(()=>renderPrivateLabBulletin(value));
+
+test("S4-D.6: approved frozen snapshot produces a real deterministic A4 PDF",()=>{
+ const a=renderPrivateLabBulletin(copy()),b=renderPrivateLabBulletin(copy());
+ assert.deepEqual(a.bytes,b.bytes);
+ assert.equal(a.sha256,b.sha256);
+ assert.match(a.sha256,/^[0-9a-f]{64}$/);
+ assert.ok(a.bytes.subarray(0,8).toString("latin1").startsWith("%PDF-1.4"));
+ assert.match(a.bytes.toString("latin1"),/NE PAS PUBLIER/);
+ assert.match(a.bytes.toString("latin1"),/NON SIGNE/);
+ assert.match(a.bytes.toString("latin1"),/Revision du bulletin : 2/);
+ assert.match(a.bytes.toString("latin1"),/13,88/);
+ assert.match(a.bytes.toString("latin1"),/14,50/);
+ assert.match(a.bytes.toString("latin1"),/\/MediaBox \[0 0 595 842\]/);
+ assert.match(a.bytes.toString("latin1"),/trailer[\s\S]*startxref/);
+ assert.equal(a.info.documentRevision,2);
+});
+
+test("S4-D.6: missing note, incorrect scope, invented average or draft is rejected",()=>{
+ const a=copy();a.caseState="draft";invalid(a);
+ const b=copy();b.projection.studentId=id(99);invalid(b);
+ const c=copy();c.projection.subjects[0].averageOn20=null;invalid(c);
+ const d=copy();d.projection.readySubjects=1;invalid(d);
+ const e=copy();e.projection.averageOn20=19;invalid(e);
+ const f=copy();f.documentRevision=0;invalid(f);
+ const g=copy();g.projection.subjects[1].subjectId=g.projection.subjects[0].subjectId;invalid(g);
+ const h=copy();h.sourceDigest="not-a-sha256";invalid(h);
+ const i=copy();i.projection.studentName="";invalid(i);
+});
+
+test("S4-D.6: genuine published zero remains 0,00 instead of missing",()=>{
+ const a=copy();a.projection.averageOn20=0;
+ for(const row of a.projection.subjects)row.averageOn20=0;
+ assert.equal(assertApprovedLabSnapshot(a).general,0);
+ assert.match(renderPrivateLabBulletin(a).bytes.toString("latin1"),/0,00/);
+});
+
+test("S4-D.6: renderer paginates long curricula without dropping rows",()=>{
+ const a=copy();a.projection.subjects=Array.from({length:42},(_,i)=>({
+  subjectId:id(1000+i),
+  subjectName:"Matière de simulation longue pour les vérifications de mise en page "+i,
+  coefficient:1,state:"ready",averageOn20:12,
+ }));
+ a.projection.expectedSubjects=42;a.projection.readySubjects=42;a.projection.averageOn20=12;
+ const pdf=renderPrivateLabBulletin(a).bytes.toString("latin1");
+ assert.ok((pdf.match(/\/Type \/Page \/Parent/g)||[]).length>=3);
+ assert.match(pdf,/Page 1/);assert.match(pdf,/Page 2/);
+ assert.match(pdf,/42,00|12,00/);
+});
+
+test("S4-D.6: private manifest cannot be directly mutated by authenticated users",()=>{
+ const sql=read("tests/s4d3n/disposable-private-pdf-manifest.sql");
+ assert.match(sql,/ENABLE ROW LEVEL SECURITY/);
+ assert.match(sql,/REVOKE ALL ON TABLE schoolnet_private\.school_bulletin_v2_pdf_artifacts/);
+ assert.match(sql,/s4d6_pdf_manifest_no_mutation/);
+ assert.match(sql,/UNIQUE\(school_id,case_id,document_revision\)/);
+ assert.match(sql,/pdf_sha256 text NOT NULL/);
+ assert.match(sql,/status text NOT NULL DEFAULT 'prepared' CHECK\(status='prepared'\)/);
+ assert.doesNotMatch(sql,/create policy.*to authenticated/is);
+ assert.equal(readdirSync(new URL("../supabase/migrations/",import.meta.url))
+   .filter(name=>/s4d6|s4d3n/i.test(name)).length,0);
+});
+
+test("S4-D.6: service role stays ONLY in trusted local worker, never browser",()=>{
+ const worker=read("scripts/schoolnet-v8-s4d6-private-pdf.mjs");
+ const setup=read("scripts/schoolnet-s4d3l-local-setup.mjs");
+ const vercel=JSON.parse(read("vercel.json"));
+ assert.match(worker,/const API="http:\/\/127\.0\.0\.1:55421"/);
+ assert.match(worker,/const DATABASE="supabase_db_schoolnet_s4c3c35_full_auth_http_ci"/);
+ assert.match(worker,/const BUCKET="schoolnet-v8-s4d6-private-lab"/);
+ assert.match(worker,/status\.SERVICE_ROLE_KEY/);
+ assert.match(worker,/public:false/);
+ assert.match(worker,/upsert:false/);
+ assert.match(worker,/sourceDigest/);
+ assert.match(worker,/S4D6_APPROVED_SNAPSHOT_SOURCE_CHANGED/);
+ assert.match(worker,/ALREADY_PREPARED/);
+ assert.match(worker,/cacheControl:"0"/);
+ assert.doesNotMatch(worker,/getPublicUrl|createSignedUrl|publication_executed|publish_admin_report_card/);
+ assert.match(setup,/tests\/s4d3n\/disposable-private-pdf-manifest\.sql/);
+ assert.equal(vercel.git.deploymentEnabled[
+  "feature/schoolnet-v8-s4d6-private-pdf-20261130"],false);
+});
