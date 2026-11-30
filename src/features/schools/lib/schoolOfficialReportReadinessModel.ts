@@ -37,7 +37,8 @@ export function isOfficialReportReadiness(
   if (!object(value) || !validOfficialReportScope(scope) ||
       Object.keys(value).length !== fields.length ||
       !fields.every(key => Object.prototype.hasOwnProperty.call(value, key)) ||
-      !Object.keys(scope).every(key => value[key] === scope[key]) ||
+      !([ "schoolId", "schoolYearId", "classId", "periodId" ] as const)
+        .every(key => value[key] === scope[key]) ||
       value.previewOnly !== true || value.canGenerate !== false ||
       value.canPublish !== false ||
       (value.state !== "preview" && value.state !== "not_configured") ||
