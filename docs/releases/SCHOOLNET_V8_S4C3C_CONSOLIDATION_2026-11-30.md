@@ -85,3 +85,18 @@ git status -sb
 - Les autres chantiers S4-D à M4 restent préservés, mais hors périmètre de cette unique livraison C.3-C.
 
 **Décision en attente :** terminer CI et revue SQL, puis demander la validation de la branche de consolidation et, séparément, les autorisations de migration et de livraison.
+
+
+## 7. Addendum du 30 novembre 2026 — installation réelle avec autorisation du propriétaire
+
+**Ceci remplace les anciennes mentions « SQL non installé » contenues dans la fiche initiale ci-dessus.** Le propriétaire a explicitement autorisé de travailler directement sur le Supabase principal pour terminer S4-C.3-C après l'échec du diagnostic de restauration isolée sur `pg_cron`. Le diagnostic `pg_restore` dans l'image PostgreSQL générique avait échoué parce que l'extension `pg_cron` n'y était pas disponible ; **ce n'est pas une preuve d'invalidité de l'archive**. La restauration intégrale de l'archive privée reste **non prouvée**.
+
+- **Migration SQL principale installée** : `20261130091246_schoolnet_v8_s4c3c_official_general_averages_20261130` (Supabase a confirmé `success:true`). Une seule migration atomique a ajouté les **deux tables privées** des catalogues de matières, les fonctions privées de calcul/autorisation et les **deux RPC publiques** officielles. Les deux scripts SQL historiques de #40–48 ont été repris sans modification des calculs.
+- **Archive de migration synchronisée dans la PR #74** : `supabase/migrations/20261130091246_schoolnet_v8_s4c3c_official_general_averages_20261130.sql`. Le fichier recopie le SQL installé ; il ne doit **pas** être réexécuté ou poussé une seconde fois. L'enregistrement de cette migration **ne résout pas** la divergence historique précédente des migrations, qui reste un dossier distinct.
+- **Postflight direct Supabase confirmé** : nouvelles tables et RPC présentes, RLS activée, `authenticated` peut exécuter les RPC, `anon` ne le peut pas et aucun accès direct aux deux tables privées n'est accordé à `anon` ou `authenticated`. Test de refus d'exécution des deux RPC avec `auth.uid()=NULL` : **PASS**. Le catalogue demeure **vide** (0 catalogue, 0 matière) jusqu'à une action explicite de l'administrateur d'établissement.
+- **Non-régression des données principales vérifiée avant/après installation** : 14 profils, 2 établissements et 10 remises d'évaluation. Aucune remise, école, note, affiliation, donnée familiale ou bulletin V1 n'a été écrasé dans le périmètre de cette migration additive.
+- Les avertissements de l'advisor « RLS enabled no policy » sur ces **deux nouvelles tables privées sans droit d'accès direct** sont cohérents avec l'architecture RPC contrôlée ; ils ne signifient pas un accès public. Les alertes de sécurité historiques restent suivies séparément.
+- **État de la livraison** : SQL principal installé, mais **aucune approbation de matières, moyenne scolaire officielle calculée ou publiée, ni recette fonctionnelle utilisateur réelle n'est encore validée**. Le module ne sera marqué livré qu'après les tests de l'écran avec les comptes réels SCHOOLNET, la vérification de la sécurité inter-écoles, la décision de fusion dans `main` et l'accord de déploiement.
+- **Verrous maintenus** : PR #74 brouillon ; aucune fusion `main`, aucun déploiement Vercel, aucune installation du circuit des bulletins S4-D et aucune restauration de données privées dans un environnement externe.
+
+Prochaine action du workflow V8 : synchroniser la branche locale, lancer l'interface sur `http://localhost:5173/app/school/official-general-averages` avec le **vrai compte `school_admin` déjà affilié à son établissement**, puis observer et valider les contenus disponibles avant toute modification métier du programme scolaire.
