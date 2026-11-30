@@ -551,6 +551,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>
             <NavLink className={navItem} to="/app/school/assignments">📚 Affectations</NavLink>
             <NavLink className={navItem} to="/app/school/pedagogy">📊 Pilotage pédagogique</NavLink>
+            <NavLink className={navItem} to="/app/school/report-readiness">📄 Préparation des bulletins</NavLink>
             <NavLink className={navItem} to="/app/school/courses">📘 Cours officiels</NavLink>
              <NavLink className={navItem} to="/app/school/assessments">🧪 Évaluations officielles</NavLink>
             <NavLink className={navItem} to="/app/school/grading-settings">📐 Périodes et coefficients</NavLink>
