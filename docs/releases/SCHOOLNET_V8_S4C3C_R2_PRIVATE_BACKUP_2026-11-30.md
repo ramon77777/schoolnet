@@ -81,3 +81,15 @@ git pull --ff-only
 ```
 
 Ne partager que `PRIVATE_RESTORE_DIAG=...` et les indicateurs d'état, **jamais le journal `.log`, l'archive `.dump`, le SQL d'erreur brut ou une capture contenant ces éléments**. La restauration réelle demeure non validée jusqu'à un nouvel essai sur cible compatible, puis contrôles d'intégrité indépendants.
+
+## E. Collision d'objet déjà présent — second diagnostic sans fuite
+
+Le diagnostic privé du 30/11/2026 a fourni `PRIVATE_RESTORE_DIAG=OBJECT_ALREADY_PRESENT` (une ligne d'erreur). Ce résultat ne prouve **ni que les données SCHOOLNET sont dupliquées, ni que le dump est corrompu**. Un `pg_dump` brut de Supabase inclut des objets internes pouvant préexister sur l'image officielle.
+
+La classification locale affiche désormais `PRIVATE_RESTORE_OBJECT_KIND` et `PRIVATE_RESTORE_OBJECT_SCOPE` à partir d'une liste fermée. Elle ne révèle aucun nom non autorisé, aucune requête SQL et n'ouvre aucune connexion. Réutiliser uniquement `Schoolnet-V8-Diagnose-Restore-Local.ps1`, **sans relancer `pg_restore`** pour cette étape.
+
+**Stratégie de correction :** ne pas utiliser aveuglément `--clean`, `--if-exists` ou `--disable-triggers` sur le dump brut, même dans un conteneur temporaire, et ne pas assimiler une restauration partielle à un succès. Supabase recommande d'utiliser la CLI `supabase db dump` avec export séparé des rôles, du schéma et des données. Cette voie applique les exclusions spécifiques aux objets internes que `pg_dump` brut ne traite pas. Préparer, en parallèle de l'archive brute déjà conservée, une exportation privée compatible avec restauration autonome et contrôles réels de tables, RLS et clés étrangères ; ne pas demander de secrets dans le chat.
+
+Source officielle : https://supabase.com/docs/guides/self-hosting/restore-from-platform
+
+L'activation SQL S4-C.3-C reste interdite tant que les sauvegardes et une procédure de reprise pertinente ne sont pas vérifiées. Aucun lancement automatique de CLI, aucun changement au Supabase principal.

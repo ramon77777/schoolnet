@@ -106,4 +106,9 @@ test("V8 private R2: local failure diagnostic never publishes raw SQL or private
  assert.match(diagnose,/EXTENSION_MISSING/);
  assert.match(diagnose,/OBJECT_ALREADY_PRESENT/);
  assert.match(diagnose,/OTHER_SQL_ERROR/);
+ assert.match(diagnose,/PRIVATE_RESTORE_OBJECT_KIND=\$kind/);
+ assert.match(diagnose,/PRIVATE_RESTORE_OBJECT_SCOPE=\$scope/);
+ assert.match(diagnose,/BUILTIN_SCHEMA/);
+ assert.match(diagnose,/SCHOOLNET_SCHEMA/);
+ assert.doesNotMatch(diagnose,/Write-Host\s+\$matches/);
 });
