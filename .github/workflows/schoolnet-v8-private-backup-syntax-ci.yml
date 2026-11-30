@@ -27,13 +27,14 @@ jobs:
           node-version: '24'
       - name: Validate private backup and restore security gates (static only)
         run: node --test scripts/test-schoolnet-v8-private-backup-contract.mjs
-      - name: Parse both files using Windows PowerShell 5.1 (no calls to real backups)
+      - name: Parse three files using Windows PowerShell 5.1 (no calls to real backups)
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           foreach ($file in @(
             'scripts/private-backups/Schoolnet-V8-Backup-Principal.ps1',
-            'scripts/private-backups/Schoolnet-V8-Verify-Private-Restore.ps1'
+            'scripts/private-backups/Schoolnet-V8-Verify-Private-Restore.ps1',
+            'scripts/private-backups/Schoolnet-V8-Diagnose-Restore-Local.ps1'
           )) {
             $tokens = $null
             $parseErrors = $null

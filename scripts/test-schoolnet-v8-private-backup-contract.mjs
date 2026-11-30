@@ -91,3 +91,19 @@ test("V8 private R2: official Supabase PG17 image handles pg_cron before copy",(
  assert.match(restore,/RESTORE_NOT_VALIDATED/);
  assert.match(doc,/supabase\/postgres:17\.6\.1\.136/);
 });
+
+const diagnose = read("scripts/private-backups/Schoolnet-V8-Diagnose-Restore-Local.ps1");
+test("V8 private R2: local failure diagnostic never publishes raw SQL or private log",() => {
+ assert.match(diagnose,/D:\\SCHOOLNET_BACKUPS_PRIVES/);
+ assert.match(diagnose,/GITHUB_ACTIONS/);
+ assert.match(diagnose,/Get-Content -LiteralPath \$log\.FullName/);
+ assert.match(diagnose,/SCHOOLNET_V8_RESTORE_DIAGNOSTIC_/);
+ assert.match(diagnose,/PRIVATE_RESTORE_DIAG=\$category/);
+ assert.match(diagnose,/PRIVATE_RESTORE_DIAG_NO_RAW_ERROR_DISCLOSED=TRUE/);
+ assert.doesNotMatch(diagnose,/Write-Host\s+(?:\$line|\$firstError|\$log\b)/);
+ assert.doesNotMatch(diagnose,/Invoke-WebRequest|Invoke-RestMethod|curl\.exe|Send-MailMessage|pg_restore|pg_dump\s|docker\s|supabase\s/i);
+ assert.match(diagnose,/ROLE_MISSING/);
+ assert.match(diagnose,/EXTENSION_MISSING/);
+ assert.match(diagnose,/OBJECT_ALREADY_PRESENT/);
+ assert.match(diagnose,/OTHER_SQL_ERROR/);
+});

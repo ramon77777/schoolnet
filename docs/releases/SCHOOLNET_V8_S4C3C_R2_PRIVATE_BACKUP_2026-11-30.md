@@ -66,3 +66,18 @@ Les conditions non cochées **interdisent** de déclarer S4-C.3-C livré.
 ## Source externe et avertissement
 
 Supabase recommande ses exports CLI pour reconstituer un projet, car une sauvegarde \`pg_dump\` brute comprend des objets gérés et peut poser des difficultés lors d'une restauration. Le test dans un conteneur PostgreSQL standard constitue un **diagnostic** utile, pas une preuve de migration totale vers Supabase. Supabase rappelle également que les backups DB stockent les métadonnées Storage, mais **pas** les octets des fichiers : https://supabase.com/docs/guides/platform/backups et https://supabase.com/docs/guides/self-hosting/restore-from-platform .
+
+
+## D. Diagnostic privé du second échec — classification locale uniquement
+
+Le 30/11/2026, l'image Supabase compatible a confirmé `SUPABASE_PG_CRON_EXTENSION_AVAILABLE`, mais l'archive réelle a encore provoqué `RESTORE_NOT_VALIDATED` (code 1). **La cause exacte n'apparaît pas sur la console.** Aucun nouveau dump ne doit être créé pour ce diagnostic et le journal privé ne doit pas être diffusé.
+
+Script ajouté : `scripts/private-backups/Schoolnet-V8-Diagnose-Restore-Local.ps1`. Il lit en local la dernière trace `SCHOOLNET_V8_RESTORE_DIAGNOSTIC_*.log`, ne révèle **ni texte SQL ni noms d'utilisateurs/objets**, et retourne une catégorie stable : `ROLE_MISSING`, `EXTENSION_MISSING`, `OBJECT_ALREADY_PRESENT`, `PRIVILEGE_MISSING`, `SCHEMA_MISSING`, `PRELOAD_REQUIRED`, etc. ou `OTHER_SQL_ERROR`. Il n'exécute aucune opération Docker, PostgreSQL ou réseau.
+
+```powershell
+cd "D:\Bakary\10 autres\schoolnet-tests"
+git pull --ff-only
+& ".\scripts\private-backups\Schoolnet-V8-Diagnose-Restore-Local.ps1"
+```
+
+Ne partager que `PRIVATE_RESTORE_DIAG=...` et les indicateurs d'état, **jamais le journal `.log`, l'archive `.dump`, le SQL d'erreur brut ou une capture contenant ces éléments**. La restauration réelle demeure non validée jusqu'à un nouvel essai sur cible compatible, puis contrôles d'intégrité indépendants.
