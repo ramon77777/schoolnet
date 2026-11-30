@@ -16,6 +16,8 @@ const CONTAINER="supabase_db_schoolnet_s4c3c35_full_auth_http_ci";
 const BUCKET="schoolnet-v8-s4d6-private-lab";
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ROUTE=new RegExp("^/v8/s4d7/bulletin/("+UUID+")$","i");
+const PREPARE=new RegExp("^/v8/s4d8/prepare/("+UUID+")$","i");
+const LAB_ORIGINS=new Set(["http://localhost:5174","http://127.0.0.1:5174"]);
 const SHA=/^[0-9a-f]{64}$/;
 const IDENT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function run(exe,args,opts={}){
@@ -52,8 +54,12 @@ const config=boot();
 const service=createClient(API,config.SERVICE_ROLE_KEY,{
  auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false},
 });
-function headers(res,code){
+function cors(origin){
+ return origin?{"Access-Control-Allow-Origin":origin,"Vary":"Origin"}:{};
+}
+function headers(res,code,origin=""){
  res.writeHead(code,{
+  ...cors(origin),
   "Cache-Control":"private, no-store, no-cache, must-revalidate, max-age=0",
   "Pragma":"no-cache","Expires":"0",
   "Referrer-Policy":"no-referrer",
@@ -113,19 +119,91 @@ function trustedPrivatePath(caseId,verified){
    throw Error("S4D7_ARTIFACT_METADATA_CONFLICT");
  return data.path;
 }
+
+async function liveAdminPrepare(jwt,caseId){
+ const bearer={apikey:config.ANON_KEY,Authorization:"Bearer "+jwt};
+ const user=await fetch(API+"/auth/v1/user",{
+  headers:bearer,signal:AbortSignal.timeout(12000),
+ });
+ if(!user.ok)return null;
+ const who=await user.json().catch(()=>null);
+ if(!who||!IDENT.test(who.id||""))return null;
+ const result=await fetch(API+"/rest/v1/rpc/schoolnet_v8_s4d8_admin_controls",{
+  method:"POST",headers:{...bearer,"Content-Type":"application/json"},
+  body:JSON.stringify({p_case_id:caseId}),signal:AbortSignal.timeout(12000),
+ });
+ if(!result.ok)return null;
+ const data=await result.json().catch(()=>null);
+ if(!data||data.caseId!==caseId||data.state!=="authorized_for_publication"||
+    data.canPrepare!==true)return null;
+ return data;
+}
+async function preparePrivateLabPdf(res,origin,caseId,jwt){
+ try{
+  // A service key never enters the browser; the server checks a real JWT
+  // and current execute_publication mandate before invoking the worker.
+  const allowed=await liveAdminPrepare(jwt,caseId);
+  if(!allowed){headers(res,403,origin);res.end("Access denied");return;}
+  const prepared=spawnSync(process.execPath,[
+    "scripts/schoolnet-v8-s4d6-private-pdf.mjs","--case-id",caseId
+  ],{cwd:ROOT,encoding:"utf8",timeout:120000,maxBuffer:200000});
+  if(prepared.error||prepared.status!==0){
+   headers(res,503,origin);res.end("PDF unavailable");return;
+  }
+  const after=await liveAdminPrepare(jwt,caseId);
+  if(!after||after.pdfPrepared!==true){
+   headers(res,503,origin);res.end("PDF not verified");return;
+  }
+  res.writeHead(200,{
+   ...cors(origin),
+   "Content-Type":"application/json; charset=utf-8",
+   "Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
+  });
+  res.end(JSON.stringify({caseId,pdfPrepared:true}));
+ }catch{
+  headers(res,503,origin);res.end("PDF unavailable");
+ }
+}
+
 const server=createServer(async(req,res)=>{
  const host=req.headers.host||"";
  const pathname=new URL(req.url||"/","http://127.0.0.1:"+PORT);
  const match=ROUTE.exec(pathname.pathname);
+ const prepareMatch=PREPARE.exec(pathname.pathname);
  const auth=req.headers.authorization||"";
- if(req.method!=="GET"||host!=="127.0.0.1:"+PORT||
-  !match||pathname.search||!/^Bearer [A-Za-z0-9._-]{50,8000}$/.test(auth)){
+ const origin=req.headers.origin||"";
+ const trustedOrigin=origin===""||LAB_ORIGINS.has(origin);
+ const isRoute=Boolean(match||prepareMatch);
+ const trustedHost=host==="127.0.0.1:"+PORT;
+ if(req.method==="OPTIONS"){
+  if(!origin||!trustedOrigin||!trustedHost||pathname.search||!isRoute){
+   headers(res,403);res.end("Access denied");return;
+  }
+  res.writeHead(204,{
+   ...cors(origin),
+   "Access-Control-Allow-Methods":prepareMatch?"POST, OPTIONS":"GET, OPTIONS",
+   "Access-Control-Allow-Headers":"Authorization",
+   "Access-Control-Max-Age":"0",
+   "Access-Control-Allow-Private-Network":"true",
+   "Cache-Control":"no-store",
+  });
+  res.end();return;
+ }
+ if(!trustedHost||!trustedOrigin||pathname.search||!isRoute||
+  !/^Bearer [A-Za-z0-9._-]{50,8000}$/.test(auth)||
+  !(req.method==="GET"&&match||req.method==="POST"&&prepareMatch)){
   headers(res,403);res.end("Access denied");return;
  }
- const caseId=match[1].toLowerCase(),jwt=auth.slice(7);
+ const caseId=(match||prepareMatch)[1].toLowerCase(),jwt=auth.slice(7);
+ if(prepareMatch){
+  if(req.headers["content-length"]&&req.headers["content-length"]!=="0"){
+   headers(res,403,origin);res.end("Access denied");return;
+  }
+  await preparePrivateLabPdf(res,origin,caseId,jwt);return;
+ }
  try{
   const allowed=await liveRead(jwt,caseId);
-  if(!allowed){headers(res,403);res.end("Access denied");return;}
+  if(!allowed){headers(res,403,origin);res.end("Access denied");return;}
   const path=trustedPrivatePath(caseId,allowed);
   const {data:blob,error}=await service.storage.from(BUCKET).download(path);
   if(error||!blob)throw Error("S4D7_PRIVATE_READ_FAILED");
@@ -137,9 +215,10 @@ const server=createServer(async(req,res)=>{
   // so revoked links cannot keep using a cached earlier permission decision.
   const again=await liveRead(jwt,caseId);
   if(!again||again.pdfSha256!==digest||again.documentRevision!==allowed.documentRevision){
-   headers(res,403);res.end("Access denied");return;
+   headers(res,403,origin);res.end("Access denied");return;
   }
   res.writeHead(200,{
+   ...cors(origin),
    "Content-Type":"application/pdf",
    "Content-Length":String(bytes.length),
    "Content-Disposition":'attachment; filename="schoolnet-lab-'+caseId+'.pdf"',
@@ -150,7 +229,7 @@ const server=createServer(async(req,res)=>{
   });
   res.end(bytes);
  }catch{
-  headers(res,503);res.end("Document unavailable");
+  headers(res,503,origin);res.end("Document unavailable");
  }
 });
 server.listen(PORT,"127.0.0.1",()=>{
