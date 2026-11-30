@@ -70,7 +70,7 @@ test("S4-D.5: UI reuses existing school_admin lab and never modifies scores",()=
  assert.match(ui,/Révision du bulletin/);
  assert.match(ui,/revision_started/);
  assert.match(ui,/canRestart/);
- assert.match(ui,/row&&action==="restart"/);
+ assert.match(ui,/else if\(action==="restart"\)/);
  assert.match(ui,/Aucune note ne peut être corrigée depuis cet écran/);
  assert.match(api,/requireLocalLab\(viewer,scope,studentId\)/);
  assert.match(api,/schoolnet_bulletin_v2_prototype_restart_revision/);
