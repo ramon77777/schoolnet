@@ -138,6 +138,8 @@ callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
 callSql(read("tests/s4d3m/disposable-revision-restart.sql"));
 callSql(read("tests/s4d3n/disposable-private-pdf-manifest.sql"));
+callSql(read("tests/s4d3o/disposable-controlled-publication.sql"));
+callSql(read("tests/s4d3o/disposable-family-publication-seed.sql"),vars);
 callSql("NOTIFY pgrst, 'reload schema';");
 
 const env=[
@@ -152,6 +154,11 @@ const credentials={
  apiUrl:API,
  requester:{email:people.admin_a.email,password:people.admin_a.password},
  decisionMaker:{email:people.approver_a.email,password:people.approver_a.password},
+ parent:{email:people.parent_a.email,password:people.parent_a.password},
+ studentA3:{email:people.student_a3.email,password:people.student_a3.password},
+ studentA1:{email:people.student_a1.email,password:people.student_a1.password},
+ studentB1:{email:people.student_b1.email,password:people.student_b1.password},
+ teacher:{email:people.teacher_a.email,password:people.teacher_a.password},
 };
 writeFileSync(CRED_FILE,JSON.stringify(credentials,null,2)+"\n",
  {flag:"wx",mode:0o600});
