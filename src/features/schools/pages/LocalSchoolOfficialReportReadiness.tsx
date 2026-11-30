@@ -166,6 +166,7 @@ export default function LocalSchoolOfficialReportReadiness() {
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to="/app/school/grading-settings" className="sn-btn-ghost">Périodes et coefficients</Link>
+        <Link to="/app/school/report-specimen" className="sn-btn-ghost">Voir la maquette fictive · S4-D.3</Link>
         <Link to="/app/school/dashboard" className="sn-btn-ghost">← Mon établissement</Link>
       </div>
     </header>
