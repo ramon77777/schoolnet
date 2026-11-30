@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL("../"+path, import.meta.url), "utf8");
+const api = read("src/features/schools/lib/schoolLocalAcademicSubjectsApi.ts");
+const page = read("src/features/schools/pages/LocalSchoolAcademicSubjects.tsx");
+const router = read("src/routes/router.tsx");
+const nav = read("src/layouts/DashboardLayout.tsx");
+const official = read("src/features/schools/lib/schoolOfficialSubjectCatalogApi.ts");
+
+test("C3C local UI: route and navigation are school_admin-only", () => {
+  assert.match(router,/path: "school\/academic-subjects", element: <LocalSchoolAcademicSubjects/);
+  assert.match(router,/element: <RoleGate allowed=\{\["school_admin"\]\} \/>/);
+  assert.match(nav,/to="\/app\/school\/academic-subjects"/);
+  assert.match(page,/user\.role === "school_admin" && !user\.isDemo/);
+});
+test("C3C local UI: school selection derives from verified local administration", () => {
+  assert.match(page,/getAdminSchools\(\)/);
+  assert.match(page,/getActiveSchoolAdmins\(\)/);
+  assert.match(page,/filterSchoolsForLocalAdmin\(all, members, uid\)/);
+  assert.match(page,/selectedSchool\.id/);
+});
+test("C3C local UI: data access explicitly rejects school B subjects", () => {
+  assert.match(api,/\.select\("id,school_id,code,name,is_active"\)/);
+  assert.match(api,/row\.school_id !== schoolId/);
+  assert.match(api,/Accès à une matière étrangère refusé/);
+});
+test("C3C local UI: before SQL activation, no fake school subjects or false successful writes", () => {
+  assert.match(api,/localCatalogActivationPending/);
+  assert.match(api,/state: "pending", subjects: \[\]/);
+  assert.match(page,/migration SQL en attente de validation/);
+  assert.match(page,/state === "ready"/);
+  assert.doesNotMatch(page,/DEMO_SCHOOLS|mockSubjects|public_subjects/);
+});
+test("C3C local UI: subject creation is school-scoped with explicit consent", () => {
+  assert.match(page,/window\.confirm/);
+  assert.match(page,/createSchoolAcademicSubject\(selectedSchool\.id, cleanCode, cleanName, user\.id\)/);
+  assert.match(api,/school_id: schoolId, code, name: name\.trim\(\)/);
+  assert.match(api,/created_by: userId, updated_by: userId/);
+  assert.doesNotMatch(api,/service_role|public_subjects|assessment_submissions/);
+});
+test("C3C local UI: old official catalog works until separately approved SQL migration", () => {
+  assert.match(official,/localCatalogActivationPending\(firstSubjectsResponse\.error\)/);
+  assert.match(official,/\.select\("id,code,name,is_active"\)/);
+  assert.match(official,/row\.school_id !== schoolId/);
+  assert.doesNotMatch(official,/\.insert\(|\.update\(|\.upsert\(/);
+});
