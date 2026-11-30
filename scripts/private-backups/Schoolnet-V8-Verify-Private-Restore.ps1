@@ -9,6 +9,9 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $privateDir = "D:\SCHOOLNET_BACKUPS_PRIVES"
+# Official Supabase PostgreSQL image with bundled pg_cron, checked in isolated CI.
+# Do not use the plain postgres:17.6 image for the full hosted Supabase dump.
+$restoreImage = "supabase/postgres:17.6.1.136"
 if ($env:GITHUB_ACTIONS -eq "true" -or $env:CI -eq "true") {
     throw "RESTORE_REFUSED: private data may not be restored on CI."
 }
@@ -67,9 +70,10 @@ $containerName = "schoolnet-v8-restore-" + $stamp
 $logPath = Join-Path $privateDir ("SCHOOLNET_V8_RESTORE_DIAGNOSTIC_" + $stamp + ".log")
 $containerCreated = $false
 try {
-    Write-Host "Running a private, disconnected PostgreSQL 17 restore diagnostic."
+    Write-Host "Running a private, disconnected Supabase PostgreSQL 17 restore diagnostic."
     Write-Host "Docker context: local desktop-linux. Container has --network none, no ports and no volumes."
-    & docker run --detach --name $containerName --network none --env "POSTGRES_HOST_AUTH_METHOD=trust" postgres:17.6 | Out-Null
+    Write-Host "Isolated image: $restoreImage (pg_cron-capable, not the ordinary postgres image)."
+    & docker run --detach --name $containerName --network none --env "POSTGRES_HOST_AUTH_METHOD=trust" $restoreImage | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "RESTORE_FAILED: isolated Docker container did not start."
     }
@@ -85,6 +89,13 @@ try {
         throw "RESTORE_FAILED: private PostgreSQL container did not become ready."
     }
 
+    # Check extension availability before copying any confidential backup bytes.
+    $extensionAvailable = @(& docker exec $containerName psql --username=postgres --dbname=postgres --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 --command "SELECT count(*) FROM pg_available_extensions WHERE name='pg_cron'")
+    if ($LASTEXITCODE -ne 0 -or $extensionAvailable.Count -ne 1 -or $extensionAvailable[0].Trim() -ne "1") {
+        throw "RESTORE_NOT_VALIDATED: the isolated container does not offer pg_cron; private archive has NOT been copied."
+    }
+    Write-Host "SUPABASE_PG_CRON_EXTENSION_AVAILABLE"
+
     $containerFile = $containerName + ":/tmp/schoolnet-private-backup.dump"
     & docker cp "$($archive.FullName)" $containerFile 1>$null
     if ($LASTEXITCODE -ne 0) {
@@ -98,8 +109,17 @@ try {
 
     # Transactional, fail-fast restore; ALL PostgreSQL modifications stay inside Docker.
     # ACLs/ownership are skipped only on the diagnostic target (not excluded from backup).
-    & docker exec $containerName pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-acl /tmp/schoolnet-private-backup.dump *> $logPath
-    $restoreExit = $LASTEXITCODE
+    # In Windows PowerShell 5.1, a native process writing to stderr can
+    # prematurely raise NativeCommandError when ErrorActionPreference=Stop.
+    # Capture all diagnostics privately, then inspect the REAL exit code.
+    $savedErrorAction = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        & docker exec $containerName pg_restore --username=postgres --dbname=postgres --single-transaction --exit-on-error --no-owner --no-acl /tmp/schoolnet-private-backup.dump *> $logPath
+        $restoreExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $savedErrorAction
+    }
     if ($restoreExit -ne 0) {
         Write-Host "RESTORE_NOT_VALIDATED: raw Supabase archive needs managed roles/extensions or adjustments."
         Write-Host "Diagnostic log (PRIVATE): $logPath"
