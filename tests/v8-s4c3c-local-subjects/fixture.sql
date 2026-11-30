@@ -19,6 +19,18 @@ CREATE TABLE public.schoolnet_school_memberships(id uuid PRIMARY KEY DEFAULT gen
 ALTER TABLE public.schoolnet_school_memberships ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.schoolnet_school_memberships TO authenticated;
 CREATE POLICY membership_self ON public.schoolnet_school_memberships FOR SELECT TO authenticated USING (user_id=auth.uid());
+-- Production also grants authenticated SELECT on schools under tenant RLS.
+ALTER TABLE public.schoolnet_schools ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.schoolnet_schools TO authenticated;
+CREATE POLICY schoolnet_schools_select ON public.schoolnet_schools
+FOR SELECT TO authenticated
+USING (
+  public.is_admin()
+  OR EXISTS (SELECT 1 FROM public.schoolnet_school_memberships own
+    WHERE own.school_id=schoolnet_schools.id
+      AND own.user_id=auth.uid() AND own.status='active'
+      AND own.revoked_at IS NULL)
+);
 CREATE FUNCTION schoolnet_private.is_school_admin_for(p_school_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT coalesce(EXISTS(SELECT 1 FROM public.schoolnet_school_memberships m JOIN public.schoolnet_schools s ON s.id=m.school_id
  JOIN public.profiles p ON p.id=m.user_id WHERE m.user_id=auth.uid() AND m.school_id=p_school_id
