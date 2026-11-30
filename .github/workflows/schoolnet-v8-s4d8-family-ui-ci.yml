@@ -1,0 +1,77 @@
+name: SCHOOLNET V8 S4-D.8 - Parent and student V2 private bulletin laboratory UI
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'src/features/official-documents/**'
+      - 'src/features/parent/pages/ParentReportCards.tsx'
+      - 'src/features/student/pages/StudentReportCards.tsx'
+      - 'src/routes/router.tsx'
+      - 'scripts/schoolnet-v8-s4d7-private-gateway.mjs'
+      - 'scripts/schoolnet-s4d3l-local-setup.mjs'
+      - 'scripts/test-schoolnet-v8-s4d8-family-ui.mjs'
+      - 'tests/s4d3p/**'
+      - 'package.json'
+      - 'vercel.json'
+      - '.github/workflows/schoolnet-v8-s4d8-family-ui-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4d8-family-ui
+  cancel-in-progress: true
+jobs:
+  frontend-and-contracts:
+    name: Parent/learner/admin role-gates, strict private access and Vite build
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run qa:v8-s4d8-family-ui
+      - run: npm run qa:v8-s4d7-publication
+      - run: npm run qa:v8-s4d6-private-pdf
+      - run: npm run lint
+      - run: npm run build
+  real-disposable-family:
+    name: Real GoTrue/JWT + PostgreSQL family listing + private PDF + withdrawal
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: npm ci
+      - name: Start NEW disposable localhost Supabase with private Storage
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          set -euo pipefail
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Install original lab and S4-D.8 read-only UI SQL, fictitious accounts only
+        run: npm run lab:s4d3l:setup
+      - name: Baseline real JWT approval and audit S4-D.3l
+        run: node --test tests/s4d3l/real-ui-lab-http.mjs
+      - name: Versioned source correction S4-D.5
+        run: node --test tests/s4d3m/real-revision-http.mjs
+      - name: Genuine JWT PDF publication, family revocation and withdrawal S4-D.7
+        run: node --test tests/s4d3o/real-controlled-publication-http.mjs
+      - name: S4-D.8 browser-CORS, approved family list, admin PDF prep, revoke, withdraw
+        run: node --test tests/s4d3p/real-ui-http.mjs
+      - name: Destroy all disposable Supabase and Storage containers
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true
