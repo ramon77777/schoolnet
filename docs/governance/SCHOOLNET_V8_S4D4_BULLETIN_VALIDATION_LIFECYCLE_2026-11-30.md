@@ -4,7 +4,7 @@
 
 **Statut de référence :** les sept orientations produit **D1=A à D7=A** ont déjà été explicitement validées le **27 novembre 2026**, dans la PR [#70](https://github.com/ramon77777/schoolnet/pull/70). Le présent document **ne les ré-arbitre pas**. En revanche, les mentions et les signataires applicables à chaque établissement/cycle, les délégations nominatives et les règles de classement restent **à confirmer** avant le développement de l'émission réelle.
 
-**Périmètre technique inchangé :** PR #77 (maquette fictive) et PR #76 (préparation agrégée) restent draft. PR #74 (matières locales) et PR #75 (présences) restent indépendantes. Aucune migration SQL, aucune écriture de notes, aucune permission accordée, aucune publication, aucune fusion \`main\`, aucun déploiement Vercel. L'archive privée et son chantier R2 restent en pause.
+**Périmètre technique inchangé :** PR #77 (maquette fictive) et PR #76 (préparation agrégée) restent draft. PR #74 (matières locales) et PR #75 (présences) restent indépendantes. Aucune migration SQL, aucune écriture de notes, aucune permission accordée, aucune publication, aucune fusion `main`, aucun déploiement Vercel. L'archive privée et son chantier R2 restent en pause.
 
 > **Attention à la numérotation :** S4-D.4 désigne ici le **cadrage métier de la validation**, dans la suite conversationnelle de S4-D.3 (maquette). Le workflow directeur V8 utilise par ailleurs « D.4 » pour la **publication contrôlée réelle**. Ce document ne vaut **pas** livraison ou activation de cette publication.
 
@@ -18,7 +18,7 @@
 | [PR #73](https://github.com/ramon77777/schoolnet/pull/73) — interface laboratoire | Réutiliser les opérations d'examen et l'historique ; ne pas reconstituer de second workflow |
 | [PR #76](https://github.com/ramon77777/schoolnet/pull/76) — préparation agrégée | Page réelle en lecture seule ; RPC de synthèse **non installée** |
 | [PR #77](https://github.com/ramon77777/schoolnet/pull/77) — maquette | Design fictif complet / incomplet **validé sur ordinateur**, non homologué et sans données réelles |
-| V1 \`public.report_cards\` et anciennes RPC de bulletin | Préserver le fonctionnement historique ; **ne pas** recycler leurs autorisations pour V2 |
+| V1 `public.report_cards` et anciennes RPC de bulletin | Préserver le fonctionnement historique ; **ne pas** recycler leurs autorisations pour V2 |
 
 La conception doit ensuite consolider les composants utiles dans une branche de livraison dédiée et auditer leurs dépendances, **sans fusionner aveuglément les anciennes branches**.
 
@@ -28,15 +28,15 @@ Le rôle technique existant ne confère **aucune** permission automatique de val
 
 | Acteur / fonction | Peut faire dans le circuit V2 cible | Ne peut pas faire implicitement |
 |---|---|---|
-| Enseignant affecté à une matière (\`teacher\`) | Saisir/corriger ses notes dans son propre circuit pédagogique ; renseigner **sa propre appréciation de discipline** selon le périmètre et les règles en vigueur | Soumettre, approuver ou publier un bulletin administratif par sa seule qualité d'enseignant |
+| Enseignant affecté à une matière (`teacher`) | Saisir/corriger ses notes dans son propre circuit pédagogique ; renseigner **sa propre appréciation de discipline** selon le périmètre et les règles en vigueur | Soumettre, approuver ou publier un bulletin administratif par sa seule qualité d'enseignant |
 | Professeur principal **désigné** (fonction métier, pas nouveau rôle technique) | Coordonner le contrôle pédagogique et, selon mandat et politique, renseigner l'appréciation générale | Se substituer aux appréciations individuelles d'autres enseignants ; approuver seul sans habilitation |
-| Responsable d'établissement (\`school_admin\`) avec capability \`submit\` | Préparer le dossier, contrôler les pièces, figer les données et soumettre à examen (D1=A) | Approuver **sa propre** soumission |
-| Responsable mandaté \`school_admin\` avec capability \`decide\` | Demander une correction motivée, refuser ou approuver la **version figée** (D2=A), sous réserve qu'il soit différent du demandeur | Publier de plein droit ou approuver une version modifiée après examen |
-| Diffuseur \`school_admin\` avec capabilities distinctes \`authorize_publication\` et \`execute_publication\` | Autoriser puis déclencher, séparément, l'émission effective (D3=A) ; l'approbateur peut cumuler ces capabilities **si elles sont accordées séparément** | Faire apparaître un bulletin à la famille dès l'approbation ; se donner lui-même un mandat |
-| Responsable habilité \`withdraw\` | Retirer avec motif et audit un document réellement publié (D6=A) | Effacer l'historique ou masquer silencieusement une version antérieure |
-| Chef d'établissement / direction reconnue (fonction métier) | Désigner, faire vérifier les mandats, confirmer les politiques et visas applicables (D4/D5) | Être considéré comme signataire effectif au seul motif qu'un compte \`school_admin\` existe |
-| Super administrateur de plateforme (\`admin\`) | Assistance technique et initialisation **vérifiée** d'un mandat approuvé | Exercer un pouvoir pédagogique, approuver ou publier sans délégation scolaire distincte |
-| Élève (\`student\`) / Parent-tuteur (\`parent\`) | Consulter **après \`publication_executed\`** le bon document, avec lien de filiation actif et contrôle serveur (D7=A) | Consulter les brouillons, un autre enfant, un bulletin retiré ou un autre établissement |
+| Responsable d'établissement (`school_admin`) avec capability `submit` | Préparer le dossier, contrôler les pièces, figer les données et soumettre à examen (D1=A) | Approuver **sa propre** soumission |
+| Responsable mandaté `school_admin` avec capability `decide` | Demander une correction motivée, refuser ou approuver la **version figée** (D2=A), sous réserve qu'il soit différent du demandeur | Publier de plein droit ou approuver une version modifiée après examen |
+| Diffuseur `school_admin` avec capabilities distinctes `authorize_publication` et `execute_publication` | Autoriser puis déclencher, séparément, l'émission effective (D3=A) ; l'approbateur peut cumuler ces capabilities **si elles sont accordées séparément** | Faire apparaître un bulletin à la famille dès l'approbation ; se donner lui-même un mandat |
+| Responsable habilité `withdraw` | Retirer avec motif et audit un document réellement publié (D6=A) | Effacer l'historique ou masquer silencieusement une version antérieure |
+| Chef d'établissement / direction reconnue (fonction métier) | Désigner, faire vérifier les mandats, confirmer les politiques et visas applicables (D4/D5) | Être considéré comme signataire effectif au seul motif qu'un compte `school_admin` existe |
+| Super administrateur de plateforme (`admin`) | Assistance technique et initialisation **vérifiée** d'un mandat approuvé | Exercer un pouvoir pédagogique, approuver ou publier sans délégation scolaire distincte |
+| Élève (`student`) / Parent-tuteur (`parent`) | Consulter **après `publication_executed`** le bon document, avec lien de filiation actif et contrôle serveur (D7=A) | Consulter les brouillons, un autre enfant, un bulletin retiré ou un autre établissement |
 
 Une école ayant un seul compte administratif ne reçoit **aucune exception d'auto-approbation** : la soumission reste en attente d'un second mandat vérifié. La mise en place du responsable initial des délégations doit être formalisée.
 
@@ -44,7 +44,7 @@ Une école ayant un seul compte administratif ne reçoit **aucune exception d'au
 
 Les libellés ci-dessous reprennent le contrat historique S4-D.3j/3k ; la publication effective et son stockage restent à réaliser.
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
  A["Précontrôle du programme et des moyennes V2"] --> B{"Complet et mentions requises présentes ?"}
  B -- "Non" --> C["Incomplet / non configuré : émission bloquée"]
@@ -63,14 +63,14 @@ flowchart TD
  M --> N["Accès élève / parent lié, au serveur"]
  M --> O["publication_revoked : retrait motivé, traçable"]
  O --> P["Accès en ligne coupé, historique conservé"]
-\`\`\`
+```
 
 **Invariants incontournables :**
 
-1. \`précontrôle complet\` ≠ \`review_submitted\` ≠ \`approval_granted\` ≠ \`publication_authorized\` ≠ \`publication_executed\`.
+1. `précontrôle complet` ≠ `review_submitted` ≠ `approval_granted` ≠ `publication_authorized` ≠ `publication_executed`.
 2. La décision est attachée à **une version immuable** : établissement, année, classe, période, élève, matières, coefficients, notes effectivement publiées, dispenses, mentions de la politique et empreinte des sources.
 3. Une correction de note, matière, coefficient, appréciation déclarée obligatoire ou politique applicable après gel invalide la décision antérieure : **nouvelle version et nouvel examen**. Aucune modification silencieuse du PDF déjà publié.
-4. Chaque opération doit revérifier en **PostgreSQL** l'identité issue de \`auth.uid()\`, l'affiliation active, la délégation, l'école, la classe, l'année, la période, l'élève et la version. Aucun pouvoir ne vient d'un \`role\`/ \`actorId\` fourni par le navigateur.
+4. Chaque opération doit revérifier en **PostgreSQL** l'identité issue de `auth.uid()`, l'affiliation active, la délégation, l'école, la classe, l'année, la période, l'élève et la version. Aucun pouvoir ne vient d'un `role`/ `actorId` fourni par le navigateur.
 5. Journal **append-only** : événement, auteur, capability, identifiants de portée, version, motif quand nécessaire, horodatage serveur, clé d'idempotence et version précédente.
 6. Actions atomiques, rejet des décisions concurrentes, prévention des doubles clics et clés rejouées. Aucune publication si le fichier n'est pas réellement généré et référencé dans un stockage **privé**.
 7. Un retrait coupe les **futures consultations en ligne** ; SCHOOLNET ne peut pas supprimer un PDF déjà téléchargé par le destinataire. Prévoir une version de remplacement / obsolescence vérifiable.
@@ -104,9 +104,9 @@ Références à examiner pour le pilote :
 
 ## 5. Calcul, rang et arrondi : garde-fous
 
-- **Moyenne matière** : calculer au serveur à partir des évaluations publiées et de leurs coefficients autorisés. Une note publiée \`0\` est une vraie valeur ; \`NULL\` reste une absence de donnée, jamais un zéro de remplacement.
+- **Moyenne matière** : calculer au serveur à partir des évaluations publiées et de leurs coefficients autorisés. Une note publiée `0` est une vraie valeur ; `NULL` reste une absence de donnée, jamais un zéro de remplacement.
 - **Moyenne générale** : calculer côté PostgreSQL avec les **matières officiellement attendues**, coefficients approuvés et politique de complétude valide ; aucune moyenne publiée sur un programme incomplet.
-- **Précision** : \`NUMERIC\` et précision intermédiaire conservée ; afficher les moyennes au format requis (actuellement deux décimales dans le contrat) **sans arrondis cumulés** ; approuver la règle exacte d'arrondi avant classement/décision.
+- **Précision** : `NUMERIC` et précision intermédiaire conservée ; afficher les moyennes au format requis (actuellement deux décimales dans le contrat) **sans arrondis cumulés** ; approuver la règle exacte d'arrondi avant classement/décision.
 - **Classement** : **non activé** tant qu'une politique de cohorte comparable (classe/année/période, transferts, dispenses, moyennes incomplètes), d'ex æquo et de rang par matière/général n'est pas formellement confirmée. Ne pas attribuer de rang fictif et ne pas trier des moyennes provisoires comme des résultats officiels.
 - **Décision d'orientation** : ne jamais déduire automatiquement « admis », « redouble », « exclu » d'un seuil de moyenne ; enregistrer uniquement la décision compétente, applicable à la période et au cycle.
 
@@ -123,7 +123,7 @@ Références à examiner pour le pilote :
 | Cas | Sortie exigée |
 |---|---|
 | Programme de 6e A incomplet, coefficient manquant, évaluation non publiée | Préparation **incomplète** ; aucune soumission ni moyenne générale inventée |
-| Note publiée \`0,00/20\` et tous les autres résultats complets | Zéro conservé, moyenne calculée conformément à la politique |
+| Note publiée `0,00/20` et tous les autres résultats complets | Zéro conservé, moyenne calculée conformément à la politique |
 | Enseignant tente d'approuver ou admin technique tente de publier | Refus serveur, pas d'événement de décision |
 | Demandeur = approbateur ou deuxième acteur non désigné | Approbation refusée ; aucune exception implicite |
 | Responsable de l'école A lit/agit sur école B | Refus complet, sans noms, notes ni existence de cas |
@@ -131,7 +131,7 @@ Références à examiner pour le pilote :
 | Note, coefficient, appréciation obligatoire ou politique change après snapshot | Version obsolète ; nouvel instantané et nouvel examen |
 | Deux clics sur « Approuver », concurrence, clé d'idempotence rejouée | Au plus une décision valide, audit cohérent |
 | Approbation accordée sans permission de diffusion | Bulletin **non publié** et invisible à la famille |
-| Erreur Storage/PDF durant émission | Pas d'événement \`publication_executed\`, état non publié |
+| Erreur Storage/PDF durant émission | Pas d'événement `publication_executed`, état non publié |
 | Parent sans lien actif, ancien tuteur, élève d'une autre école | Refus d'accès serveur, pas de lien public |
 | Publication retirée après téléchargement | Lien SCHOOLNET coupé, audit/version conservés, statut historique clair ; ne pas promettre l'effacement local |
 
