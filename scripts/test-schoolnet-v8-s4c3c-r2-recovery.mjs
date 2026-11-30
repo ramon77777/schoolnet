@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (path) => readFileSync(new URL("../" + path, import.meta.url),"utf8");
+// Git for Windows may check out YAML/SQL fixtures with CRLF while CI uses LF.
+// Normalize only the text read by contract tests; do not rewrite the fixtures.
+const normalizeNewlines = (value) => value.replace(/\r\n?/g, "\n");
+const read = (path) => normalizeNewlines(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
 const script = read("tests/v8-s4c3c-r2/run-sql-backup-restore.sh");
 const workflow = read(".github/workflows/schoolnet-v8-s4c3c-r2-recovery-ci.yml");
 const roles = read("tests/v8-s4c3c-r2/bootstrap-roles.sql");
@@ -14,6 +17,14 @@ const proposalA = read("supabase/proposals/s4c3c3_official_curriculum_and_genera
 const proposalB = read("supabase/proposals/s4c3c3_school_admin_official_general_averages_rpc.sql");
 const doc = read("docs/releases/SCHOOLNET_V8_S4C3C_R2_SQL_RECOVERY_2026-11-30.md");
 const pkg = JSON.parse(read("package.json"));
+
+test("V8 R2: Windows CRLF and Linux LF yield the same workflow security checks", () => {
+ const text = "source:\n        image: postgres:17.6\npermissions:\n  contents: read\n";
+ const windows = text.replace(/\n/g, "\r\n");
+ assert.equal(normalizeNewlines(windows), text);
+ assert.match(normalizeNewlines(windows), /source:\n\s+image: postgres:17\.6/);
+ assert.match(normalizeNewlines(windows), /permissions:\n  contents: read/);
+});
 
 test("V8 R2: restore executable only from isolated Linux GitHub Actions, never from Windows",() => {
  for(const s of ["GITHUB_ACTIONS","RUNNER_OS","RUNNER_TEMP","GITHUB_WORKSPACE","CI",
