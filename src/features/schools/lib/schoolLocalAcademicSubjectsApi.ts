@@ -24,6 +24,7 @@ export async function loadSchoolAcademicCatalog(schoolId: string): Promise<Schoo
   if (!uuid.test(schoolId)) throw new Error("Établissement invalide.");
   const { data, error } = await supabase.from("academic_subjects")
     .select("id,school_id,code,name,is_active")
+    .or("school_id.is.null,school_id.eq." + schoolId)
     .order("name").limit(151);
   if (error) {
     if (localCatalogActivationPending(error)) return { state: "pending", subjects: [] };

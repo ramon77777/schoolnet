@@ -20,6 +20,7 @@ export default function LocalSchoolAcademicSubjects() {
   const [schoolId, setSchoolId] = useState("");
   const [schoolsState, setSchoolsState] = useState<ViewState>("idle");
   const [subjects, setSubjects] = useState<LocalAcademicSubject[]>([]);
+  const [catalogFor, setCatalogFor] = useState("");
   const [state, setState] = useState<ViewState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,31 +57,32 @@ export default function LocalSchoolAcademicSubjects() {
 
   useEffect(() => {
     if (!allowed || !selectedSchool?.id) {
-      setSubjects([]); setState("idle"); return;
+      setSubjects([]); setCatalogFor(""); setState("idle"); return;
     }
     const id = selectedSchool.id;
     let cancelled = false;
-    setState("loading"); setError(null); setSubjects([]);
+    setState("loading"); setError(null); setSubjects([]); setCatalogFor("");
     void loadSchoolAcademicCatalog(id).then((result) => {
       if (cancelled) return;
       setSubjects(result.subjects);
+      setCatalogFor(id);
       setState(result.state);
     }).catch(() => {
       if (cancelled) return;
-      setSubjects([]); setState("error");
+      setSubjects([]); setCatalogFor(id); setState("error");
       setError("Impossible de consulter les matières autorisées de cet établissement.");
     });
     return () => { cancelled = true; };
   }, [allowed, selectedSchool?.id, revision]);
 
-  const visible = useMemo(() => subjects.filter((item) => {
+  const visible = useMemo(() => (catalogFor === schoolId ? subjects : []).filter((item) => {
     const term = normalize(search);
     return !term || normalize(item.name).includes(term) ||
       normalize(item.code).includes(term);
-  }), [subjects, search]);
+  }), [subjects, search, catalogFor, schoolId]);
   const common = visible.filter((item) => item.schoolId === null && item.isActive);
   const local = visible.filter((item) => item.schoolId === schoolId);
-  const canCreate = allowed && state === "ready" && !!selectedSchool && !busy;
+  const canCreate = allowed && state === "ready" && catalogFor === selectedSchool?.id && !!selectedSchool && !busy;
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -154,7 +156,7 @@ export default function LocalSchoolAcademicSubjects() {
         </p>}
       </section>
 
-      {state === "pending" && <p role="status" className="sn-card p-5 text-amber-900">
+      {state === "pending" && catalogFor === schoolId && <p role="status" className="sn-card p-5 text-amber-900">
         Service des matières locales non activé : migration SQL en attente de validation.
         Aucune création n'est possible pour le moment.
       </p>}
@@ -162,7 +164,7 @@ export default function LocalSchoolAcademicSubjects() {
         Chargement des matières autorisées…
       </p>}
 
-      {state === "ready" && <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      {state === "ready" && catalogFor === schoolId && <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section className="sn-card space-y-5 p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-950">Matières disponibles</h2>
@@ -222,7 +224,7 @@ export default function LocalSchoolAcademicSubjects() {
           {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
         </section>
       </div>}
-      {state === "error" && <p role="alert" className="sn-card p-5 text-red-800">
+      {state === "error" && catalogFor === schoolId && <p role="alert" className="sn-card p-5 text-red-800">
         {error ?? "Catalogue indisponible ou accès refusé."}
       </p>}
     </>}

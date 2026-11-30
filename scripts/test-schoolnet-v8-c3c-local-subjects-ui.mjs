@@ -46,3 +46,10 @@ test("C3C local UI: old official catalog works until separately approved SQL mig
   assert.match(official,/row\.school_id !== schoolId/);
   assert.doesNotMatch(official,/\.insert\(|\.update\(|\.upsert\(/);
 });
+
+test("C3C local UI: multi-school admins fetch only global + selected school", () => {
+  assert.match(api, /school_id\.is\.null,school_id\.eq\./);
+  assert.match(official, /school_id\.is\.null,school_id\.eq\./);
+  assert.match(page, /catalogFor === schoolId/);
+  assert.match(page, /catalogFor === selectedSchool\?\.id/);
+});

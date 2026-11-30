@@ -22,6 +22,7 @@ export async function readOfficialSubjectCatalog(schoolId: string): Promise<Offi
       .order("name").limit(301),
     supabase.from("academic_subjects")
       .select("id,code,name,is_active,school_id")
+      .or("school_id.is.null,school_id.eq." + schoolId)
       .eq("is_active", true).order("name").limit(151),
   ]);
   // C.3-C.3 was installed before the optional school_id enhancement. Until
