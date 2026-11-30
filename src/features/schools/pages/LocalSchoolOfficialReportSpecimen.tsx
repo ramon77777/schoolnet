@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { isS4D3LLocalLab } from "@/features/official-documents/lib/schoolBulletinLocalLabGuard";
 import {
   SPECIMEN_IDENTITY,
   displaySpecimenNumber,
@@ -19,6 +20,12 @@ function SignatureSpace({ label }: { label: string }) {
 }
 
 export default function LocalSchoolOfficialReportSpecimen() {
+  const localApprovalLab = typeof window !== "undefined" && isS4D3LLocalLab({
+    dev: import.meta.env.DEV,
+    explicitLabOptIn: import.meta.env.VITE_SCHOOLNET_S4D3L_LAB,
+    locationHostname: window.location.hostname,
+    supabaseUrl: String(import.meta.env.VITE_SUPABASE_URL ?? ""),
+  });
   const [variant, setVariant] = useState<SpecimenVariant>("complete");
   const subjects = specimenSubjects(variant);
   const totals = specimenTotals(subjects);
@@ -37,6 +44,11 @@ export default function LocalSchoolOfficialReportSpecimen() {
         ci-dessous sont fictives et ne proviennent d'aucun élève ni établissement réel.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
+        {localApprovalLab && <Link
+          to="/app/school/approval-lab?schoolnet_s4d3l_lab=1"
+          className="sn-btn-ghost inline-flex">
+          Laboratoire de validation local · Comptes fictifs
+        </Link>}
         <Link to="/app/school/report-readiness" className="sn-btn-ghost inline-flex">
           ← Préparation des bulletins
         </Link>

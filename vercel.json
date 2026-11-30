@@ -11,7 +11,8 @@
   "git": {
     "deploymentEnabled": {
       "feature/schoolnet-s4b3c1-parent-official-results-20261124": false,
-      "feature/schoolnet-s4b3c2-admin-supervision-20261124": false
+      "feature/schoolnet-s4b3c2-admin-supervision-20261124": false,
+      "feature/schoolnet-v8-s4d4-approval-lab-reuse-20261130": false
     }
   }
 }
