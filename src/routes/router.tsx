@@ -25,6 +25,7 @@ import LocalSchoolStudents from "@/features/schools/pages/LocalSchoolStudents";
 import LocalSchoolAssignments from "@/features/schools/pages/LocalSchoolAssignments";
 import LocalSchoolPedagogy from "@/features/schools/pages/LocalSchoolPedagogy";
 import LocalSchoolOfficialReportReadiness from "@/features/schools/pages/LocalSchoolOfficialReportReadiness";
+import LocalSchoolOfficialReportSpecimen from "@/features/schools/pages/LocalSchoolOfficialReportSpecimen";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
 import LocalSchoolCourses from "@/features/schools/pages/LocalSchoolCourses";
@@ -412,6 +413,7 @@ export const router = createBrowserRouter([
               { path: "school/assignments", element: <LocalSchoolAssignments /> },
               { path: "school/pedagogy", element: <LocalSchoolPedagogy /> },
               { path: "school/report-readiness", element: <LocalSchoolOfficialReportReadiness /> },
+              { path: "school/report-specimen", element: <LocalSchoolOfficialReportSpecimen /> },
               { path: "school/courses", element: <LocalSchoolCourses /> },
                { path: "school/assessments", element: <LocalSchoolAssessmentSupervision /> },
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
