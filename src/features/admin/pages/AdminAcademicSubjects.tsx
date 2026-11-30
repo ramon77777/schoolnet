@@ -90,7 +90,7 @@ export default function AdminAcademicSubjects() {
       <h1 className="mt-2 text-2xl font-extrabold text-slate-950">Référentiel des matières académiques</h1>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
         Matières officiellement disponibles dans SCHOOLNET pour les établissements.
-        Ce référentiel scolaire est distinct des 15 matières du site public, des
+        Ce référentiel scolaire est distinct des matières du site public, des
         programmes de classe et des affectations d'enseignants.
       </p>
     </header>
