@@ -1,0 +1,47 @@
+name: SCHOOLNET V8 R2 - private backup scripts syntax and isolation guards
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/private-backups/**'
+      - 'scripts/test-schoolnet-v8-private-backup-contract.mjs'
+      - 'docs/releases/SCHOOLNET_V8_S4C3C_R2_PRIVATE_BACKUP_2026-11-30.md'
+      - '.github/workflows/schoolnet-v8-private-backup-syntax-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-private-backup-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-powershell-parse-only:
+    name: Parse PowerShell 5.1 backup and restore scripts - NEVER EXECUTE THEM
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate private backup and restore security gates (static only)
+        run: node --test scripts/test-schoolnet-v8-private-backup-contract.mjs
+      - name: Parse both files using Windows PowerShell 5.1 (no calls to real backups)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in @(
+            'scripts/private-backups/Schoolnet-V8-Backup-Principal.ps1',
+            'scripts/private-backups/Schoolnet-V8-Verify-Private-Restore.ps1'
+          )) {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file), [ref]$tokens, [ref]$parseErrors
+            )
+            if ($parseErrors.Count -ne 0) {
+              throw "Windows PowerShell parser failed for $file : $($parseErrors[0])"
+            }
+            Write-Host "PS51_PARSE_OK: $file"
+          }
