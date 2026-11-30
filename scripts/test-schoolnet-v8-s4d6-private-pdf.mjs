@@ -80,7 +80,7 @@ test("S4-D.6: private manifest cannot be directly mutated by authenticated users
  assert.match(sql,/pdf_sha256 text NOT NULL/);
  assert.match(sql,/status text NOT NULL DEFAULT 'prepared' CHECK\(status='prepared'\)/);
  assert.doesNotMatch(sql,/create policy.*to authenticated/is);
- assert.equal(readdirSync(new URL("../../supabase/migrations/",import.meta.url))
+ assert.equal(readdirSync(new URL("../supabase/migrations/",import.meta.url))
    .filter(name=>/s4d6|s4d3n/i.test(name)).length,0);
 });
 

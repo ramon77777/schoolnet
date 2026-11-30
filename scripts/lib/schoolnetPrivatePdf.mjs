@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 
 // SERVER-ONLY, LAB-ONLY. No DOM, no browser export or service key in this module.
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function clean(value,max=180){
   return String(value??"").normalize("NFC")
    .replace(/[–—−]/g,"-").replace(/[‘’]/g,"'").replace(/[“”]/g,'"')
