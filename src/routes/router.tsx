@@ -435,8 +435,8 @@ export const router = createBrowserRouter([
               { path: "admin/attendance", element: <AdminAttendance />, },
               { path: "admin/timetable",  element: <AdminTimetable />, },
               { path: "admin/rooms", element: <AdminRooms />, },
-              { path: "admin/school-years", element: <AdminSchoolYears />, }
-              { path: "admin/academic-subjects", element: <AdminAcademicSubjects />, },,
+              { path: "admin/school-years", element: <AdminSchoolYears />, },
+              { path: "admin/academic-subjects", element: <AdminAcademicSubjects /> },
               { path: "admin/averages", element: <AdminAverages /> },
               { path: "/app/admin/report-cards", element: <AdminReportCards />, },
               { path: "admin/messages", element: <MessagingPage />,},
