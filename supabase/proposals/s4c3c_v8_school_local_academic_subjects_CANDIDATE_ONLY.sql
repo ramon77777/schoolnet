@@ -98,6 +98,12 @@ BEGIN
     END IF;
   ELSE
     IF schoolnet_private.is_school_admin_for(NEW.school_id) IS DISTINCT FROM true
+       OR NOT EXISTS (
+         SELECT 1 FROM public.schoolnet_school_memberships owner_member
+         WHERE owner_member.user_id=v_user AND owner_member.school_id=NEW.school_id
+           AND owner_member.member_role='school_admin' AND owner_member.status='active'
+           AND owner_member.revoked_at IS NULL
+       )
        OR v_user IS NULL
        OR (TG_OP='INSERT' AND NEW.created_by IS DISTINCT FROM v_user)
        OR NEW.updated_by IS DISTINCT FROM v_user THEN
@@ -167,6 +173,11 @@ FOR INSERT TO authenticated
 WITH CHECK (
   school_id IS NOT NULL
   AND schoolnet_private.is_school_admin_for(school_id)
+  AND EXISTS (SELECT 1 FROM public.schoolnet_school_memberships own
+    WHERE own.school_id=academic_subjects.school_id
+      AND own.user_id=(SELECT auth.uid())
+      AND own.member_role='school_admin' AND own.status='active'
+      AND own.revoked_at IS NULL)
   AND created_by=(SELECT auth.uid())
   AND updated_by=(SELECT auth.uid())
 );
@@ -175,10 +186,20 @@ CREATE POLICY academic_subjects_local_update ON public.academic_subjects
 FOR UPDATE TO authenticated
 USING (
   school_id IS NOT NULL AND schoolnet_private.is_school_admin_for(school_id)
+  AND EXISTS (SELECT 1 FROM public.schoolnet_school_memberships own
+    WHERE own.school_id=academic_subjects.school_id
+      AND own.user_id=(SELECT auth.uid())
+      AND own.member_role='school_admin' AND own.status='active'
+      AND own.revoked_at IS NULL)
 )
 WITH CHECK (
   school_id IS NOT NULL
   AND schoolnet_private.is_school_admin_for(school_id)
+  AND EXISTS (SELECT 1 FROM public.schoolnet_school_memberships own
+    WHERE own.school_id=academic_subjects.school_id
+      AND own.user_id=(SELECT auth.uid())
+      AND own.member_role='school_admin' AND own.status='active'
+      AND own.revoked_at IS NULL)
   AND updated_by=(SELECT auth.uid())
 );
 
