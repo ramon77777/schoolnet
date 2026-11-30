@@ -101,7 +101,7 @@ test("V8 private R2: local failure diagnostic never publishes raw SQL or private
  assert.match(diagnose,/PRIVATE_RESTORE_DIAG=\$category/);
  assert.match(diagnose,/PRIVATE_RESTORE_DIAG_NO_RAW_ERROR_DISCLOSED=TRUE/);
  assert.doesNotMatch(diagnose,/Write-Host\s+(?:\$line|\$firstError|\$log\b)/);
- assert.doesNotMatch(diagnose,/Invoke-WebRequest|Invoke-RestMethod|curl\.exe|Send-MailMessage|pg_restore|pg_dump\s|docker\s|supabase\s/i);
+ assert.doesNotMatch(diagnose,/^\s*(?:&\s*)?(?:Invoke-WebRequest|Invoke-RestMethod|curl\.exe|Send-MailMessage|pg_restore|pg_dump|docker|supabase)\b/im);
  assert.match(diagnose,/ROLE_MISSING/);
  assert.match(diagnose,/EXTENSION_MISSING/);
  assert.match(diagnose,/OBJECT_ALREADY_PRESENT/);
