@@ -124,8 +124,8 @@ export default function SchoolBulletinLocalLab(){
    try{
      if(action==="open"){
        await openLabCase(scope,selected.studentId,viewer);
-     }else if(row&&action==="restart"){
-       await restartLabRevision(scope,selected.studentId,viewer,row);
+     }else if(action==="restart"){
+       if(row) await restartLabRevision(scope,selected.studentId,viewer,row);
      }else if(row){
        await transitionLabCase(scope,selected.studentId,viewer,row,action,
          ["approval_refused","correction_requested"].includes(action)?reason:null);
