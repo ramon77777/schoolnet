@@ -165,10 +165,27 @@ async function prepare(){
      quote(sha256)+","+quote(info.sourceDigest)+","+bytes.length+
      ") RETURNING id;";
     const inserted=db(ledger);
-    if(!UUID.test(inserted.trim()))throw Error("S4D6_LEDGER_NOT_RECORDED");
+    // psql without -q may append the "INSERT 0 1" command tag AFTER
+    // RETURNING id. Recognize an exact UUID line, not the whole stdout.
+    const registeredId=inserted.split(/\r?\n/).map(line=>line.trim())
+      .find(line=>UUID.test(line));
+    if(!registeredId)throw Error("S4D6_LEDGER_NOT_RECORDED");
     return {result:"PREPARED",info};
   }catch(error){
-    await storage.storage.from(BUCKET).remove([objectPath]).catch(()=>{});
+    // Storage and PostgreSQL are not one transaction. NEVER delete an object
+    // after its immutable metadata may have committed; avoid orphaned ledgers.
+    let anyCommitted=false;
+    try{
+      anyCommitted=Number(db("SELECT count(*) FROM "+
+       "schoolnet_private.school_bulletin_v2_pdf_artifacts"+
+       " WHERE case_id="+value+";").split(/\r?\n/)[0])>0;
+    }catch{
+      // Unknown commit status: preserve the object for controlled reconciliation.
+      anyCommitted=true;
+    }
+    if(!anyCommitted){
+      await storage.storage.from(BUCKET).remove([objectPath]).catch(()=>{});
+    }
     throw error;
   }
 }
