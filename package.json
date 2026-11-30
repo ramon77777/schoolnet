@@ -41,7 +41,8 @@
     "qa:s4c3b6-1": "node --experimental-strip-types --test scripts/test-schoolnet-s4c3b6-1-averages-hub.mjs",
     "qa:s4c3b6-2": "node --experimental-strip-types --test scripts/test-schoolnet-s4c3b6-2-coefficients.mjs",
     "qa:s4c3c2": "node --experimental-strip-types --test scripts/test-schoolnet-s4c3c2-general-averages.mjs",
-    "qa:v8-s4c3c": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4c3c-release.mjs"
+    "qa:v8-s4c3c": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4c3c-release.mjs",
+    "qa:v8-s4c3c-r2": "node --test scripts/test-schoolnet-v8-s4c3c-r2-recovery.mjs"
   },
   "dependencies": {
     "@daily-co/daily-js": "^0.94.0",
