@@ -140,6 +140,7 @@ callSql(read("tests/s4d3m/disposable-revision-restart.sql"));
 callSql(read("tests/s4d3n/disposable-private-pdf-manifest.sql"));
 callSql(read("tests/s4d3o/disposable-controlled-publication.sql"));
 callSql(read("tests/s4d3o/disposable-family-publication-seed.sql"),vars);
+callSql(read("tests/s4d3p/disposable-ui-read-models.sql"));
 callSql("NOTIFY pgrst, 'reload schema';");
 
 const env=[
