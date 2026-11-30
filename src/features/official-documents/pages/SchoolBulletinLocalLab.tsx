@@ -12,7 +12,7 @@ import {
   S4D3L_SCHOOLS, isLabSchoolAdmin, isS4D3LLocalLab,
 } from "../lib/schoolBulletinLocalLabGuard";
 import {
-  readLabCase, openLabCase, transitionLabCase, safeLabRpcError,
+  readLabCase, openLabCase, transitionLabCase, restartLabRevision, safeLabRpcError,
   type LabAction, type LabCaseRead, type LabViewer,
 } from "../lib/schoolBulletinLocalLabApi";
 
@@ -32,6 +32,7 @@ const eventLabel:Record<string,string>={
   approval_refused:"Approbation refusée",
   correction_requested:"Correction demandée",
   publication_authorized:"Diffusion autorisée",
+  revision_started:"Nouvelle version après correction",
 };
 const grade=(v:number|null)=>v===null?"—":v.toFixed(2).replace(".",",")+" / 20";
 
@@ -99,14 +100,17 @@ export default function SchoolBulletinLocalLab(){
  const caps=caseRead?.capabilities??[];
  const canOpen=Boolean(ready&&selected?.state==="ready"&&!row&&caps.includes("submit"));
  const canSubmit=Boolean(ready&&row?.state==="draft"&&caps.includes("submit"));
+ const canRestart=Boolean(ready&&selected?.state==="ready"&&row&&
+   ["correction_requested","refused"].includes(row.state)&&caps.includes("submit"));
  const canDecide=Boolean(ready&&row?.state==="submitted"&&
    row.requesterId!==viewer?.id&&caps.includes("decide"));
  const canAuthorize=Boolean(ready&&row?.state==="approved"&&
    caps.includes("authorize_publication"));
 
- async function execute(action:"open"|LabAction){
+ async function execute(action:"open"|"restart"|LabAction){
    if(!viewer||!selected||!caseLoad||busy)return;
    if(action==="open"&&!canOpen||
+      action==="restart"&&!canRestart||
       action==="review_submitted"&&!canSubmit||
       ["approval_granted","approval_refused","correction_requested"].includes(action)&&!canDecide||
       action==="publication_authorized"&&!canAuthorize)return;
@@ -120,6 +124,8 @@ export default function SchoolBulletinLocalLab(){
    try{
      if(action==="open"){
        await openLabCase(scope,selected.studentId,viewer);
+     }else if(row&&action==="restart"){
+       await restartLabRevision(scope,selected.studentId,viewer,row);
      }else if(row){
        await transitionLabCase(scope,selected.studentId,viewer,row,action,
          ["approval_refused","correction_requested"].includes(action)?reason:null);
@@ -283,8 +289,12 @@ export default function SchoolBulletinLocalLab(){
         </p>
        </article>
        <article className="rounded-xl bg-slate-50 p-4">
-        <p className="text-xs font-bold text-slate-600">Version du dossier</p>
+        <p className="text-xs font-bold text-slate-600">Version technique du dossier</p>
         <p className="mt-1 font-extrabold text-slate-950">{row?.version??"—"}</p>
+        <p className="mt-2 text-xs font-bold text-indigo-700">
+          Révision du bulletin : {row ? row.audit.filter(event=>
+            ["case_opened","revision_started"].includes(event.action)).length : "—"}
+        </p>
        </article>
        <article className="rounded-xl bg-slate-50 p-4">
         <p className="text-xs font-bold text-slate-600">Habilitations effectives</p>
@@ -311,6 +321,10 @@ export default function SchoolBulletinLocalLab(){
         {canOpen&&<button type="button" className="sn-btn-primary"
           disabled={Boolean(busy)} onClick={()=>void execute("open")}>
           Ouvrir le dossier
+        </button>}
+        {canRestart&&<button type="button" className="sn-btn-primary"
+          disabled={Boolean(busy)} onClick={()=>void execute("restart")}>
+          Reprendre avec de nouveaux résultats
         </button>}
         {canSubmit&&<button type="button" className="sn-btn-primary"
           disabled={Boolean(busy)} onClick={()=>void execute("review_submitted")}>
@@ -344,7 +358,14 @@ export default function SchoolBulletinLocalLab(){
         className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">
         {feedback}
       </p>}
-      {row?.state==="authorized_for_publication"&&
+      {row&&["correction_requested","refused"].includes(row.state)&&
+         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+           Reprise possible uniquement si les résultats fictifs ont été réellement
+           corrigés et sont complets dans PostgreSQL local. La nouvelle révision
+           conserve l'historique et exigera une nouvelle soumission et approbation.
+           Aucune note ne peut être corrigée depuis cet écran.
+         </p>}
+       {row?.state==="authorized_for_publication"&&
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">
           Autorisation enregistrée. Aucun bulletin n'est publié :
           le PDF, le stockage privé et l'accès des familles restent désactivés.

@@ -89,6 +89,8 @@ export function safeLabRpcError(error:unknown):string {
  const obj=(error??{}) as {code?:string};
  if(obj.code==="PGRST202"||obj.code==="42883")
   return "RPC du laboratoire absente : démarrez et initialisez Supabase local.";
+ if(obj.code==="PT422")
+  return "Aucun nouveau résultat scolaire complet : corrigez d’abord les données dans le laboratoire, puis actualisez.";
  if(obj.code==="PT409"||obj.code==="40001")
   return "Décision déjà modifiée : actualisez le dossier avant de réessayer.";
  if(obj.code==="42501"||obj.code==="PGRST301")
@@ -142,5 +144,24 @@ export async function transitionLabCase(
  });
  if(error)throw error;
  return assertTransition(data);
+}
+export async function restartLabRevision(
+ scope:GeneralScope,studentId:string,viewer:LabViewer|null,current:LabCase,
+):Promise<LabTransitionResult & {documentRevision:number}> {
+ requireLocalLab(viewer,scope,studentId);
+ if(!asUuid(current.caseId)||!validInt(current.version)||
+    !["correction_requested","refused"].includes(current.state))
+  throw new Error("Seul un bulletin refusé ou en correction peut être repris.");
+ const {data,error}=await supabase.rpc("schoolnet_bulletin_v2_prototype_restart_revision",{
+   p_case_id:current.caseId,
+   p_expected_version:current.version,
+   p_idempotency_key:crypto.randomUUID(),
+ });
+ if(error)throw error;
+ const result=assertTransition(data);
+ if(!record(data)||result.caseId!==current.caseId||result.state!=="draft"||
+    !validInt(data.documentRevision)||data.documentRevision>50)
+  throw new Error("Nouvelle version non confirmée par le serveur.");
+ return {...result,documentRevision:data.documentRevision};
 }
 export {S4D3L_SUPABASE_LOCAL_URL};
