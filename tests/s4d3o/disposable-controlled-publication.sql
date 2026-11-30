@@ -214,7 +214,7 @@ BEGIN
  IF v_actor IS NULL OR p_case_id IS NULL
  THEN RAISE EXCEPTION 'S4D7_DOCUMENT_ACCESS_DENIED' USING ERRCODE='42501'; END IF;
 
- SELECT * INTO v_case FROM schoolnet_private.school_bulletin_v2_cases c
+ SELECT c.* INTO v_case FROM schoolnet_private.school_bulletin_v2_cases c
  JOIN schoolnet_private.school_bulletin_v2_publications p
   ON p.school_id=c.school_id AND p.case_id=c.id AND p.withdrawn_at IS NULL
  WHERE c.id=p_case_id AND c.state='published';
