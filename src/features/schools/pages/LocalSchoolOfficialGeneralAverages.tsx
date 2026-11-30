@@ -59,6 +59,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [programmeVerified, setProgrammeVerified] = useState(false);
   const [draftSubjectIds, setDraftSubjectIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -194,7 +195,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
     .some((subject) => !availableSubjects.some((s) => s.subjectId === subject.subjectId)) ?? false;
 
   function changeContext() {
-    setEditing(false); setNotice(null); setActionError(null);
+    setEditing(false); setProgrammeVerified(false); setNotice(null); setActionError(null);
     setSearch(""); setFilter("all"); setPage(1);
   }
 
@@ -204,7 +205,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
     setBusy(true); setNotice(null); setActionError(null);
     try {
       await action();
-      setEditing(false); setNotice(success);
+      setEditing(false); setProgrammeVerified(false); setNotice(success);
       setRevision((value) => value + 1);
     } catch {
       setActionError("Opération refusée. Vérifiez vos droits, vos matières et le verrouillage de la période.");
@@ -226,8 +227,8 @@ export default function LocalSchoolOfficialGeneralAverages() {
   }
 
   function approveCurriculum() {
-    if (!scope || !currentCurriculum || currentCurriculum.status === "missing" ||
-      busy || selectedPeriod?.isLocked) return;
+    if (!scope || !currentCurriculum || currentCurriculum.status !== "draft" ||
+      !programmeVerified || missingAvailable || busy || selectedPeriod?.isLocked) return;
     const ok = window.confirm("Approuver les matières attendues pour cette classe et cette période ? " +
       "Les moyennes générales resteront des prévisualisations non publiées.");
     if (!ok) return;
@@ -414,23 +415,33 @@ export default function LocalSchoolOfficialGeneralAverages() {
           <p role="status" className="text-sm text-slate-600">
             Aucune matière officiellement enregistrée pour cette classe et cette période.
           </p>}
+        {currentCurriculum.status === "draft" && !selectedPeriod?.isLocked && !editing &&
+          <label className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <input type="checkbox" className="mt-1 h-4 w-4 accent-indigo-600"
+              checked={programmeVerified} onChange={(event) => setProgrammeVerified(event.target.checked)}
+              disabled={busy || missingAvailable}/>
+            <span>Je confirme que cette liste inclut <strong>toutes les matières attendues</strong>
+              pour cette classe et cette période, conformément au programme scolaire retenu
+              par l'établissement. Les affectations d'enseignants ne définissent pas ce programme.</span>
+          </label>}
         {!selectedPeriod?.isLocked &&
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
             <button type="button" className="sn-btn-ghost" disabled={busy}
               onClick={() => {
                 setEditing((old) => !old); setActionError(null);
                 setDraftSubjectIds(currentCurriculum.subjects.map((s) => s.subjectId));
+                setProgrammeVerified(false);
               }}>{editing ? "Annuler la sélection" : "Définir les matières"}</button>
             <button type="button" className="sn-btn-primary"
               disabled={busy || currentCurriculum.status !== "draft" ||
-                currentCurriculum.subjects.length === 0 || editing}
+                currentCurriculum.subjects.length === 0 || editing || !programmeVerified || missingAvailable}
               onClick={approveCurriculum}>
               {busy ? "Enregistrement…" : "Approuver le programme"}
             </button>
           </div>}
         {editing && <div
           className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
-          <h3 className="font-bold text-slate-900">Matières proposées pour cette classe</h3>
+          <h3 className="font-bold text-slate-900">Référentiel académique — sélection pour cette classe</h3>
           <p className="text-xs text-slate-600">
             Choisissez 1 à 60 matières officielles pour cette classe. Ce référentiel est
             indépendant des enseignants affectés. Une modification invalide toute approbation antérieure.
