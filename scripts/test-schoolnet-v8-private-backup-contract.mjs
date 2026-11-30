@@ -80,3 +80,14 @@ test("V8 private R2: documentation keeps distinct product/SQL/recovery permissio
  assert.match(doc,/Aucune archive|aucune archive/i);
  assert.match(doc,/seulement|uniquement/i);
 });
+
+test("V8 private R2: official Supabase PG17 image handles pg_cron before copy",() => {
+ assert.match(restore,/supabase\/postgres:17\.6\.1\.136/);
+ assert.match(restore,/pg_available_extensions WHERE name='pg_cron'/);
+ assert.match(restore,/SUPABASE_PG_CRON_EXTENSION_AVAILABLE/);
+ assert.ok(restore.indexOf("SUPABASE_PG_CRON_EXTENSION_AVAILABLE") < restore.indexOf("docker cp"));
+ assert.match(restore,/\$savedErrorAction = \$ErrorActionPreference/);
+ assert.match(restore,/\$restoreExit = \$LASTEXITCODE/);
+ assert.match(restore,/RESTORE_NOT_VALIDATED/);
+ assert.match(doc,/supabase\/postgres:17\.6\.1\.136/);
+});
