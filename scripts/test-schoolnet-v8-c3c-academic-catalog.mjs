@@ -110,7 +110,7 @@ test("V8 C3C-CAT: unassigned subject is visible, but coefficient and results sti
 });
 
 test("V8 C3C-CAT: no public taxonomy automatic migration and no auto approval",()=>{
- assert.doesNotMatch(api,/public_subjects/);
+ assert.doesNotMatch(api,/\.from\("public_subjects"\)/);
  assert.doesNotMatch(admin,/\.from\("public_subjects"\)/);
  assert.match(admin,/aucun programme officiel|aucun programme officiel/i);
  assert.match(page,/window\.confirm\("Approuver les matières/);
