@@ -1,0 +1,68 @@
+name: SCHOOLNET V8 S4-D.2 - official report readiness
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/schools/lib/schoolOfficialReportReadiness*.ts'
+      - 'src/features/schools/pages/LocalSchoolOfficialReportReadiness.tsx'
+      - 'src/routes/router.tsx'
+      - 'src/layouts/DashboardLayout.tsx'
+      - 'src/features/schools/pages/LocalSchoolDashboard.tsx'
+      - 'supabase/proposals/s4d2_official_report_readiness_CANDIDATE_ONLY.sql'
+      - 'tests/v8-s4d2/**'
+      - 'scripts/test-schoolnet-v8-s4d2-report-readiness.mjs'
+      - '.github/workflows/schoolnet-v8-s4d2-report-readiness-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4d2-report-readiness
+  cancel-in-progress: true
+jobs:
+  frontend:
+    name: S4-D.2 model, security contract, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d2-report-readiness.mjs
+      - run: npm run lint
+      - run: npm run build
+  postgres:
+    name: PostgreSQL 17 disposable A/B, revocation and V1 preservation
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: schoolnet-s4d2-synthetic-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGPASSWORD: schoolnet-s4d2-synthetic-only
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install fictional roles, two schools, class preview and one V1 bulletin
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d2/fixture.sql
+      - name: Execute candidate SQL on disposable PostgreSQL ONLY
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/s4d2_official_report_readiness_CANDIDATE_ONLY.sql
+      - name: Validate cross-school denial, no PII, no V1 mutation
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d2/assert.sql
