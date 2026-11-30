@@ -21,6 +21,7 @@ on:
       - 'src/features/schools/lib/schoolLocalAcademicSubjectsApi.ts'
       - 'src/features/schools/pages/LocalSchoolAcademicSubjects.tsx'
       - 'supabase/proposals/s4c3c_v8_school_local_academic_subjects_CANDIDATE_ONLY.sql'
+      - 'tests/v8-s4c3c-local-subjects/**'
       - 'scripts/test-schoolnet-s4c3c2-general-averages.mjs'
       - 'supabase/proposals/s4c3c3_*.sql'
       - 'tests/s4c3c35-supabase-ci/**'
@@ -103,3 +104,37 @@ jobs:
         if: always()
         working-directory: tests/s4c3c35-supabase-ci
         run: supabase stop --no-backup || true
+
+  local-subjects-postgres:
+    name: Real PostgreSQL 17 / A-B academic subject isolation (disposable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install disposable synthetic fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4c3c-local-subjects/fixture.sql
+      - name: Execute candidate SQL on isolated PostgreSQL only
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/s4c3c_v8_school_local_academic_subjects_CANDIDATE_ONLY.sql
+      - name: Verify A/B RLS, unauthorized writes, FKs and revocation
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4c3c-local-subjects/assert.sql
