@@ -52,12 +52,12 @@ Même si le test PostgreSQL réussit, il ne démontre ni le redémarrage de GoTr
 
 ## C. Conditions d'acceptation V8
 
-- [ ] Nouvelle archive de la base courante créée **après** le 25/11/2026, non vide, avec SHA256.
-- [ ] Catalogue public, private et Auth répertorié ; exclusions explicitées.
+- [x] Nouvelle archive brute de la base courante créée **le 30/11/2026**, non vide, avec empreinte SHA256 (sans preuve de restauration).
+- [x] Présence des catalogues Profiles / Schools / auth.users / schoolnet_private vérifiée ; **le stockage des octets Storage reste exclu**.
 - [ ] Vérification sur une cible de restauration **indépendante** et résultat enregistré, y compris les restrictions de rôles Supabase.
-- [ ] Aucune fuite d'identifiants, d'archives ou de journaux confidentiels.
+- [x] Aucun identifiant, archive, log brut ou mot de passe partagé à ce stade (seulement statuts filtrés).
 - [ ] Comparaison des comptages métier avec le cliché de référence, sans exposer de données personnelles.
-- [ ] Revue de l'écart des migrations hébergées/Git **62/54**, sans réparation automatique.
+- [ ] Revue de l'écart des migrations hébergées/Git **63/55** (10 versions seulement côté Supabase, 2 seulement côté Git), sans réparation automatique.
 - [ ] Autorisation **SQL principal distincte**, uniquement après restauration jugée suffisante.
 - [ ] Recette avec **les utilisateurs existants**, puis GO de fusion main et Vercel distincts.
 
@@ -93,3 +93,35 @@ La classification locale affiche désormais `PRIVATE_RESTORE_OBJECT_KIND` et `PR
 Source officielle : https://supabase.com/docs/guides/self-hosting/restore-from-platform
 
 L'activation SQL S4-C.3-C reste interdite tant que les sauvegardes et une procédure de reprise pertinente ne sont pas vérifiées. Aucun lancement automatique de CLI, aucun changement au Supabase principal.
+
+## F. Décision après diagnostic BUILTIN_SCHEMA du 30 novembre 2026
+
+Résultat du véritable PC : `PRIVATE_RESTORE_OBJECT_KIND=SCHEMA`, `PRIVATE_RESTORE_OBJECT_SCOPE=BUILTIN_SCHEMA`, `PRIVATE_RESTORE_DIAG=OBJECT_ALREADY_PRESENT`, une ligne d'erreur. Ce diagnostic établit **une collision avec un schéma préinstallé dans la cible Docker** ; il ne prouve ni une anomalie de la base principale, ni que tous les autres objets seraient restaurables.
+
+**Décision : abandonner les réessais identiques de `pg_restore` avec l'archive brute vers `postgres` dans une image Supabase déjà initialisée.** Ne pas supprimer le schéma préinstallé ni utiliser `--clean` pour supprimer des objets gérés. Conserver la sauvegarde brute originale et le manifeste SHA256.
+
+Supabase recommande une **seconde sauvegarde complémentaire**, filtrée par sa CLI : export séparé des rôles, du schéma et des données (`supabase db dump --role-only`, `supabase db dump`, `supabase db dump --data-only --use-copy`) et restauration sur cible Supabase locale disposant des rôles et extensions gérés. Le schéma exporté par défaut exclut notamment `auth`, `storage` et les schémas d'extension gérés ; le dump des données permet de retrouver les données des tables gérées. **Un dump brut ne doit pas être écrasé ou remplacé par l'export filtré : conserver les deux.** Ne pas assimiler à une restauration complète les seuls SQL de schéma/données ; contrôler ensuite les fonctions, les RLS, les références et les comptages.
+
+### Porte de préparation CLI (lecture d'aide uniquement, aucune connexion à SCHOOLNET)
+
+La CLI n'est pas une dépendance du `package.json` courant. Version stable consultée le 30/11/2026 : `supabase@3.4.0` (GitHub release 24/11/2026). Sur le PC Windows avec Node.js 20+ et Docker disponible, sans modifier le dépôt Git :
+
+```powershell
+cd "D:\Bakary\10 autres\schoolnet-tests"
+node --version
+npx --yes supabase@3.4.0 --version
+npx --yes supabase@3.4.0 db dump --help
+```
+
+**Important :** ces trois commandes ne doivent ni se connecter à Supabase, ni créer des dumps, ni modifier le schéma. Ne lancer pour l'instant aucun `supabase link`, `supabase db push`, `migration repair`, ni aucune commande de restauration. Ne pas transmettre de chaînes de connexion, passwords, jetons ou SQL.
+
+Après validation de l'outillage, préparer un script de sauvegarde local privé qui utilise le mode recommandé par Supabase, avec identification du projet cible et saisie du secret uniquement sur le PC, sans l'imprimer et sans placer les fichiers dans Git. Avant toute utilisation de ce script, vérifier `db dump --help` pour la version **réellement exécutée**.
+
+**Sources** : https://supabase.com/docs/guides/self-hosting/restore-from-platform ; https://supabase.com/docs/reference/cli/supabase-db-dump ; https://github.com/supabase/cli/releases/tag/v3.4.0
+
+### Verrous qui restent obligatoires
+
+- Aucune restauration privée complète encore validée ;
+- Aucun `SQL` appliqué au Supabase principal ;
+- Aucune fusion de la PR #74 ni déploiement Vercel ;
+- Le parcours métiers S4-C.3-C ne peut passer à la création réelle de matières locales qu'après contrôle de la restauration et **GO SQL explicite distinct**.
