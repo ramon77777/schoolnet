@@ -14,10 +14,6 @@ import {
   GENERAL_PAGE_SIZE, type GeneralFilter, type OfficialCurriculum,
   type OfficialGeneralPreview, type GeneralScope, type GeneralStudent,
 } from "@/features/schools/lib/schoolOfficialGeneralAveragesModel";
-import {
-  DEMO_SCHOOLS, makeDemoGradeConfig, makeDemoCurriculum, makeDemoGeneralPreview,
-} from "@/features/schools/lib/schoolOfficialGeneralAveragesDemo";
-
 type SchoolOption = { id: string; name: string; code: string };
 type LoadState = "idle" | "loading" | "ready" | "pending" | "error";
 const statusLabels: Record<GeneralStudent["state"], string> = {
@@ -39,10 +35,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const { user, loading: authLoading } = useAuth();
   const allowed = Boolean(!authLoading && user?.id && !user.isDemo &&
     user.role === "school_admin");
-  // The fixture is unreachable in production builds and never calls hosted APIs.
-  const localDemo = import.meta.env.DEV && typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("schoolnet_c3c4_demo") === "1";
-  const [schools, setSchools] = useState<SchoolOption[]>([]);
+const [schools, setSchools] = useState<SchoolOption[]>([]);
   const [schoolsFor, setSchoolsFor] = useState("");
   const [schoolId, setSchoolId] = useState("");
   const [schoolsError, setSchoolsError] = useState<string | null>(null);
@@ -73,20 +66,13 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const selectedSchool = visibleSchools.find((school) => school.id === schoolId) ?? null;
   const selectedSchoolId = selectedSchool?.id ?? "";
   const configKey = selectedSchoolId && ownerKey
-    ? [ownerKey, selectedSchoolId, revision, localDemo ? "demo" : "live"].join("|") : "";
+    ? [ownerKey, selectedSchoolId, revision].join("|") : "";
 
   useEffect(() => {
     if (!allowed || !user?.id) return;
     const uid = user.id;
     let cancelled = false;
-    if (localDemo) {
-      setSchools(DEMO_SCHOOLS.map(({ id, name, code }) => ({ id, name, code })));
-      setSchoolsFor(uid);
-      setSchoolId((old) => DEMO_SCHOOLS.some((s) => s.id === old) ? old : DEMO_SCHOOLS[0].id);
-      setSchoolsError(null);
-      return;
-    }
-    void Promise.all([getAdminSchools(), getActiveSchoolAdmins()])
+void Promise.all([getAdminSchools(), getActiveSchoolAdmins()])
       .then(([all, members]) => {
         if (cancelled) return;
         const list = filterSchoolsForLocalAdmin(all, members, uid)
@@ -100,18 +86,13 @@ export default function LocalSchoolOfficialGeneralAverages() {
         setSchoolsError("Impossible de vérifier les établissements autorisés.");
       });
     return () => { cancelled = true; };
-  }, [allowed, user?.id, localDemo]);
+  }, [allowed, user?.id]);
 
   useEffect(() => {
     if (!allowed || !selectedSchoolId || !configKey) return;
     let cancelled = false;
     const schoolIdToLoad = selectedSchoolId;
-    if (localDemo) {
-      setConfig(makeDemoGradeConfig(schoolIdToLoad));
-      setConfigFor(configKey); setConfigState("ready");
-      return;
-    }
-    void getSchoolGradeConfiguration(schoolIdToLoad)
+void getSchoolGradeConfiguration(schoolIdToLoad)
       .then((value) => {
         if (cancelled) return;
         setConfig(value); setConfigFor(configKey); setConfigState("ready");
@@ -121,7 +102,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
         setConfig(null); setConfigFor(configKey); setConfigState("error");
       });
     return () => { cancelled = true; };
-  }, [allowed, selectedSchoolId, configKey, localDemo]);
+  }, [allowed, selectedSchoolId, configKey]);
 
   const currentConfig = allowed && configFor === configKey &&
     configState === "ready" && config?.schoolId === selectedSchool?.id ? config : null;
@@ -145,7 +126,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   const availableSubjects = yearSubjects.filter((subject) => subject.classId === activeClassId);
   const reviewKey = selectedSchool && activeYearId && activeClassId && activePeriodId
     ? [ownerKey, selectedSchool.id, activeYearId, activeClassId, activePeriodId,
-      revision, localDemo ? "demo" : "live"].join("|") : "";
+      revision].join("|") : "";
 
   const scope = useMemo<GeneralScope | null>(() => selectedSchoolId &&
     activeYearId && activeClassId && activePeriodId ? {
@@ -158,12 +139,12 @@ export default function LocalSchoolOfficialGeneralAverages() {
     let cancelled = false;
     const load = async () => {
       try {
-        const catalog = localDemo ? makeDemoCurriculum(scope) : await readOfficialCurriculum(scope);
+        const catalog = await readOfficialCurriculum(scope);
         if (cancelled) return;
         setCurriculum(catalog);
         setDraftSubjectIds(catalog.subjects.map((s) => s.subjectId));
         const result = catalog.status === "approved"
-          ? localDemo ? makeDemoGeneralPreview(scope) : await readOfficialGeneralPreview(scope)
+          ? await readOfficialGeneralPreview(scope)
           : null;
         if (cancelled) return;
         setPreview(result); setReviewFor(reviewKey);
@@ -177,7 +158,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
     };
     void load();
     return () => { cancelled = true; };
-  }, [allowed, reviewKey, scope, localDemo]);
+  }, [allowed, reviewKey, scope]);
 
   const currentCurriculum = reviewFor === reviewKey && reviewState === "ready" &&
     curriculum && scope ? curriculum : null;
@@ -201,7 +182,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   }
 
   async function mutate(action: () => Promise<OfficialCurriculum>, success: string) {
-    if (!allowed || !scope || !currentCurriculum || localDemo || selectedPeriod?.isLocked || busy)
+    if (!allowed || !scope || !currentCurriculum || selectedPeriod?.isLocked || busy)
       return;
     setBusy(true); setNotice(null); setActionError(null);
     try {
@@ -216,7 +197,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   }
 
   function saveCurriculum() {
-    if (!scope || !currentCurriculum || localDemo || busy || missingAvailable ||
+    if (!scope || !currentCurriculum || busy || missingAvailable ||
       draftSubjectIds.length === 0 ||
       draftSubjectIds.some((id) => !availableSubjects.some((s) => s.subjectId === id)))
       return;
@@ -229,7 +210,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
 
   function approveCurriculum() {
     if (!scope || !currentCurriculum || currentCurriculum.status === "missing" ||
-      localDemo || busy || selectedPeriod?.isLocked) return;
+      busy || selectedPeriod?.isLocked) return;
     const ok = window.confirm("Approuver les matières attendues pour cette classe et cette période ? " +
       "Les moyennes générales resteront des prévisualisations non publiées.");
     if (!ok) return;
@@ -244,7 +225,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
   return <main className="space-y-6 pb-12">
     <header className="sn-card overflow-hidden border border-indigo-100 bg-gradient-to-br from-white via-blue-50 to-indigo-100 p-5 shadow-sm md:p-8">
       <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-indigo-700">
-        SCHOOLNET V2 · S4-C.3-C.4 · Pilotage pédagogique
+        SCHOOLNET V2 · S4-C.3-C · Pilotage pédagogique
       </p>
       <div className="mt-3 flex flex-wrap items-start justify-between gap-5">
         <div className="max-w-3xl">
@@ -270,14 +251,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
         </Link>
       </div>
     </header>
-
-    {localDemo && allowed && <aside role="status"
-      className="rounded-2xl border-2 border-violet-200 bg-violet-50 p-4 text-sm text-violet-950">
-      <strong>RECETTE VISUELLE LOCALE — DONNÉES 100 % FICTIVES.</strong>
-      <p className="mt-1">Aucune RPC ni donnée Supabase réelle n'est consultée en mode démonstration.
-        Les actions d'enregistrement et d'approbation sont désactivées.</p>
-    </aside>}
-    {!authLoading && !allowed && <p role="alert" className="sn-card p-5 text-red-800">
+{!authLoading && !allowed && <p role="alert" className="sn-card p-5 text-red-800">
       Accès réservé aux administrateurs d'établissement connectés et habilités.
       Les comptes de démonstration ne peuvent pas consulter de moyennes réelles.
     </p>}
@@ -423,7 +397,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
           <p role="status" className="text-sm text-slate-600">
             Aucune matière officiellement enregistrée pour cette classe et cette période.
           </p>}
-        {!localDemo && !selectedPeriod?.isLocked &&
+        {!selectedPeriod?.isLocked &&
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
             <button type="button" className="sn-btn-ghost" disabled={busy}
               onClick={() => {
@@ -437,10 +411,7 @@ export default function LocalSchoolOfficialGeneralAverages() {
               {busy ? "Enregistrement…" : "Approuver le programme"}
             </button>
           </div>}
-        {localDemo && <p className="text-xs text-violet-800">
-          Recette fictive : l'enregistrement et l'approbation sont désactivés.
-        </p>}
-        {editing && !localDemo && <div
+{editing && <div
           className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
           <h3 className="font-bold text-slate-900">Matières proposées pour cette classe</h3>
           <p className="text-xs text-slate-600">
