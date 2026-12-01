@@ -62,6 +62,6 @@ function Workspace(){
     {scope&&mandate&&<CoordinationDraftPanel key={mandate.id+"|"+scope.periodId+"|"+revision} scope={scope} teacher/>}
    </>}
   </section>
-  <p className="text-xs text-slate-500">Les appréciations V2 restent distinctes des bulletins V1. Le gel du dossier, le visa, le PDF et la diffusion ne sont pas activés.</p>
+  <p className="text-xs text-slate-500">Les appréciations V2 restent distinctes des bulletins V1. Le dossier pilote peut être soumis et révisé selon les habilitations. Le visa, le PDF et la diffusion restent désactivés.</p>
  </main>;
 }

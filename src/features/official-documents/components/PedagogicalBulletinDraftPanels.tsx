@@ -1,3 +1,5 @@
+import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
+import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
 import {readOwnDraft,saveOwnDraft,readSubjectRoster,readCoordinationRoster,readCoordinationPreview} from "../lib/pedagogicalBulletinDraftApi";
 import {formatDraftScore,type DraftScope,type DraftText,type CoordinationPreview,type DraftRoster} from "../lib/pedagogicalBulletinDraftModel";
@@ -134,6 +136,7 @@ function CoordinationDetail({scope,studentId,teacher}:{scope:DraftScope;studentI
    {data.comments.some(c=>c.subjectId===null)?data.comments.filter(c=>c.subjectId===null).map(c=><div key={c.id} className="mt-2"><p className="text-xs font-semibold text-slate-500">{c.authorName}</p><p className="whitespace-pre-wrap break-words">{c.body}</p></div>):<p className="text-sm text-slate-500">Non renseignée</p>}
   </div>
   {teacher&&data.canEditGeneral&&<DraftEditor scope={scope} studentId={studentId} subjectId={null} onSaved={()=>setRevision(n=>n+1)}/>}
-  {!teacher&&<p className="text-xs font-semibold text-slate-600">Consultation uniquement — aucune modification pédagogique par l'administration.</p>}
+  {!teacher&&<p className="text-xs font-semibold text-slate-600">Aucune modification pédagogique par l’administration.</p>}
+  {isHostedPilot(scope,studentId)&&<HostedBulletinPilotPanel key={[schoolId,schoolYearId,classId,periodId,studentId].join("|")} scope={scope} studentId={studentId} teacher={teacher} live={data}/>}
  </div>;
 }

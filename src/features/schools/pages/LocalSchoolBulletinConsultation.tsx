@@ -11,7 +11,7 @@ export default function LocalSchoolBulletinConsultation(){
  const allowed=!loading&&user?.id&&user.role==="school_admin"&&!user.isDemo&&validDraftScope(scope);
  if(isPedagogicalLab())return <PedagogicalBulletinLab/>;
  return <main className="space-y-5 pb-10">
-  <header className="sn-card bg-gradient-to-r from-white via-blue-50 to-indigo-100 p-5 md:p-7"><p className="text-xs font-bold uppercase tracking-widest text-indigo-700">SCHOOLNET V2 · S4-G.4 · Établissement</p><h1 className="mt-2 text-2xl font-extrabold">Consultation des dossiers de bulletins</h1><p className="mt-2 text-sm text-slate-600">Supervision pédagogique en lecture seule. Aucun bouton d'approbation ou de publication.</p><Link className="sn-btn-ghost mt-3 inline-flex" to="/app/school/report-readiness">← Préparation des bulletins</Link></header>
+  <header className="sn-card bg-gradient-to-r from-white via-blue-50 to-indigo-100 p-5 md:p-7"><p className="text-xs font-bold uppercase tracking-widest text-indigo-700">SCHOOLNET V2 · S4-G.4 · Établissement</p><h1 className="mt-2 text-2xl font-extrabold">Consultation des dossiers de bulletins</h1><p className="mt-2 text-sm text-slate-600">Supervision pédagogique en lecture seule. Décisions distinctes pour le périmètre pilote habilité. Aucune publication.</p><Link className="sn-btn-ghost mt-3 inline-flex" to="/app/school/report-readiness">← Préparation des bulletins</Link></header>
   {allowed?<section className="sn-card space-y-4 p-5"><CoordinationDraftPanel key={[user.id,...Object.values(scope)].join("|")} scope={scope} teacher={false}/></section>:<p role="status" className="sn-card p-5">Sélectionnez un périmètre autorisé depuis Préparation des bulletins.</p>}
  </main>;
 }
