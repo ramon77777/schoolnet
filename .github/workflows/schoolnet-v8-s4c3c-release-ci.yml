@@ -1,0 +1,140 @@
+name: SCHOOLNET V8 S4-C.3-C - real-school general averages release candidate
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/features/schools/lib/schoolOfficialGeneralAverageMath.ts'
+      - 'src/features/schools/lib/schoolOfficialGeneralAveragesApi.ts'
+      - 'src/features/schools/lib/schoolOfficialGeneralAveragesModel.ts'
+      - 'src/features/schools/lib/schoolOfficialSubjectCatalogApi.ts'
+      - 'src/features/schools/lib/schoolOfficialSubjectCatalogModel.ts'
+      - 'src/features/admin/pages/AdminAcademicSubjects.tsx'
+      - 'src/features/schools/pages/LocalSchoolOfficialGeneralAverages.tsx'
+      - 'src/features/schools/pages/LocalSchoolDashboard.tsx'
+      - 'src/routes/router.tsx'
+      - 'src/layouts/DashboardLayout.tsx'
+      - 'scripts/test-schoolnet-v8-s4c3c-release.mjs'
+      - 'scripts/test-schoolnet-v8-c3c-academic-catalog.mjs'
+      - 'scripts/test-schoolnet-v8-c3c-local-subjects-sql.mjs'
+      - 'scripts/test-schoolnet-v8-c3c-local-subjects-ui.mjs'
+      - 'src/features/schools/lib/schoolLocalAcademicSubjectsApi.ts'
+      - 'src/features/schools/pages/LocalSchoolAcademicSubjects.tsx'
+      - 'supabase/proposals/s4c3c_v8_school_local_academic_subjects_CANDIDATE_ONLY.sql'
+      - 'tests/v8-s4c3c-local-subjects/**'
+      - 'scripts/test-schoolnet-s4c3c2-general-averages.mjs'
+      - 'supabase/proposals/s4c3c3_*.sql'
+      - 'tests/s4c3c35-supabase-ci/**'
+      - '.github/workflows/schoolnet-v8-s4c3c-release-ci.yml'
+      - 'docs/releases/SCHOOLNET_V8_S4C3C_CONSOLIDATION_2026-11-30.md'
+      - 'package.json'
+      - 'tsconfig.app.json'
+      - 'vercel.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-c3c-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  real-code:
+    name: Official school-admin UI, math contract, C.3-B.6 regression, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run qa:v8-s4c3c
+      - run: npm run qa:v8-s4c3c-catalog
+      - run: node --test scripts/test-schoolnet-v8-c3c-local-subjects-sql.mjs scripts/test-schoolnet-v8-c3c-local-subjects-ui.mjs
+      - run: npm run qa:s4c3c2
+      - run: npm run qa:s4c3b6-2
+      - run: npm run lint
+      - run: npm run build
+
+  real-jwt-and-postgres:
+    name: REAL GoTrue JWT + PostgREST + school A/B RLS on disposable Postgres only
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start localhost-only disposable Supabase with Auth and PostgREST
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          set -euo pipefail
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Install minimal school fixture and reviewed SQL proposals only on localhost
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -X -h 127.0.0.1 -p 55422 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 \
+            -f tests/s4c3c35-supabase-ci/fixtures/official-averages-auth-schema.sql
+          psql -X -h 127.0.0.1 -p 55422 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 \
+            -f supabase/proposals/s4c3c3_official_curriculum_and_general_average_kernel.sql
+          psql -X -h 127.0.0.1 -p 55422 -U postgres -d postgres -v ON_ERROR_STOP=1 -1 \
+            -f supabase/proposals/s4c3c3_school_admin_official_general_averages_rpc.sql
+          psql -X -h 127.0.0.1 -p 55422 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "NOTIFY pgrst, 'reload schema';"
+          sleep 2
+      - name: Exercise real JWTs and PostgreSQL with two isolated fictional schools
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          set -euo pipefail
+          set -a
+          source <(supabase status -o env)
+          set +a
+          test "${API_URL}" = "http://127.0.0.1:55421"
+          node --test official-averages-http.mjs
+      - name: Remove all temporary users, SQL tables and local Docker volumes
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true
+
+  local-subjects-postgres:
+    name: Real PostgreSQL 17 / A-B academic subject isolation (disposable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install disposable synthetic fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4c3c-local-subjects/fixture.sql
+      - name: Execute candidate SQL on isolated PostgreSQL only
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/s4c3c_v8_school_local_academic_subjects_CANDIDATE_ONLY.sql
+      - name: Verify A/B RLS, unauthorized writes, FKs and revocation
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4c3c-local-subjects/assert.sql
