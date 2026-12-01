@@ -22,7 +22,7 @@ type LoadState = "idle" | "loading" | "ready" | "pending" | "error";
 
 function SummaryItem({ title, value, description }: {
   title: string;
-  value: number;
+  value: number | string;
   description: string;
 }) {
   return <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -33,7 +33,13 @@ function SummaryItem({ title, value, description }: {
 }
 
 export default function LocalSchoolOfficialReportReadiness() {
-  const { user, loading: authLoading } = useAuth();
+  const auth = useAuth();
+  const key = !auth.loading && auth.user?.id && auth.user.role === "school_admin" && !auth.user.isDemo
+    ? auth.user.id : "unauthorized";
+  return <ReportReadiness key={key} user={auth.user} loading={auth.loading} />;
+}
+
+function ReportReadiness({ user, loading: authLoading }: Pick<ReturnType<typeof useAuth>, "user" | "loading">) {
   const allowed = Boolean(
     !authLoading && user?.id && !user.isDemo && user.role === "school_admin",
   );
@@ -165,6 +171,7 @@ export default function LocalSchoolOfficialReportReadiness() {
         avant toute décision de génération. Aucun bulletin n'est créé ou publié ici.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/app/school/official-general-averages" className="sn-btn-ghost">Configurer le programme et les moyennes</Link>
         <Link to="/app/school/grading-settings" className="sn-btn-ghost">Périodes et coefficients</Link>
         <Link to="/app/school/report-specimen" className="sn-btn-ghost">Voir la maquette fictive · S4-D.3</Link>
         <Link to="/app/school/dashboard" className="sn-btn-ghost">← Mon établissement</Link>
@@ -184,7 +191,7 @@ export default function LocalSchoolOfficialReportReadiness() {
         value={selectedSchool?.id ?? ""} disabled={schoolsFor !== user?.id || !visibleSchools.length}
         onChange={event => {
           setSchoolId(event.target.value);
-          setYearId(""); setClassId(""); setPeriodId("");
+          setYearId(""); setClassId(""); setPeriodId(""); setRevision(value => value + 1);
         }}>
         {!visibleSchools.length && <option value="">Aucun établissement autorisé</option>}
         {visibleSchools.map(s => <option key={s.id} value={s.id}>{s.name} — {s.code}</option>)}
@@ -214,7 +221,7 @@ export default function LocalSchoolOfficialReportReadiness() {
             <label className="space-y-2 text-sm font-semibold text-slate-700">
               <span className="block">Année scolaire</span>
               <select className="sn-input w-full" aria-label="Année scolaire" value={currentYearId}
-                onChange={event => { setYearId(event.target.value); setClassId(""); setPeriodId(""); }}>
+                onChange={event => { setYearId(event.target.value); setClassId(""); setPeriodId(""); setRevision(value => value + 1); }}>
                 {current.years.map(y => <option key={y.id} value={y.id}>{y.name}</option>)}
               </select>
             </label>
@@ -222,7 +229,7 @@ export default function LocalSchoolOfficialReportReadiness() {
               <span className="block">Classe officielle</span>
               <select className="sn-input w-full" aria-label="Classe officielle"
                 value={currentClassId} disabled={!availableClasses.length}
-                onChange={event => setClassId(event.target.value)}>
+                onChange={event => { setClassId(event.target.value); setRevision(value => value + 1); }}>
                 {!availableClasses.length && <option value="">Aucune classe</option>}
                 {availableClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -231,7 +238,7 @@ export default function LocalSchoolOfficialReportReadiness() {
               <span className="block">Période</span>
               <select className="sn-input w-full" aria-label="Période officielle"
                 value={currentPeriodId} disabled={!availablePeriods.length}
-                onChange={event => setPeriodId(event.target.value)}>
+                onChange={event => { setPeriodId(event.target.value); setRevision(value => value + 1); }}>
                 {!availablePeriods.length && <option value="">Aucune période</option>}
                 {availablePeriods.map(p => <option key={p.id} value={p.id}>
                   {p.name} ({p.code})</option>)}
@@ -264,19 +271,24 @@ export default function LocalSchoolOfficialReportReadiness() {
               Prévisualisation uniquement, sans émission, classement ou publication.
             </p>
           </section>
+          {shown.state === "not_configured" && <section className="sn-card border border-amber-200 bg-amber-50 p-4">
+            <p className="text-sm font-semibold text-amber-900">Le programme officiel doit être défini et approuvé avant le calcul.</p>
+            <p className="mt-1 text-xs text-amber-900">Les tirets indiquent un calcul non disponible, et non l'absence d'élèves ou des notes nulles.</p>
+            <Link to="/app/school/official-general-averages" className="sn-btn-ghost mt-3 inline-flex">Configurer le programme</Link>
+          </section>}
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
             aria-label="Indicateurs agrégés de préparation">
-            <SummaryItem title="Élèves du périmètre" value={shown.studentCount}
-              description="Effectif retourné par le moteur scolaire officiel."/>
-            <SummaryItem title="Calculs complets" value={shown.readyCount}
+            <SummaryItem title="Élèves évalués par le moteur" value={shown.state === "not_configured" ? "—" : shown.studentCount}
+              description="Effectif évalué, et non l'effectif total inscrit dans la classe."/>
+            <SummaryItem title="Calculs complets" value={shown.state === "not_configured" ? "—" : shown.readyCount}
               description="Élèves dont toutes les matières attendues sont calculables."/>
-            <SummaryItem title="Résultats incomplets" value={shown.incompleteCount}
+            <SummaryItem title="Résultats incomplets" value={shown.state === "not_configured" ? "—" : shown.incompleteCount}
               description="Évaluations, dispenses ou transferts en attente."/>
-            <SummaryItem title="Non configurés" value={shown.notConfiguredCount}
+            <SummaryItem title="Non configurés" value={shown.state === "not_configured" ? "—" : shown.notConfiguredCount}
               description="Matières, coefficients ou autres paramètres manquants."/>
           </section>
           <p className="sn-card p-5 text-sm text-slate-700">
-            Matières attendues pour la période : <strong>{shown.expectedSubjects}</strong>.
+            Matières attendues pour la période : <strong>{shown.state === "not_configured" ? "Non configuré" : shown.expectedSubjects}</strong>.
             Aucun nom d'élève, aucune note et aucun classement ne sont renvoyés à cet écran.
           </p>
         </>}
