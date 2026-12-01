@@ -20,7 +20,7 @@ DECLARE
  actor uuid:=auth.uid(); yr uuid; mandate uuid; policy uuid;
  dossier jsonb; digest text; snapshot_id uuid; case_id uuid;
  existing schoolnet_private.school_bulletin_v2_cases%ROWTYPE;
- v_open_key text;
+ v_open_key text; v_event_time timestamptz;
 BEGIN
  IF actor IS NULL OR public.get_my_role()::text IS DISTINCT FROM 'teacher'
  OR p_key IS NULL OR char_length(p_key) NOT BETWEEN 8 AND 100
@@ -89,9 +89,12 @@ BEGIN
  VALUES(p_school,yr,p_class,p_period,p_student,policy,dossier,digest) RETURNING id INTO snapshot_id;
  INSERT INTO schoolnet_private.school_bulletin_v2_cases(school_id,school_year_id,class_id,period_id,student_id,snapshot_id,open_key,state,requester_id,row_version)
  VALUES(p_school,yr,p_class,p_period,p_student,snapshot_id,v_open_key,'submitted',actor,2) RETURNING id INTO case_id;
- INSERT INTO schoolnet_private.school_bulletin_v2_events(school_id,case_id,actor_id,action,from_state,to_state,from_version,to_version,idempotency_key)
- VALUES(p_school,case_id,actor,'case_opened','none','draft',0,1,v_open_key),
- (p_school,case_id,actor,'review_submitted','draft','submitted',1,2,'principal-submit:'||p_key);
+ -- The existing audit reader sorts by timestamp/id: preserve causal order even
+ -- though the two events are written in one transaction.
+ v_event_time:=clock_timestamp();
+ INSERT INTO schoolnet_private.school_bulletin_v2_events(school_id,case_id,actor_id,action,from_state,to_state,from_version,to_version,idempotency_key,created_at)
+ VALUES(p_school,case_id,actor,'case_opened','none','draft',0,1,v_open_key,v_event_time),
+ (p_school,case_id,actor,'review_submitted','draft','submitted',1,2,'principal-submit:'||p_key,v_event_time+interval '1 microsecond');
  RETURN jsonb_build_object('caseId',case_id,'state','submitted','version',2,'replayed',false);
 END $fn$;
 REVOKE ALL ON FUNCTION schoolnet_private.s4g4b_principal_submit(uuid,uuid,uuid,uuid,text) FROM PUBLIC,anon,authenticated;
