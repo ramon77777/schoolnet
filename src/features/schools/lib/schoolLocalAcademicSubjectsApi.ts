@@ -79,7 +79,7 @@ export async function selectCommonSchoolSubjects(schoolId: string, subjectIds: r
       subjectIds.some((id) => !uuid.test(id)) || new Set(subjectIds).size !== subjectIds.length)
     throw new Error("Sélection invalide.");
   const { error } = await supabase.from("schoolnet_school_academic_catalog")
-    .insert(subjectIds.map((subject_id) => ({school_id: schoolId, subject_id})));
+    .insert(subjectIds.map((subject_id) => ({school_id: schoolId, subject_id})), {defaultToNull: false});
   if (error) throw error;
 }
 export async function removeCommonSchoolSubject(schoolId: string, subjectId: string): Promise<void> {
