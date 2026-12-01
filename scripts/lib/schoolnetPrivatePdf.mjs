@@ -48,9 +48,10 @@ function wrapExact(v,max){
   let rest=paragraph;
   while(rest.length>max){
    const space=rest.lastIndexOf(" ",max);
-   const at=space>0?space:max;
+   const breakAtSpace=space>=Math.floor(max/2);
+   const at=breakAtSpace?space:max;
    lines.push(rest.slice(0,at));
-   rest=rest.slice(at+(space>0?1:0));
+   rest=rest.slice(at+(breakAtSpace?1:0));
   }
   lines.push(rest);
  }
@@ -141,8 +142,8 @@ function pdfPageOps(info){
     if(pedagogical){
       const names=wrapExact("Élève (fictif) : "+info.studentName.replace(/\n/g," "),52);
       names.forEach((n,i)=>exact(42,703-i*11,n,9,navy,true));
-      text(42,642,"Etablissement fictif  |  Classe fictive  |  Trimestre fictif",9);
-      text(42,630,"Dossier : "+info.caseId,8);
+      text(42,641,"Etablissement fictif  |  Classe fictive  |  Trimestre fictif",9);
+      text(42,629,"Dossier : "+info.caseId,8);
       text(42,607,appendix?"APPRECIATIONS PEDAGOGIQUES - VERSION FIGEE":"RESULTATS PAR MATIERE (situation fictive)",10,navy,true);
       if(!appendix){
        rect(42,565,511,23,navy);
@@ -169,7 +170,7 @@ function pdfPageOps(info){
   }
   let ctx=addPage(),y=startY;
   for(let i=0;i<info.rows.length;i++){
-    const row=info.rows[i],lines=pedagogical?wrapExact(row.name,30):wrap(row.name,46);
+    const row=info.rows[i],lines=pedagogical?wrapExact(row.name.replace(/\n/g," "),30):wrap(row.name,46);
     const height=Math.max(28,lines.length*13+9);
     if(y-height<140){ctx=addPage();y=startY;}
     ctx.rect(42,y-height,511,height,i%2===0?muted:[1,1,1]);

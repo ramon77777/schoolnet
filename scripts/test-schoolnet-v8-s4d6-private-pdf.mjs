@@ -125,3 +125,20 @@ test("S4-G.5-A: frozen pedagogical PDF includes complete attributed contribution
  const draft=structuredClone(a);draft.caseState="submitted";invalid(draft);
  const tooLong=structuredClone(a);tooLong.projection.comments[0].body="a".repeat(1001);invalid(tooLong);
 });
+
+test("S4-G.5-A: multiline subject names and long contributions stay inside page geometry",()=>{
+ const a=copy();
+ Object.assign(a.projection,{projection:"schoolnet_v2_pedagogical_draft_v1",pedagogicalScoped:true,documentState:"provisional",principalMandateId:id(80),sourceEvidenceDigest:"b".repeat(64),
+ comments:[{id:id(90),subjectId:id(21),authorName:"Auteur ".repeat(65),body:"Ligne\n".repeat(160)+"FIN",createdAt:"2026-12-01T00:00:00Z"},
+ {id:id(91),subjectId:id(22),authorName:"Auteur",body:"Bon travail",createdAt:"2026-12-01T00:00:00Z"},
+ {id:id(92),subjectId:null,authorName:"Principal",body:"Synthèse complète",createdAt:"2026-12-01T00:00:00Z"}]});
+ a.projection.subjects[0].subjectName="Math\n".repeat(30);
+ const {bytes}=renderPrivateLabBulletin(a);
+ const content=bytes.toString("latin1");
+ assert.ok((content.match(/\/Type \/Page \/Parent/g)||[]).length>=5);
+ for(const m of content.matchAll(/Tf 1 0 0 1 (\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) Tm/g)){
+   assert.ok(Number(m[1])>=42&&Number(m[1])<=553);
+   assert.ok(Number(m[2])>=47&&Number(m[2])<=842);
+ }
+ assert.match(content,/<46494e> Tj ET/);
+});

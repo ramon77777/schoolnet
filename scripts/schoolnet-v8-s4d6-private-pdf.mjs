@@ -69,8 +69,8 @@ const value=quote(expectedCase);
 const pedagogicalInstalled=db("SELECT (to_regprocedure('schoolnet_private.s4g5a_pdf_source(uuid)') IS NOT NULL)::text;")==="true";
 if(pedagogical!==pedagogicalInstalled)throw Error("S4G5A_EXPLICIT_MATCHING_LOCAL_MODE_REQUIRED");
 function withApprover(sql){
- return "BEGIN; SELECT set_config('request.jwt.claim.sub',"+
- "(SELECT approver_id::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+"),true); "+
+ return "BEGIN; DO $actor$ BEGIN PERFORM set_config('request.jwt.claim.sub',"+
+ "(SELECT approver_id::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+"),true); END $actor$; "+
  sql+" COMMIT;";
 }
 const snapSql="SELECT jsonb_build_object("+
