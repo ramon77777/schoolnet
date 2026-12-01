@@ -83,8 +83,6 @@ BEGIN
      WHERE c.school_id=p_school AND c.subject_id=m.subject_id),
    'available', CASE WHEN m.subject_id IS NOT NULL THEN COALESCE(a.is_active,false)
      ELSE length(btrim(p.name)) BETWEEN 2 AND 100
-       AND NOT EXISTS(SELECT 1 FROM public.academic_subjects l
-         WHERE l.school_id IS NOT NULL AND schoolnet_private.c3c_public_subject_key(l.name)=schoolnet_private.c3c_public_subject_key(p.name))
        AND NOT EXISTS(SELECT 1 FROM public.public_subjects other WHERE other.id<>p.id AND other.is_visible
          AND schoolnet_private.c3c_public_subject_key(other.name)=schoolnet_private.c3c_public_subject_key(p.name))
      END) ORDER BY p.name,p.id)

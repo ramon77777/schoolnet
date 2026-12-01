@@ -15,7 +15,7 @@ export type SchoolAcademicCatalogState =
 export function localCatalogActivationPending(error: unknown): boolean {
   const e = error as { code?: string; message?: string } | null;
   const message = (e?.message ?? "").toLowerCase();
-  return e?.code === "42703" || e?.code === "PGRST204" || e?.code === "42P01" || e?.code === "PGRST205" ||
+  return e?.code === "42703" || e?.code === "PGRST204" || e?.code === "42P01" || e?.code === "PGRST205" || e?.code === "PGRST202" || e?.code === "42883" ||
     (message.includes("school_id") && (message.includes("column") ||
       message.includes("schema cache")));
 }
@@ -74,14 +74,34 @@ export async function createSchoolAcademicSubject(
   if (error) throw error;
 }
 
-export async function selectCommonSchoolSubjects(schoolId: string, subjectIds: readonly string[]): Promise<void> {
-  if (!uuid.test(schoolId) || !subjectIds.length || subjectIds.length > 150 ||
-      subjectIds.some((id) => !uuid.test(id)) || new Set(subjectIds).size !== subjectIds.length)
-    throw new Error("Sélection invalide.");
-  const { error } = await supabase.from("schoolnet_school_academic_catalog")
-    .insert(subjectIds.map((subject_id) => ({school_id: schoolId, subject_id})), {defaultToNull: false});
+export type PublicAcademicSubjectOption = {
+  id: string; name: string; selected: boolean; available: boolean;
+};
+
+export async function loadSchoolPublicSubjectOptions(schoolId: string): Promise<PublicAcademicSubjectOption[]> {
+  if (!uuid.test(schoolId)) throw new Error("Établissement invalide.");
+  const { data, error } = await supabase.rpc("schoolnet_school_public_subject_options", {p_school_id: schoolId});
   if (error) throw error;
+  if (!Array.isArray(data) || data.length > 500 || data.some((row) =>
+    !row || typeof row.id !== "string" || !uuid.test(row.id) ||
+    typeof row.name !== "string" || !row.name.trim() ||
+    typeof row.selected !== "boolean" || typeof row.available !== "boolean") ||
+    new Set(data.map((row) => row.id)).size !== data.length) {
+    throw new Error("Référentiel général non conforme.");
+  }
+  return data as PublicAcademicSubjectOption[];
 }
+
+export async function selectSchoolPublicSubject(schoolId: string, publicSubjectId: string): Promise<string> {
+  if (!uuid.test(schoolId) || !uuid.test(publicSubjectId)) throw new Error("Sélection invalide.");
+  const { data, error } = await supabase.rpc("schoolnet_school_select_public_subject", {
+    p_school_id: schoolId, p_public_subject_id: publicSubjectId,
+  });
+  if (error) throw error;
+  if (typeof data !== "string" || !uuid.test(data)) throw new Error("Ajout non confirmé.");
+  return data;
+}
+
 export async function removeCommonSchoolSubject(schoolId: string, subjectId: string): Promise<void> {
   if (!uuid.test(schoolId) || !uuid.test(subjectId)) throw new Error("Matière invalide.");
   const { error } = await supabase.from("schoolnet_school_academic_catalog").delete()

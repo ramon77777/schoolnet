@@ -54,9 +54,13 @@ test("C3C local UI: multi-school admins fetch only global + selected school", ()
   assert.match(page, /catalogFor === selectedSchool\?\.id/);
 });
 
-test("C3C selected common subjects use the junction, not cloned subjects", () => {
+test("C3C selects public source identities through the authorized RPC", () => {
   assert.match(api,/from\("schoolnet_school_academic_catalog"\)/);
-  assert.match(page,/selectCommonSchoolSubjects\(selectedSchool\.id, pendingSelection\)/);
+  assert.match(api,/rpc\("schoolnet_school_public_subject_options"/);
+  assert.match(api,/rpc\("schoolnet_school_select_public_subject"/);
+  assert.match(api,/p_public_subject_id: publicSubjectId/);
+  assert.match(page,/selectSchoolPublicSubject\(selectedSchool\.id, pendingSelection\.id\)/);
+  assert.match(page,/<select id="school-public-subject"/);
   assert.match(page,/removeCommonSchoolSubject\(selectedSchool\.id, item\.id\)/);
   assert.match(page,/23503/);
   assert.doesNotMatch(page,/setCode\(|cleanCode/);

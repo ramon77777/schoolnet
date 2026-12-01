@@ -111,28 +111,25 @@ test("V8 C3C-CAT: unassigned subject is visible, but coefficient and results sti
  assert.match(page,/currentCurriculum\.status === "approved"/);
 });
 
-test("V8 C3C-CAT: no public taxonomy automatic migration and no auto approval",()=>{
+test("V8 C3C-CAT: the programme still uses selected academic IDs and explicit approval",()=>{
  assert.doesNotMatch(api,/\.from\("public_subjects"\)/);
- assert.doesNotMatch(admin,/\.from\("public_subjects"\)/);
- assert.match(admin,/aucun programme officiel|aucun programme officiel/i);
  assert.match(page,/window\.confirm\("Approuver les matières/);
  assert.match(page,/!programmeVerified \|\| missingAvailable/);
  assert.match(page,/toutes les matières attendues/);
 });
 
-test("V8 C3C-CAT: platform academic management is admin-only in existing role gate",()=>{
- assert.match(admin,/user\.role === "admin" && !user\.isDemo/);
+test("V8 C3C-CAT: old admin academic URL redirects to the single general catalogue",()=>{
+ assert.match(admin,/<Navigate to="\/app\/admin\/public-site" replace/);
  assert.match(router,/path: "admin\/academic-subjects", element: <AdminAcademicSubjects/);
  assert.match(router,/element: <RoleGate allowed=\{\["admin"\]\} \/>/);
- assert.match(nav,/to="\/app\/admin\/academic-subjects"/);
+ assert.doesNotMatch(nav,/to="\/app\/admin\/academic-subjects"/);
+ assert.match(nav,/to="\/app\/admin\/public-site"/);
 });
 
-test("V8 C3C-CAT: only central admin UI inserts subject after explicit confirmation",()=>{
- assert.match(admin,/supabase\.from\("academic_subjects"\)\.insert/);
- assert.match(admin,/window\.confirm/);
- assert.match(admin,/name: cleanName, sort_order:/);
- assert.doesNotMatch(admin,/code: cleanCode|setCode\(/);
- assert.match(admin,/created_by: user\.id/);
+test("V8 C3C-CAT: public source selection uses authorized RPC; programmes do not write subjects",()=>{
+ assert.match(localApi,/supabase\.rpc\("schoolnet_school_public_subject_options"/);
+ assert.match(localApi,/supabase\.rpc\("schoolnet_school_select_public_subject"/);
+ assert.doesNotMatch(admin,/\.insert\(|\.update\(|\.delete\(/);
  assert.doesNotMatch(page,/\.insert\(|\.upsert\(|\.update\(/);
  assert.doesNotMatch(api,/\.insert\(|\.upsert\(|\.update\(/);
 });

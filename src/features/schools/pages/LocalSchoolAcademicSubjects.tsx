@@ -5,8 +5,8 @@ import { getAdminSchools, getActiveSchoolAdmins } from "@/features/schools/lib/s
 import { filterSchoolsForLocalAdmin } from "@/features/schools/lib/schoolPedagogyOverview";
 import {
   createSchoolAcademicSubject, loadSchoolAcademicCatalog,
-  selectCommonSchoolSubjects, removeCommonSchoolSubject, setSchoolLocalSubjectActive,
-  type LocalAcademicSubject, localCatalogActivationPending,
+  loadSchoolPublicSubjectOptions, selectSchoolPublicSubject, removeCommonSchoolSubject, setSchoolLocalSubjectActive,
+  type LocalAcademicSubject, type PublicAcademicSubjectOption, localCatalogActivationPending,
 } from "@/features/schools/lib/schoolLocalAcademicSubjectsApi";
 
 type SchoolOption = { id: string; name: string; code: string };
@@ -26,7 +26,8 @@ export default function LocalSchoolAcademicSubjects() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [publicOptions, setPublicOptions] = useState<PublicAcademicSubjectOption[]>([]);
+  const [chosen, setChosen] = useState("");
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,19 +59,21 @@ export default function LocalSchoolAcademicSubjects() {
 
   useEffect(() => {
     if (!allowed || !selectedSchool?.id) {
-      setSubjects([]); setCatalogFor(""); setState("idle"); return;
+      setSubjects([]); setPublicOptions([]); setChosen(""); setCatalogFor(""); setState("idle"); return;
     }
     const id = selectedSchool.id;
     let cancelled = false;
-    setState("loading"); setError(null); setSubjects([]); setCatalogFor(""); setChosen([]);
-    void loadSchoolAcademicCatalog(id).then((result) => {
+    setState("loading"); setError(null); setSubjects([]); setPublicOptions([]); setCatalogFor(""); setChosen("");
+    void Promise.all([loadSchoolAcademicCatalog(id), loadSchoolPublicSubjectOptions(id)]).then(([result, options]) => {
       if (cancelled) return;
       setSubjects(result.subjects);
+      setPublicOptions(options);
       setCatalogFor(id);
       setState(result.state);
-    }).catch(() => {
+    }).catch((cause: unknown) => {
       if (cancelled) return;
-      setSubjects([]); setCatalogFor(id); setState("error");
+      setSubjects([]); setPublicOptions([]); setCatalogFor(id);
+      setState(localCatalogActivationPending(cause) ? "pending" : "error");
       setError("Impossible de consulter les matières autorisées de cet établissement.");
     });
     return () => { cancelled = true; };
@@ -81,10 +84,11 @@ export default function LocalSchoolAcademicSubjects() {
     return !term || normalize(item.name).includes(term) ||
       normalize(item.code).includes(term);
   }), [subjects, search, catalogFor, schoolId]);
-  const common = visible.filter((item) => item.schoolId === null && item.isActive && !item.selected);
+  const common = (catalogFor === schoolId ? publicOptions : []).filter((item) =>
+    item.available && !item.selected && normalize(item.name).includes(normalize(search)));
+  const unavailableCount = publicOptions.filter((item) => !item.selected && !item.available).length;
   const catalog = visible.filter((item) => item.selected);
-  const pendingSelection = chosen.filter((id) => subjects.some((item) =>
-    item.id === id && item.schoolId === null && item.isActive && !item.selected));
+  const pendingSelection = common.find((item) => item.id === chosen);
   const canCreate = allowed && state === "ready" && catalogFor === selectedSchool?.id && !!selectedSchool && !busy;
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -95,8 +99,8 @@ export default function LocalSchoolAcademicSubjects() {
       setError("Nom : 2 à 100 caractères.");
       return;
     }
-    if (subjects.some((item) => normalize(item.name) === normalize(cleanName))) {
-      setError("Cette matière est déjà disponible dans cet établissement."); return;
+    if ([...subjects, ...publicOptions].some((item) => normalize(item.name) === normalize(cleanName))) {
+      setError("Cette matière existe déjà. Sélectionnez-la depuis SCHOOLNET ou votre catalogue."); return;
     }
     if (!window.confirm(
       "Créer « " + cleanName + " » uniquement pour « " + selectedSchool.name +
@@ -122,15 +126,17 @@ export default function LocalSchoolAcademicSubjects() {
   }
 
   async function addCommon() {
-    if (!canCreate || !selectedSchool || !pendingSelection.length) return;
-    if (!window.confirm("Ajouter les matières sélectionnées au catalogue de cet établissement ?")) return;
+    if (!canCreate || !selectedSchool || !pendingSelection) return;
+    if (!window.confirm("Ajouter « " + pendingSelection.name + " » au catalogue de cet établissement ?")) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      await selectCommonSchoolSubjects(selectedSchool.id, pendingSelection);
-      setChosen([]); setNotice("Matières communes ajoutées au catalogue.");
+      await selectSchoolPublicSubject(selectedSchool.id, pendingSelection.id);
+      setChosen(""); setNotice("Matière SCHOOLNET ajoutée au catalogue.");
       setRevision((v) => v + 1);
-    } catch {
-      setError("Ajout refusé. Actualisez le catalogue et vérifiez vos droits.");
+    } catch (cause) {
+      const e = cause as {code?: string};
+      setError(e?.code === "23505" ? "Cette matière présente un conflit de référentiel. Contactez l’administration SCHOOLNET."
+        : "Ajout refusé. Actualisez le catalogue et vérifiez vos droits.");
     } finally { setBusy(false); }
   }
 
@@ -176,7 +182,7 @@ export default function LocalSchoolAcademicSubjects() {
         </label>
         <select id="local-subject-school" className="sn-input w-full md:max-w-lg"
           value={selectedSchool?.id ?? ""} disabled={schoolsState !== "ready" || busy}
-          onChange={(event) => { setSchoolId(event.target.value); setChosen([]); setNotice(null); setError(null); }}>
+          onChange={(event) => { setSchoolId(event.target.value); setChosen(""); setNotice(null); setError(null); }}>
           {schools.length === 0 && <option value="">Aucun établissement autorisé</option>}
           {schools.map((item) => <option key={item.id} value={item.id}>
             {item.name} ({item.code})
@@ -203,19 +209,23 @@ export default function LocalSchoolAcademicSubjects() {
               onClick={() => setRevision((v) => v + 1)} disabled={busy}>↻ Actualiser</button>
           </div>
           <input className="sn-input w-full" value={search} aria-label="Rechercher une matière"
-            placeholder="Rechercher par code ou nom…" onChange={(event) => setSearch(event.target.value)}/>
-          <div className="space-y-2">
-            <h3 className="font-semibold text-slate-800">Ajouter depuis SCHOOLNET ({common.length})</h3>
-            {common.length === 0 && <p className="text-sm text-slate-600">Aucune nouvelle matière commune disponible.</p>}
-            {common.map((item) => <label key={item.id} className="flex items-center gap-3 border-b border-slate-100 py-3 text-sm">
-              <input type="checkbox" checked={chosen.includes(item.id)} disabled={!canCreate}
-                onChange={(event) => setChosen((old) => event.target.checked
-                  ? [...new Set([...old, item.id])] : old.filter((id) => id !== item.id))}/>
-              <span className="flex-1">{item.name} <span className="text-slate-500">({item.code})</span></span>
-              <span className="text-indigo-700">Commune</span>
-            </label>)}
-            <button type="button" className="sn-btn-primary" disabled={!canCreate || !pendingSelection.length}
-              onClick={() => void addCommon()}>Ajouter les matières sélectionnées ({pendingSelection.length})</button>
+            placeholder="Rechercher par code ou nom…" onChange={(event) => { setSearch(event.target.value); setChosen(""); }}/>
+          <div className="space-y-3">
+            <label className="block font-semibold text-slate-800" htmlFor="school-public-subject">
+              Ajouter depuis SCHOOLNET ({common.length})
+            </label>
+            <p className="text-xs leading-5 text-slate-600">
+              Les matières proviennent du référentiel général SCHOOLNET. Leur ajout ne modifie aucun programme.
+            </p>
+            <select id="school-public-subject" className="sn-input w-full"
+              value={chosen} disabled={!canCreate || !common.length} onChange={(event) => setChosen(event.target.value)}>
+              <option value="">Sélectionner une matière SCHOOLNET</option>
+              {common.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            {common.length === 0 && <p className="text-sm text-slate-600">Aucune nouvelle matière disponible pour cette recherche.</p>}
+            {unavailableCount > 0 && <p className="text-xs text-slate-600">Certaines matières sont indisponibles. Contactez SCHOOLNET si nécessaire.</p>}
+            <button type="button" className="sn-btn-primary" disabled={!canCreate || !pendingSelection}
+              onClick={() => void addCommon()}>Ajouter à mon catalogue</button>
           </div>
           <div className="space-y-2 border-t border-slate-100 pt-4">
             <h3 className="font-semibold text-slate-800">Mon catalogue ({catalog.length})</h3>
