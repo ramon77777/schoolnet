@@ -35,21 +35,30 @@ test("C3C local UI: before SQL activation, no fake school subjects or false succ
 });
 test("C3C local UI: subject creation is school-scoped with explicit consent", () => {
   assert.match(page,/window\.confirm/);
-  assert.match(page,/createSchoolAcademicSubject\(selectedSchool\.id, cleanCode, cleanName, user\.id\)/);
-  assert.match(api,/school_id: schoolId, code, name: name\.trim\(\)/);
+  assert.match(page,/createSchoolAcademicSubject\(selectedSchool\.id, cleanName, user\.id\)/);
+  assert.match(api,/school_id: schoolId, name: name\.trim\(\)/);
   assert.match(api,/created_by: userId, updated_by: userId/);
   assert.doesNotMatch(api,/service_role|public_subjects|assessment_submissions/);
 });
-test("C3C local UI: old official catalog works until separately approved SQL migration", () => {
-  assert.match(official,/localCatalogActivationPending\(firstSubjectsResponse\.error\)/);
-  assert.match(official,/\.select\("id,code,name,is_active"\)/);
-  assert.match(official,/row\.school_id !== schoolId/);
+test("C3C local UI: official catalogue only returns selected active subjects", () => {
+  assert.match(official,/loadSchoolAcademicCatalog\(schoolId\)/);
+  assert.match(official,/row\.selected && row\.isActive/);
+  assert.match(official,/academicCatalog\.state !== "ready"/);
   assert.doesNotMatch(official,/\.insert\(|\.update\(|\.upsert\(/);
 });
 
 test("C3C local UI: multi-school admins fetch only global + selected school", () => {
   assert.match(api, /school_id\.is\.null,school_id\.eq\./);
-  assert.match(official, /school_id\.is\.null,school_id\.eq\./);
+  assert.match(official, /loadSchoolAcademicCatalog\(schoolId\)/);
   assert.match(page, /catalogFor === schoolId/);
   assert.match(page, /catalogFor === selectedSchool\?\.id/);
+});
+
+test("C3C selected common subjects use the junction, not cloned subjects", () => {
+  assert.match(api,/from\("schoolnet_school_academic_catalog"\)/);
+  assert.match(page,/selectCommonSchoolSubjects\(selectedSchool\.id, pendingSelection\)/);
+  assert.match(page,/removeCommonSchoolSubject\(selectedSchool\.id, item\.id\)/);
+  assert.match(page,/23503/);
+  assert.doesNotMatch(page,/setCode\(|cleanCode/);
+  assert.match(page,/généré automatiquement/);
 });

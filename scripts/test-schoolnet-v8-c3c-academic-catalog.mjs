@@ -9,6 +9,7 @@ const read=(path)=>readFileSync(new URL("../"+path,import.meta.url),"utf8").repl
 const page=read("src/features/schools/pages/LocalSchoolOfficialGeneralAverages.tsx");
 const api=read("src/features/schools/lib/schoolOfficialSubjectCatalogApi.ts");
 const admin=read("src/features/admin/pages/AdminAcademicSubjects.tsx");
+const localApi=read("src/features/schools/lib/schoolLocalAcademicSubjectsApi.ts");
 const router=read("src/routes/router.tsx");
 const nav=read("src/layouts/DashboardLayout.tsx");
 const school="11111111-1111-4111-8111-111111111111";
@@ -80,8 +81,9 @@ test("V8 C3C-CAT: read API gets official classes by school + RLS, not by teacher
 });
 
 test("V8 C3C-CAT: academic options come from authenticated academic_subjects, never site public",()=>{
- assert.match(api,/supabase\.from\("academic_subjects"\)/);
- assert.match(api,/\.eq\("is_active", true\)/);
+ assert.match(api,/loadSchoolAcademicCatalog\(schoolId\)/);
+ assert.match(api,/row\.selected && row\.isActive/);
+ assert.match(localApi,/supabase\.from\("academic_subjects"\)/);
  assert.doesNotMatch(api,/\.from\("public_subjects"\)|mock|DEMO_SCHOOLS/);
 });
 
@@ -128,7 +130,8 @@ test("V8 C3C-CAT: platform academic management is admin-only in existing role ga
 test("V8 C3C-CAT: only central admin UI inserts subject after explicit confirmation",()=>{
  assert.match(admin,/supabase\.from\("academic_subjects"\)\.insert/);
  assert.match(admin,/window\.confirm/);
- assert.match(admin,/code: cleanCode, name: cleanName/);
+ assert.match(admin,/name: cleanName, sort_order:/);
+ assert.doesNotMatch(admin,/code: cleanCode|setCode\(/);
  assert.match(admin,/created_by: user\.id/);
  assert.doesNotMatch(page,/\.insert\(|\.upsert\(|\.update\(/);
  assert.doesNotMatch(api,/\.insert\(|\.upsert\(|\.update\(/);

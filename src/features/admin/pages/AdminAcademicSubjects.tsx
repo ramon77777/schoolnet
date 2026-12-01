@@ -19,7 +19,6 @@ export default function AdminAcademicSubjects() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -30,6 +29,7 @@ export default function AdminAcademicSubjects() {
     setLoaded(false); setError(null);
     void supabase.from("academic_subjects")
       .select("id,code,name,is_active,sort_order")
+      .is("school_id", null)
       .order("name").limit(150)
       .then(({ data, error: loadError }) => {
         if (cancelled) return;
@@ -49,37 +49,35 @@ export default function AdminAcademicSubjects() {
   async function createSubject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!allowed || !loaded || busy || !user?.id) return;
-    const cleanCode = code.trim().toUpperCase(), cleanName = name.trim();
-    if (!/^[A-Z0-9_-]{2,32}$/.test(cleanCode) ||
-        cleanName.length < 2 || cleanName.length > 100) {
-      setError("Code : 2 à 32 caractères (A-Z, chiffres, _ ou -). Nom : 2 à 100 caractères.");
+    const cleanName = name.trim();
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setError("Nom : 2 à 100 caractères.");
       return;
     }
     const normalize = (value: string) => value.normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-    if (subjects.some((subject) => subject.code.toUpperCase() === cleanCode ||
-        normalize(subject.name) === normalize(cleanName))) {
+    if (subjects.some((subject) => normalize(subject.name) === normalize(cleanName))) {
       setError("Cette matière existe déjà dans le référentiel académique."); return;
     }
     if (!window.confirm(
-      "Ajouter « " + cleanName + " » (" + cleanCode +
-      ") au référentiel académique commun à TOUS les établissements SCHOOLNET ? " +
+      "Ajouter « " + cleanName +
+      " » au référentiel académique commun à TOUS les établissements SCHOOLNET ? " +
       "Aucune classe, aucun enseignant ni aucun programme officiel ne sera modifié automatiquement."
     )) return;
     setBusy(true); setError(null); setNotice(null);
     try {
       const { error: insertError } = await supabase.from("academic_subjects").insert({
-        code: cleanCode, name: cleanName, sort_order: subjects.length + 1,
+        name: cleanName, sort_order: subjects.length + 1,
         created_by: user.id, updated_by: user.id,
       });
       if (insertError) throw insertError;
-      setCode(""); setName("");
-      setNotice("Matière ajoutée au référentiel académique. Les établissements devront la sélectionner explicitement dans leur programme.");
+      setName("");
+      setNotice("Matière ajoutée au référentiel académique. Les établissements pourront la sélectionner dans leur catalogue.");
       setRevision((n) => n + 1);
     } catch (cause) {
       const err = cause as { code?: string };
       setError(err.code === "23505" ?
-        "Ce code existe déjà. Actualisez le référentiel avant de réessayer." :
+        "Cette matière existe déjà. Actualisez le référentiel." :
         "Ajout refusé par Supabase. Vérifiez vos droits de Super Administrateur et les données.");
     } finally { setBusy(false); }
   }
@@ -129,18 +127,16 @@ export default function AdminAcademicSubjects() {
           automatiquement</strong> à une classe, un enseignant ou un trimestre.
         </p>
         <form onSubmit={(event) => void createSubject(event)} className="space-y-4">
-          <label className="block text-sm font-semibold text-slate-800">Code unique
-            <input className="sn-input mt-1.5 w-full" value={code}
-              maxLength={32} placeholder="EXEMPLE_CODE" disabled={!loaded || busy}
-              onChange={(event) => setCode(event.target.value)}/>
-          </label>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+            Code matière : généré automatiquement, non modifiable.
+          </div>
           <label className="block text-sm font-semibold text-slate-800">Nom officiel de la matière
             <input className="sn-input mt-1.5 w-full" value={name}
               maxLength={100} placeholder="Libellé du programme scolaire" disabled={!loaded || busy}
               onChange={(event) => setName(event.target.value)}/>
           </label>
           <button className="sn-btn-primary" type="submit"
-            disabled={!loaded || busy || !code.trim() || !name.trim()}>
+            disabled={!loaded || busy || !name.trim()}>
             {busy ? "Enregistrement…" : "Ajouter au référentiel scolaire"}
           </button>
         </form>
