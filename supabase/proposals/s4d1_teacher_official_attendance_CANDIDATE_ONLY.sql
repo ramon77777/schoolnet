@@ -2,6 +2,8 @@
 BEGIN;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
+-- RLS cannot protect TRUNCATE. Remove unused legacy client DDL privileges.
+REVOKE TRUNCATE,REFERENCES,TRIGGER ON public.attendance_sessions,public.attendance_records,public.attendance_justifications FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION schoolnet_private.s4d1_is_school_class(p_class uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $f$
@@ -122,9 +124,12 @@ BEGIN
  IF NOT schoolnet_private.s4d1_teacher_class(p_class) THEN RAISE EXCEPTION 'S4D1_CLASS_ACCESS_DENIED' USING ERRCODE='42501'; END IF;
  RETURN jsonb_build_object('classes','[]'::jsonb,
   'students',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.id,'fullName',COALESCE(NULLIF(btrim(p.full_name),''),'Apprenant sans nom'),'avatarUrl',p.avatar_url) ORDER BY p.full_name,p.id)
-   FROM public.profiles p WHERE schoolnet_private.s4d1_student_in_class(p_class,p.id)),'[]'::jsonb),
+   FROM (SELECT DISTINCT pr.id,pr.full_name,pr.avatar_url FROM public.schoolnet_school_student_class_assignments a
+     JOIN public.profiles pr ON pr.id=a.student_id
+     WHERE a.class_id=p_class AND schoolnet_private.s4d1_student_in_class(p_class,pr.id)) p),'[]'::jsonb),
   'courses',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',co.id,'title',co.title,'classId',p_class,'status',co.status) ORDER BY co.title,co.id)
-   FROM public.courses co WHERE schoolnet_private.s4d1_teacher_course(p_class,co.id)),'[]'::jsonb));
+   FROM (SELECT DISTINCT cr.id,cr.title,cr.status FROM schoolnet_private.school_course_links l JOIN public.courses cr ON cr.id=l.course_id
+    WHERE l.class_id=p_class AND schoolnet_private.s4d1_teacher_course(p_class,cr.id)) co),'[]'::jsonb));
 END $f$;
 REVOKE ALL ON FUNCTION schoolnet_private.s4d1_teacher_attendance_catalog(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION schoolnet_private.s4d1_teacher_attendance_catalog(uuid) TO authenticated;
@@ -187,6 +192,9 @@ BEGIN
    WHERE c.id=NEW.class_id AND NEW.session_date BETWEEN y.starts_on AND y.ends_on)
  THEN RAISE EXCEPTION 'S4D1_OFFICIAL_DATE_OR_TIME_INVALID' USING ERRCODE='23514'; END IF;
  IF TG_OP='INSERT' THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.class_id::text||':'||NEW.teacher_id::text,84101));
+  IF EXISTS(SELECT 1 FROM public.attendance_sessions ses WHERE ses.class_id=NEW.class_id AND ses.teacher_id=NEW.teacher_id AND ses.status::text IN ('draft','open')) THEN
+   RAISE EXCEPTION 'S4D1_OFFICIAL_OPEN_SESSION_EXISTS' USING ERRCODE='23505'; END IF;
   IF NEW.status::text<>'open' OR NEW.created_by IS DISTINCT FROM auth.uid() OR NEW.closed_by IS NOT NULL OR NEW.closed_at IS NOT NULL
   THEN RAISE EXCEPTION 'S4D1_OFFICIAL_OPEN_REQUIRED' USING ERRCODE='42501'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.schoolnet_school_student_class_assignments a
@@ -194,7 +202,7 @@ BEGIN
   THEN RAISE EXCEPTION 'S4D1_OFFICIAL_EMPTY_ROSTER' USING ERRCODE='23514'; END IF;
   RETURN NEW;
  END IF;
- IF NOT old_school OR NOT new_school OR NEW.class_id IS DISTINCT FROM OLD.class_id
+ IF NOT old_school OR NOT new_school OR NEW.id IS DISTINCT FROM OLD.id OR NEW.class_id IS DISTINCT FROM OLD.class_id
    OR NEW.course_id IS DISTINCT FROM OLD.course_id OR NEW.teacher_id IS DISTINCT FROM OLD.teacher_id
    OR NEW.created_by IS DISTINCT FROM OLD.created_by OR NEW.session_date IS DISTINCT FROM OLD.session_date
    OR NEW.starts_at IS DISTINCT FROM OLD.starts_at OR NEW.ends_at IS DISTINCT FROM OLD.ends_at
