@@ -1,3 +1,5 @@
+import PedagogicalBulletinLab from "@/features/official-documents/pages/PedagogicalBulletinLab";
+import {isPedagogicalLab} from "@/features/official-documents/lib/pedagogicalBulletinLabApi";
 import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {useAuth} from "@/lib/auth/AuthProvider";
@@ -8,7 +10,7 @@ import type {TeacherOfficialAveragesCatalog} from "../lib/teacherOfficialAverage
 
 export default function TeacherBulletinPreparation(){
  const {user,loading}=useAuth();
- return loading?<p role="status">Vérification de la session…</p>:user?.id&&user.role==="teacher"&&!user.isDemo?<Workspace key={user.id}/>:<p role="alert">Accès enseignant réel requis.</p>;
+ return loading?<p role="status">Vérification de la session…</p>:user?.id&&user.role==="teacher"&&!user.isDemo?(isPedagogicalLab()?<PedagogicalBulletinLab key={user.id}/>:<Workspace key={user.id}/>):<p role="alert">Accès enseignant réel requis.</p>;
 }
 function Workspace(){
  const [mode,setMode]=useState<"subject"|"principal">("subject");

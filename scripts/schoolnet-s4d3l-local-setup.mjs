@@ -7,6 +7,8 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
+const pedagogical=process.argv.slice(2).includes("--pedagogical");
+if(process.argv.slice(2).some(x=>x!=="--pedagogical"))throw Error("Unknown laboratory mode");
 const ROOT=fileURLToPath(new URL("../",import.meta.url));
 const FIX=join(ROOT,"tests","s4c3c35-supabase-ci");
 const expected="schoolnet_s4c3c35_full_auth_http_ci";
@@ -141,8 +143,7 @@ await setCurriculum("admin_b",
   if(!/^COMMIT;\s*$/m.test(source)||!/^BEGIN;$/m.test(source))throw Error("Expected migration transaction");
   return source.replace(/^BEGIN;\s*$/m,"").replace(/COMMIT;\s*$/,"");
  };
- const g4b=callSql([
-  "BEGIN;",
+ const g4bFiles=[
   read("tests/s4g4b/disposable-fixture-extension.sql"),
   stripTransaction("supabase/migrations/20261201121434_schoolnet_v8_s4g1_class_principal_mandate.sql"),
   stripTransaction("supabase/migrations/20261201130823_schoolnet_v8_s4g4a_pedagogical_bulletin_drafts.sql"),
@@ -150,6 +151,8 @@ await setCurriculum("admin_b",
   read("tests/s4d3m/disposable-revision-restart.sql"),
   read("tests/s4g4b/disposable-principal-submit.sql"),
   read("tests/s4g4b/disposable-pedagogical-revisions.sql"),
+ ];
+ const g4b=callSql(["BEGIN;",...g4bFiles,
   read("tests/s4g4b/disposable-principal-submit-qa.sql"),
   read("tests/s4g4b/disposable-pedagogical-revisions-qa.sql"),
   "ROLLBACK;"
@@ -157,6 +160,10 @@ await setCurriculum("admin_b",
  if(!g4b.includes("S4G4B_PASS")||!g4b.includes("S4G4B2_PASS"))throw Error("Pedagogical submission/revision fixture did not pass");
  console.log("S4G4B2_PASS: correction, versioned resubmission, source freshness, separated approval");
  console.log("S4G4B_PASS: principal submission, immutable snapshot and blocked publication");
+ if(pedagogical){
+  // A mutually exclusive fictitious policy: no private PDF/publication gateway.
+  callSql(["BEGIN;",...g4bFiles,read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
+ }else{
  callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
 callSql(read("tests/s4d3m/disposable-revision-restart.sql"));
@@ -164,6 +171,7 @@ callSql(read("tests/s4d3n/disposable-private-pdf-manifest.sql"));
 callSql(read("tests/s4d3o/disposable-controlled-publication.sql"));
 callSql(read("tests/s4d3o/disposable-family-publication-seed.sql"),vars);
 callSql(read("tests/s4d3p/disposable-ui-read-models.sql"));
+ }
 callSql("NOTIFY pgrst, 'reload schema';");
 
 const env=[
@@ -171,6 +179,7 @@ const env=[
  "VITE_SUPABASE_URL="+API,
  "VITE_SUPABASE_ANON_KEY="+status.ANON_KEY,
  "VITE_SCHOOLNET_S4D3L_LAB=1",
+ "VITE_SCHOOLNET_S4G4B_LAB="+(pedagogical?"1":"0"),
  "",
 ].join("\n");
 writeFileSync(ENV_FILE,env,{flag:"wx",mode:0o600});
@@ -183,11 +192,15 @@ const credentials={
  studentA1:{email:people.student_a1.email,password:people.student_a1.password},
  studentB1:{email:people.student_b1.email,password:people.student_b1.password},
  teacher:{email:people.teacher_a.email,password:people.teacher_a.password},
+ teacherB:{email:people.teacher_b.email,password:people.teacher_b.password},
 };
 writeFileSync(CRED_FILE,JSON.stringify(credentials,null,2)+"\n",
  {flag:"wx",mode:0o600});
 console.log("\nS4-D.3l LOCAL SUPABASE READY. No hosted database was contacted.");
 console.log("Local credentials written to tests/s4d3l/.lab-credentials.local (gitignored).");
 console.log("Run: npm run dev -- --mode s4d3l --port 5174");
-console.log("Open http://localhost:5174/app/school/approval-lab?schoolnet_s4d3l_lab=1");
+if(pedagogical){
+ console.log("Teacher: http://localhost:5174/app/teacher/bulletin-preparation?schoolnet_s4g4b_lab=1");
+ console.log("School: http://localhost:5174/app/school/bulletin-consultation?schoolnet_s4g4b_lab=1");
+}else console.log("Open http://localhost:5174/app/school/approval-lab?schoolnet_s4d3l_lab=1");
 console.log("Login with requester then switch to decisionMaker (see local credentials file).");

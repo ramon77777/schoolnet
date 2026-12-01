@@ -1,0 +1,28 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {isPedagogicalCaseRead,isPedagogicalTransition} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
+const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const scope={schoolId:id(1),schoolYearId:id(2),classId:id(3),periodId:id(4)},student=id(5),subject=id(6);
+const base={...scope,studentId:student,canSubmit:true,canDecide:false};
+const snapshot={...scope,studentId:student,studentName:"Fictif",projection:"schoolnet_v2_pedagogical_draft_v1",pedagogicalScoped:true,previewOnly:true,documentState:"provisional",state:"ready",averageOn20:20,expectedSubjects:1,readySubjects:1,subjects:[{subjectId:subject,subjectName:"Mathématiques",coefficient:2,averageOn20:20,state:"ready",includedAssessments:1,publishedAssessments:1,missingAssessments:0}],comments:[{id:id(8),subjectId:subject,authorName:"Enseignant fictif",body:"Fictif",createdAt:"2026-12-01T10:00:00Z"}]};
+test("case contract accepts frozen snapshot and rejects cross-scope or raw source",()=>{
+ const row={caseId:id(7),state:"submitted",version:2,documentRevision:1,snapshot,history:["case_opened","review_submitted"].map((action,i)=>({action,version:i+1,reason:null,createdAt:"2026-12-01T10:00:00Z",authorName:"Fictif"}))};
+ const v={...base,case:row};
+ assert.equal(isPedagogicalCaseRead({...base,case:null},scope,student),true);
+ assert.equal(isPedagogicalCaseRead(v,scope,student),true);
+ assert.equal(isPedagogicalCaseRead(v,scope,id(9)),false);
+ assert.equal(isPedagogicalCaseRead({...v,case:{...row,snapshot:{...snapshot,sourceEvidenceDigest:"secret"}}},scope,student),false);
+ assert.equal(isPedagogicalCaseRead({...v,case:{...row,history:[]}},scope,student),false);
+ assert.equal(isPedagogicalTransition({caseId:id(7),state:"published",version:2,replayed:false}),false);
+});
+test("UI commands remain explicit loopback development only",()=>{
+ const read=p=>readFileSync(p,"utf8");
+ const api=read("src/features/official-documents/lib/pedagogicalBulletinLabApi.ts");
+ assert.match(api,/VITE_SCHOOLNET_S4G4B_LAB/);
+ assert.match(api,/isS4D3LLocalLab/);
+ assert.match(api,/schoolnet_s4g4b_lab/);
+ assert.doesNotMatch(api,/publication_authorized|publication_executed/);
+ const ui=read("src/features/official-documents/pages/PedagogicalBulletinLab.tsx");
+ assert.match(ui,/row.snapshot.subjects/);assert.match(ui,/readPedagogicalLabCase/);assert.match(ui,/data.canDecide/);
+});

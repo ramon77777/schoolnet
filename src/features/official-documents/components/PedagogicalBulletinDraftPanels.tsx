@@ -10,7 +10,7 @@ const errorText=(cause:unknown)=>{
  return "Données indisponibles : vérifiez le programme approuvé, l'affectation et les habilitations.";
 };
 
-function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScope;studentId:string;subjectId:string|null;onSaved?:()=>void}){
+export function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScope;studentId:string;subjectId:string|null;onSaved?:()=>void}){
  const [current,setCurrent]=useState<DraftText|null>(null);
  const [body,setBody]=useState("");
  const [status,setStatus]=useState<"loading"|"ready"|"error">("loading");
