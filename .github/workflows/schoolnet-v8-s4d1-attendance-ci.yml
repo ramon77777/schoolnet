@@ -9,7 +9,7 @@ on:
       - 'src/routes/router.tsx'
       - 'src/features/schools/pages/LocalSchoolDashboard.tsx'
       - 'scripts/test-schoolnet-v8-s4d1-attendance.mjs'
-      - 'supabase/proposals/s4d1_school_attendance_overview_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4d1_school_attendance_overview_SECURE_CANDIDATE_ONLY.sql'
       - 'tests/v8-s4d1/**'
       - '.github/workflows/schoolnet-v8-s4d1-attendance-ci.yml'
   workflow_dispatch:
@@ -62,6 +62,6 @@ jobs:
       - name: Install synthetic schema and data only
         run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d1/fixture.sql
       - name: Execute candidate aggregation SQL in disposable PostgreSQL
-        run: psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/s4d1_school_attendance_overview_CANDIDATE_ONLY.sql
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/s4d1_school_attendance_overview_SECURE_CANDIDATE_ONLY.sql
       - name: Verify counts, isolation, no individual data and revocation
         run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d1/assert.sql

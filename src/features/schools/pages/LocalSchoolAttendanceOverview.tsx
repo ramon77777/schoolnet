@@ -122,7 +122,7 @@ export default function LocalSchoolAttendanceOverview() {
    <h1 className="mt-2 text-2xl font-extrabold text-slate-950">Suivi des présences officielles</h1>
    <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
     Consultez les séances d'appel et les présences enregistrées par classe.
-    Cette synthèse ne publie aucun bulletin et ne révèle aucune note individuelle.
+    Cette synthèse en lecture seule ne crée ni ne modifie les appels, ne publie aucun bulletin et ne révèle aucune donnée nominative.
    </p>
    <div className="mt-4"><Link to="/app/school/pedagogy"
     className="sn-btn-ghost inline-flex">← Pilotage pédagogique</Link></div>
@@ -169,6 +169,11 @@ export default function LocalSchoolAttendanceOverview() {
     </p>}
     {!pending&&!denied&&!attendanceOverview&&
      <p role="status" className="sn-card p-5">Vérification des statistiques de présences…</p>}
+    {attendanceOverview && totals && totals.closedSessions + totals.unfinishedSessions + totals.cancelledSessions === 0 &&
+     <p role="status" className="sn-card border border-blue-100 bg-blue-50 p-4 text-sm text-slate-700">
+      Aucune séance d'appel enregistrée pour les classes officielles de cet établissement.
+      Les présences historiques des classes libres ne sont pas reprises.
+     </p>}
     {attendanceOverview&&<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
      aria-label="Statistiques agrégées des présences">
      <Stat title="Séances clôturées" value={totals?.closedSessions??0}
@@ -209,6 +214,7 @@ export default function LocalSchoolAttendanceOverview() {
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
          <p>Séances clôturées : <strong>{attendanceRow.closedSessions}</strong></p>
          <p>Séances en cours : <strong>{attendanceRow.unfinishedSessions}</strong></p>
+         <p>Séances annulées : <strong>{attendanceRow.cancelledSessions}</strong></p>
          <p>Présences : <strong>{attendanceRow.presentMarks}</strong></p>
          <p>Absences : <strong>{attendanceRow.absentMarks}</strong></p>
          <p>Retards : <strong>{attendanceRow.lateMarks}</strong></p>

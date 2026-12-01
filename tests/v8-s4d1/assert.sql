@@ -2,6 +2,7 @@
 \set ON_ERROR_STOP on
 DO $$ BEGIN
  IF has_function_privilege('anon','public.schoolnet_school_attendance_overview(uuid)','EXECUTE')
+ OR has_function_privilege('anon','schoolnet_private.s4d1_school_attendance_overview(uuid)','EXECUTE')
  THEN RAISE EXCEPTION 'S4D1_ANON_EXECUTE_OPEN'; END IF;
 END $$;
 BEGIN;

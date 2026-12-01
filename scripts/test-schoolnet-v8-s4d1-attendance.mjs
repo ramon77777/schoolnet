@@ -67,7 +67,7 @@ test("S4-D.1: school role gate and menu are isolated from V1 pages",()=>{
  assert.match(layout,/to="\/app\/school\/attendance"/);
 });
 test("S4-D.1: SQL candidate is read-only, scoped, no impersonation or publication",()=>{
- const sql=source("supabase/proposals/s4d1_school_attendance_overview_CANDIDATE_ONLY.sql");
+ const sql=source("supabase/proposals/s4d1_school_attendance_overview_SECURE_CANDIDATE_ONLY.sql");
  assert.match(sql,/CANDIDATE ONLY/);
  assert.match(sql,/SECURITY DEFINER SET search_path=pg_catalog/);
  assert.match(sql,/auth\.uid\(\) IS NULL/);
@@ -77,4 +77,15 @@ test("S4-D.1: SQL candidate is read-only, scoped, no impersonation or publicatio
  assert.match(sql,/REVOKE ALL ON FUNCTION/);
  assert.match(sql,/GRANT EXECUTE ON FUNCTION/);
  assert.doesNotMatch(sql,/\bUPDATE\s+public\.|\bINSERT INTO\s+public\.|\bDELETE FROM\s+public\.|DROP TABLE|DROP POLICY|CREATE POLICY/i);
+});
+
+test("S4-D.1: private privileged aggregate, public invoker, explicit revocation and catalogue preserved",()=>{
+ const sql=source("supabase/proposals/s4d1_school_attendance_overview_SECURE_CANDIDATE_ONLY.sql");
+ assert.match(sql,/CREATE FUNCTION schoolnet_private\.s4d1_school_attendance_overview/);
+ assert.match(sql,/CREATE FUNCTION public\.schoolnet_school_attendance_overview[\s\S]*?SECURITY INVOKER/);
+ assert.match(sql,/m\.revoked_at IS NULL/);
+ const config=JSON.parse(source("vercel.json"));
+ assert.equal(config.git.deploymentEnabled["feature/schoolnet-v8-s4d1-attendance-overview-20261130"],false);
+ assert.match(source("src/layouts/DashboardLayout.tsx"),/to="\/app\/school\/academic-subjects"/);
+ assert.doesNotMatch(source("src/layouts/DashboardLayout.tsx"),/to="\/app\/admin\/academic-subjects"/);
 });

@@ -6,6 +6,7 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE anon NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA schoolnet_private;
+GRANT USAGE ON SCHEMA schoolnet_private TO authenticated;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
 AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE TABLE public.schoolnet_schools(id uuid PRIMARY KEY,status text NOT NULL);
@@ -18,7 +19,7 @@ AS $$ SELECT coalesce(EXISTS(
  JOIN public.schoolnet_schools s ON s.id=m.school_id
  WHERE m.user_id=auth.uid() AND m.school_id=p_school_id
  AND m.member_role='school_admin' AND m.status='active'
- AND m.revoked_at IS NULL AND s.status='active'
+ AND s.status='active'
 ),false) $$;
 CREATE TABLE public.classes(id uuid PRIMARY KEY,name text,school_id uuid,school_year_id uuid,learning_context text);
 CREATE TABLE public.attendance_sessions(id uuid PRIMARY KEY,class_id uuid,session_date date,status text);
