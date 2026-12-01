@@ -7,7 +7,7 @@ import {filterSchoolsForLocalAdmin}
  from "@/features/schools/lib/schoolPedagogyOverview";
 import {
  getSchoolGradeConfiguration,saveSchoolGradePeriod,lockSchoolGradePeriod,
- saveSchoolSubjectCoefficient,saveSchoolAssessmentCoefficient,
+ saveSchoolSubjectCoefficient,
 } from "@/features/schools/lib/schoolGradeConfigurationApi";
 import {availablePeriods,validCoefficient,type SchoolGradeConfig,type SchoolGradePeriod}
  from "@/features/schools/lib/schoolGradeConfigurationModel";
@@ -17,7 +17,6 @@ import {periodKindFromCode,previewNextPeriodCode,suggestedPeriodName,
 
 type LoadState="idle"|"loading"|"ready"|"pending"|"error";
 type PeriodDraft={kind:SchoolPeriodKind;name:string;startsOn:string;endsOn:string};
-type AssessmentDraft={coefficient:string;include:boolean};
 const empty:PeriodDraft={kind:"trimester",name:"",startsOn:"",endsOn:""};
 function activationPending(cause:unknown):boolean{
  if(!cause||typeof cause!=="object")return false;
@@ -44,7 +43,6 @@ export default function LocalSchoolGradeConfiguration(){
  const [editingPeriodId,setEditingPeriodId]=useState<string|null>(null);
  const [periodDraft,setPeriodDraft]=useState<PeriodDraft>(empty);
  const [subjectValues,setSubjectValues]=useState<Record<string,string>>({});
- const [assessmentValues,setAssessmentValues]=useState<Record<string,AssessmentDraft>>({});
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<string|null>(null);
  const [actionError,setActionError]=useState<string|null>(null);
@@ -144,18 +142,6 @@ export default function LocalSchoolGradeConfiguration(){
    schoolId:selectedSchool.id,periodId:selectedPeriod.id,classId,subjectId,coefficient
   }),"Coefficient de matière enregistré.");
  }
- function saveAssessment(assessmentId:string,fieldKey:string){
-  if(!selectedSchool||!selectedPeriod||!current)return;
-  const row=current.assessments.find(a=>a.assessmentId===assessmentId);
-  if(!row)return;
-  const draft=assessmentValues[fieldKey];
-  const coefficient=Number(draft?.coefficient??row.coefficient??1);
-  const include=draft?.include??(row.periodId===selectedPeriod.id?row.includeInAverage:false);
-  if(!validCoefficient(coefficient)){setActionError("Coefficient : valeur comprise entre 0,25 et 20, à deux décimales maximum.");return;}
-  void run(()=>saveSchoolAssessmentCoefficient({
-   schoolId:selectedSchool.id,periodId:selectedPeriod.id,assessmentId,coefficient,includeInAverage:include
-  }),"Paramètres de l'évaluation enregistrés.");
- }
  return <main className="space-y-5 pb-10">
   <header className="sn-card bg-gradient-to-r from-white via-blue-50 to-indigo-100 p-5 md:p-7">
    <p className="text-xs font-extrabold uppercase tracking-widest text-indigo-700">
@@ -165,7 +151,7 @@ export default function LocalSchoolGradeConfiguration(){
     <div>
      <h1 className="text-2xl font-extrabold text-slate-950 md:text-3xl">Périodes et coefficients</h1>
      <p className="mt-2 max-w-3xl text-sm text-slate-600">
-      Préparez les périodes scolaires et les coefficients de votre établissement.
+      Gérez les périodes scolaires et consultez les coefficients des évaluations, définis par leurs enseignants.
       Ce module ne calcule et ne publie aucune note.
      </p>
     </div>
@@ -296,9 +282,9 @@ export default function LocalSchoolGradeConfiguration(){
     </form>
    </section>}
    {year&&periods.length>0&&<section className="sn-card space-y-4 p-5">
-    <h2 className="text-lg font-bold">Configurer les coefficients</h2>
+    <h2 className="text-lg font-bold">Coefficients par période</h2>
     <label className="block max-w-xl space-y-1 text-sm font-semibold">
-     <span>Période à configurer</span>
+     <span>Période à consulter</span>
      <select className="sn-input w-full" value={selectedPeriod?.id??""} disabled={busy}
       onChange={e=>{setPeriodId(e.target.value);setActionError(null);}}>
       {periods.map(p=><option key={p.id} value={p.id}>{p.name}{p.isLocked?" (verrouillée)":""}</option>)}
@@ -307,7 +293,8 @@ export default function LocalSchoolGradeConfiguration(){
     {selectedPeriod?.isLocked&&<p role="status" className="text-sm text-amber-700">
      Période verrouillée : les configurations ci-dessous sont en lecture seule.
     </p>}
-    <h3 className="font-bold">Coefficients des matières</h3>
+    <h3 className="font-bold">Coefficients des matières — configuration transitoire</h3>
+    <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Les valeurs enregistrées sont conservées. Ce paramétrage reste transitoire en attendant le référentiel réglementaire versionné et validé pour l'année scolaire. Ces valeurs ne sont pas certifiées comme coefficients nationaux.</p>
     {!subjects.length&&<p role="status" className="text-sm text-slate-600">
      Aucune matière avec enseignant actuellement affecté dans cette année scolaire.
     </p>}
@@ -319,7 +306,7 @@ export default function LocalSchoolGradeConfiguration(){
       return <div key={k} className="rounded-xl border border-slate-200 p-4">
        <strong>{s.className} · {s.subjectName}</strong>
        <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="flex-1 space-y-1 text-xs"><span>Coefficient</span>
+        <label className="flex-1 space-y-1 text-xs"><span>Coefficient matière (transitoire)</span>
          <input type="number" min="0.25" max="20" step="0.01" className="sn-input w-full"
           value={subjectValues[k]??String(saved?.coefficient??1)}
           onChange={e=>setSubjectValues(v=>({...v,[k]:e.target.value}))}
@@ -332,47 +319,34 @@ export default function LocalSchoolGradeConfiguration(){
       </div>;
      })}
     </div>
-    <h3 className="font-bold">Coefficients des évaluations officielles</h3>
-    <p className="text-xs text-slate-600">L'intégration à la moyenne est un choix explicite.
-     Elle ne calcule ni ne publie une note à cette étape.</p>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+     <h3 className="font-bold">Coefficients des évaluations officielles</h3>
+     <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">Consultation uniquement</span>
+    </div>
+    <p className="text-sm text-slate-600">Seul l'enseignant propriétaire de l'évaluation définit son coefficient, sa période de rattachement et son inclusion dans la moyenne. Les valeurs ci-dessous sont celles réellement enregistrées.</p>
     {!assessments.length&&<p role="status" className="text-sm text-slate-600">
      Aucune évaluation officielle active pour cette année scolaire.
     </p>}
     <div className="grid gap-3 md:grid-cols-2">
      {assessments.map(a=>{
-      const k=(selectedPeriod?.id??"")+"|"+a.assessmentId;
       const existingHere=a.periodId===selectedPeriod?.id;
-      const draft=assessmentValues[k];
-      const input=draft?.coefficient??String(a.coefficient??1);
-      const include=draft?.include??(existingHere?a.includeInAverage:false);
-      return <div key={k} className="rounded-xl border border-slate-200 p-4">
-       <h4 className="font-bold">{a.title}</h4>
-       <p className="mt-1 text-xs text-slate-500">{subjects.find(s=>s.classId===a.classId&&
-        s.subjectId===a.subjectId)?.className??"Classe"} · {subjects.find(s=>
-        s.classId===a.classId&&s.subjectId===a.subjectId)?.subjectName??"Matière"}</p>
-       {a.periodId&&!existingHere&&<p className="mt-2 text-xs text-amber-700">
-        Cette évaluation est déjà rattachée à une autre période. Un déplacement sera contrôlé par le serveur.
-       </p>}
-       <div className="mt-3 flex flex-wrap gap-3">
-        <label className="flex-1 space-y-1 text-xs"><span>Coefficient</span>
-         <input type="number" min="0.25" max="20" step="0.01" className="sn-input w-full"
-          value={input} disabled={busy||selectedPeriod?.isLocked}
-          onChange={e=>setAssessmentValues(v=>({...v,[k]:{
-           coefficient:e.target.value,include
-          }}))}/>
-        </label>
-        <label className="flex items-center gap-2 self-end text-sm">
-         <input type="checkbox" checked={include} disabled={busy||selectedPeriod?.isLocked}
-          onChange={e=>setAssessmentValues(v=>({...v,[k]:{
-           coefficient:input,include:e.target.checked
-          }}))}/>
-         <span>Inclure dans la future moyenne</span>
-        </label>
+      const configured=a.periodId!==null&&a.coefficient!==null;
+      const assignedPeriod=current.periods.find(p=>p.id===a.periodId);
+      const subject=subjects.find(s=>s.classId===a.classId&&s.subjectId===a.subjectId);
+      return <article key={a.assessmentId} className="space-y-3 rounded-xl border border-slate-200 p-4">
+       <div>
+        <h4 className="font-bold">{a.title}</h4>
+        <p className="mt-1 text-xs text-slate-500">{subject?.className??"Classe"} · {subject?.subjectName??"Matière"}</p>
        </div>
-       <button type="button" className="sn-btn-primary mt-3"
-        disabled={busy||!selectedPeriod||selectedPeriod.isLocked}
-        onClick={()=>saveAssessment(a.assessmentId,k)}>Enregistrer l'évaluation</button>
-      </div>;
+       <dl className="grid gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-2">
+        <div><dt className="text-xs text-slate-500">Coefficient enregistré</dt>
+         <dd className="mt-1 font-semibold">{configured&&existingHere?a.coefficient:"Non défini"}</dd></div>
+        <div><dt className="text-xs text-slate-500">Inclusion dans cette période</dt>
+         <dd className="mt-1 font-semibold">{configured&&existingHere?(a.includeInAverage?"Incluse":"Non incluse"):"Non configurée"}</dd></div>
+       </dl>
+       {configured&&!existingHere&&<p className="text-xs text-amber-800">Rattachée à une autre période : {assignedPeriod?.name??"Autre période"}.</p>}
+       {!configured&&<p className="text-xs text-slate-600">En attente de configuration par l'enseignant.</p>}
+      </article>;
      })}
     </div>
    </section>}

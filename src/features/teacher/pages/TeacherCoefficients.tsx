@@ -128,8 +128,8 @@ export default function TeacherCoefficients(){
      <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">SCHOOLNET V2 · B.6.2 · ENSEIGNANT</p>
      <h1 className="mt-2 text-2xl font-extrabold text-slate-950">Mes coefficients</h1>
      <p className="mt-2 max-w-3xl text-sm text-slate-600">
-      Paramétrez vos évaluations officielles. Pour modifier le coefficient d'une matière,
-      vous devez recevoir l'autorisation de votre établissement.
+      Gérez les coefficients de vos propres évaluations officielles. L'établissement consulte vos paramètres sans les modifier.
+      La configuration des coefficients de matière reste transitoire en attendant le référentiel réglementaire.
      </p>
     </div>
     <Link to="/app/teacher/averages" className="sn-btn-ghost">← Mes moyennes</Link>
@@ -205,10 +205,11 @@ export default function TeacherCoefficients(){
       <h3 className="font-bold">Coefficient de la matière</h3>
       <span className={"text-xs font-semibold "+(assigned.canEditSubjectCoefficient?
        "text-emerald-800":"text-slate-500")}>
-       {assigned.canEditSubjectCoefficient?"Délégation accordée":"Lecture seule — délégation requise"}
+       {assigned.canEditSubjectCoefficient?"Délégation transitoire accordée":"Lecture seule — délégation transitoire requise"}
       </span>
      </div>
      <p className="text-sm text-slate-600">{assigned.className} · {assigned.subjectName}</p>
+     <p className="text-xs text-amber-800">Coefficient de matière enregistré : {setting?.coefficient??"Non défini"}. Valeur non homologuée au titre du futur référentiel réglementaire.</p>
      <div className="flex max-w-lg flex-wrap items-end gap-2">
       <label className="min-w-32 flex-1 space-y-1 text-sm">Coefficient
        <input type="number" min="0.25" max="20" step="0.01" className={inputClass}
@@ -225,8 +226,8 @@ export default function TeacherCoefficients(){
     {assigned&&<section className="space-y-3">
      <h3 className="font-bold">Mes évaluations officielles</h3>
      <p className="text-sm text-slate-600">
-      Vous pouvez régler vos propres évaluations. Les modifications de pondération
-      d'évaluations déjà publiées sont journalisées, sans changer leurs notes.
+      Vous êtes seul habilité à régler vos propres évaluations. Les modifications de pondération
+      d'évaluations déjà publiées sont journalisées, sans changer leurs notes. L'établissement ne peut pas les modifier.
      </p>
      {!evals.length&&<p className="text-sm text-slate-600">Aucune évaluation officielle pour cette matière.</p>}
      <div className="grid gap-3 lg:grid-cols-2">
@@ -237,6 +238,9 @@ export default function TeacherCoefficients(){
        const include=draft?.include??(a.periodId===selectedPeriodId?a.includeInAverage:false);
        return <div key={a.assessmentId} className="rounded-xl border border-slate-200 p-4 space-y-3">
         <strong>{a.title}</strong>
+        <p className="text-xs text-slate-600">{a.periodId===selectedPeriodId&&a.coefficient!==null
+         ? "Coefficient enregistré : "+a.coefficient+(a.includeInAverage?" · Incluse dans la moyenne":" · Non incluse")
+         : "Coefficient non enregistré pour cette période. La valeur du formulaire est une proposition à confirmer."}</p>
         {a.periodId&&a.periodId!==selectedPeriodId&&<p className="text-xs text-amber-700">
          Évaluation déjà associée à une autre période : déplacement soumis au contrôle du serveur.
         </p>}
