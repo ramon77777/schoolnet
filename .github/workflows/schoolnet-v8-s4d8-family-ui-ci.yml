@@ -35,6 +35,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Consolidated catalogue, attendance, readiness and specimen contracts
+        run: |
+          npm run qa:v8-s4c3c-catalog
+          node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d1-attendance.mjs scripts/test-schoolnet-v8-s4d2-report-readiness.mjs scripts/test-schoolnet-v8-s4d3-report-specimen.mjs
       - run: npm run qa:v8-s4d8-family-ui
       - run: npm run qa:v8-s4d7-publication
       - run: npm run qa:v8-s4d6-private-pdf
