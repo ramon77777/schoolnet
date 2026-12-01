@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {useAuth} from "@/lib/auth/AuthProvider";
+import RegulatoryCoefficientPanel from "@/features/schools/components/RegulatoryCoefficientPanel";
 import {getTeacherOfficialAveragesCatalog}
  from "@/features/teacher/lib/teacherOfficialAveragesCatalogApi";
 import type {TeacherOfficialAveragesCatalog}
@@ -200,6 +201,10 @@ export default function TeacherCoefficients(){
     </p>}
     {message&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
     {failure&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{failure}</p>}
+    {assigned&&period&&<RegulatoryCoefficientPanel
+     key={uid+"|"+selectedSchoolId+"|"+period.id+"|"+assigned.assignmentId+"|"+revision}
+     schoolId={selectedSchoolId} yearId={selectedYearId} periodId={period.id}
+     classId={assigned.classId} subjectId={assigned.subjectId}/>}
     {assigned&&<section className="rounded-xl border border-slate-200 p-4 space-y-3">
      <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-bold">Coefficient de la matière</h3>

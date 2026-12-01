@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useState,type FormEvent} from "react";
 import {Link} from "react-router-dom";
 import {useAuth} from "@/lib/auth/AuthProvider";
+import RegulatoryCoefficientPanel from "@/features/schools/components/RegulatoryCoefficientPanel";
 import {getAdminSchools,getActiveSchoolAdmins,type SchoolRecord}
  from "@/features/schools/lib/schoolManagementApi";
 import {filterSchoolsForLocalAdmin}
@@ -293,6 +294,9 @@ export default function LocalSchoolGradeConfiguration(){
     {selectedPeriod?.isLocked&&<p role="status" className="text-sm text-amber-700">
      Période verrouillée : les configurations ci-dessous sont en lecture seule.
     </p>}
+    {selectedPeriod&&year&&selectedSchool&&user?.id&&<RegulatoryCoefficientPanel
+     key={user.id+"|"+selectedSchool.id+"|"+year.id+"|"+selectedPeriod.id+"|"+revision}
+     schoolId={selectedSchool.id} yearId={year.id} periodId={selectedPeriod.id}/>}
     <h3 className="font-bold">Coefficients des matières — configuration transitoire</h3>
     <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Les valeurs enregistrées sont conservées. Ce paramétrage reste transitoire en attendant le référentiel réglementaire versionné et validé pour l'année scolaire. Ces valeurs ne sont pas certifiées comme coefficients nationaux.</p>
     {!subjects.length&&<p role="status" className="text-sm text-slate-600">

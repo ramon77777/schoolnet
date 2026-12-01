@@ -45,6 +45,8 @@ jobs:
         run: node --test scripts/test-schoolnet-v8-s4g1-class-principal.mjs
       - name: Teacher-owned assessment coefficients
         run: node --test scripts/test-schoolnet-v8-s4g2a-assessment-coefficients.mjs
+      - name: Regulatory coefficient reference comparison
+        run: node --test scripts/test-schoolnet-v8-s4g2b-regulatory-coefficients.mjs
       - run: npm run qa:v8-s4d8-family-ui
       - run: npm run qa:v8-s4d7-publication
       - run: npm run qa:v8-s4d6-private-pdf
