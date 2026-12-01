@@ -1,25 +1,26 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {useAuth} from "@/lib/auth/AuthProvider";
 import {S4D3L_SCHOOLS} from "../lib/schoolBulletinLocalLabGuard";
 import {readCoordinationRoster,readCoordinationPreview} from "../lib/pedagogicalBulletinDraftApi";
 import {formatDraftScore,type DraftRoster,type CoordinationPreview} from "../lib/pedagogicalBulletinDraftModel";
-import {isPedagogicalLab,readPedagogicalLabCase,actPedagogicalLab,pedagogicalLabError,readVisaControls,authorizeVisa} from "../lib/pedagogicalBulletinLabApi";
-import type {PedagogicalCaseRead,PedagogicalDecision,VisaControls} from "../lib/pedagogicalBulletinLabModel";
+import {isPedagogicalLab,readPedagogicalLabCase,actPedagogicalLab,pedagogicalLabError,readVisaControls,authorizeVisa,readEmissionControls,executeEmission} from "../lib/pedagogicalBulletinLabApi";
+import type {PedagogicalCaseRead,PedagogicalDecision,VisaControls,EmissionControls} from "../lib/pedagogicalBulletinLabModel";
 import {DraftEditor} from "../components/PedagogicalBulletinDraftPanels";
 
 const a=S4D3L_SCHOOLS[0];
 const scope={schoolId:a.id,schoolYearId:a.schoolYearId,classId:a.classId,periodId:a.periodId};
 const ownSubjects=["00000000-0000-4000-8000-000000000050","00000000-0000-4000-8000-000000000051"];
-const labels:Record<string,string>={submitted:"Soumis",correction_requested:"Correction demandée",refused:"Refusé",approved:"Approuvé — non publié",authorized_for_publication:"Visé — autorisé, non publié",publication_authorized:"Visa administratif de laboratoire",case_opened:"Dossier créé",review_submitted:"Soumission",revision_started:"Nouvelle révision",approval_granted:"Approbation",approval_refused:"Refus"};
+const labels:Record<string,string>={submitted:"Soumis",correction_requested:"Correction demandée",refused:"Refusé",approved:"Approuvé — non publié",authorized_for_publication:"Visé — autorisé, non publié",publication_authorized:"Visa administratif de laboratoire",published:"Publié — spécimen",withdrawn:"Retiré",publication_executed:"Publication",publication_revoked:"Retrait",case_opened:"Dossier créé",review_submitted:"Soumission",revision_started:"Nouvelle révision",approval_granted:"Approbation",approval_refused:"Refus"};
 type Action="submit"|"resubmit"|"visa"|PedagogicalDecision;
+type EmissionAction="prepare"|"preview"|"publish"|"withdraw";
 
 export default function PedagogicalBulletinLab(){
  const {user,loading}=useAuth();
  if(loading)return <p role="status">Vérification de la session…</p>;
  if(!isPedagogicalLab()||!user?.id||user.isDemo||!["teacher","school_admin"].includes(user.role))return <p role="alert">Laboratoire pédagogique désactivé.</p>;
- return <Workspace key={user.id} teacher={user.role==="teacher"}/>;
+ return <Workspace key={user.id} teacher={user.role==="teacher"} viewerId={user.id}/>;
 }
-function Workspace({teacher}:{teacher:boolean}){
+function Workspace({teacher,viewerId}:{teacher:boolean;viewerId:string}){
  const [roster,setRoster]=useState<DraftRoster|null>(null);
  const [error,setError]=useState("");
  const [student,setStudent]=useState("");
@@ -31,9 +32,9 @@ function Workspace({teacher}:{teacher:boolean}){
  },[revision]);
  return <main className="space-y-5 pb-10">
   <header className="sn-card bg-gradient-to-r from-white via-blue-50 to-indigo-100 p-6">
-   <p className="text-xs font-bold tracking-widest text-indigo-700">SCHOOLNET V2 · S4-G.5-B · LABORATOIRE EXCLUSIVEMENT</p>
-   <h1 className="mt-2 text-2xl font-extrabold">Constitution et révisions des bulletins</h1>
-   <p className="mt-2 text-sm text-slate-600">Établissement fictif A · Classe fictive A · Trimestre fictif. Aucun PDF officiel ni accès famille.</p>
+   <p className="text-xs font-bold tracking-widest text-indigo-700">SCHOOLNET V2 · S4-G.5-C · LABORATOIRE EXCLUSIVEMENT</p>
+   <h1 className="mt-2 text-2xl font-extrabold">Constitution, visa et publication des bulletins</h1>
+   <p className="mt-2 text-sm text-slate-600">Établissement fictif A · Classe fictive A · Trimestre fictif. Uniquement des spécimens non officiels et des comptes fictifs.</p>
    <button type="button" className="sn-btn-ghost mt-3" onClick={()=>{setRoster(null);setError("");setStudent("");setRevision(n=>n+1);}}>Actualiser les habilitations</button>
   </header>
   <section className="sn-card space-y-4 p-5">
@@ -43,15 +44,20 @@ function Workspace({teacher}:{teacher:boolean}){
       <option value="">Sélectionner un élève</option>{roster.students.map(r=><option key={r.studentId} value={r.studentId}>{r.studentName}</option>)}
      </select>
     </label>
-    {roster.students.some(r=>r.studentId===student)&&<Detail key={student+"|"+revision} student={student} teacher={teacher}/>}
+    {roster.students.some(r=>r.studentId===student)&&<Detail key={student+"|"+revision} student={student} teacher={teacher} viewerId={viewerId}/>}
    </>}
   </section>
  </main>;
 }
-function Detail({student,teacher}:{student:string;teacher:boolean}){
+function Detail({student,teacher,viewerId}:{student:string;teacher:boolean;viewerId:string}){
  const [live,setLive]=useState<CoordinationPreview|null>(null);
  const [data,setData]=useState<PedagogicalCaseRead|null>(null);
  const [visa,setVisa]=useState<VisaControls|null>(null);
+ const [emission,setEmission]=useState<EmissionControls|null>(null);
+ const [preview,setPreview]=useState<{url:string;version:number}|null>(null);
+ const mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
  const [revision,setRevision]=useState(0);
  const [error,setError]=useState("");
  const [message,setMessage]=useState("");
@@ -60,12 +66,12 @@ function Detail({student,teacher}:{student:string;teacher:boolean}){
  useEffect(()=>{
   let active=true;
   void Promise.all([readCoordinationPreview(scope,student),readPedagogicalLabCase(scope,student)]).then(async ([l,d])=>{
-   const controls=!teacher&&d.case?await readVisaControls(scope,student,d.case):null;
-   if(active){setLive(l);setData(d);setVisa(controls);setError("");}
-  }).catch(e=>{if(active){setLive(null);setData(null);setVisa(null);setError(pedagogicalLabError(e));}});
+   const controls=!teacher&&d.case?await Promise.all([readVisaControls(scope,student,d.case),readEmissionControls(scope,student,d.case)]):null;
+   if(active){setLive(l);setData(d);setVisa(controls?.[0]??null);setEmission(controls?.[1]??null);setError("");}
+  }).catch(e=>{if(active){setLive(null);setData(null);setVisa(null);setEmission(null);setError(pedagogicalLabError(e));}});
   return()=>{active=false;};
  },[student,revision,teacher]);
- const reload=()=>{setLive(null);setData(null);setVisa(null);setError("");setRevision(n=>n+1);};
+ const reload=()=>{setLive(null);setData(null);setVisa(null);setEmission(null);setPreview(null);setError("");setRevision(n=>n+1);};
  const row=data?.case??null;
  const missing=live?.subjects.filter(s=>!live.comments.some(c=>c.subjectId===s.subjectId))??[];
  const general=Boolean(live?.comments.some(c=>c.subjectId===null));
@@ -88,6 +94,21 @@ function Detail({student,teacher}:{student:string;teacher:boolean}){
    setReason("");setMessage("Opération confirmée par le serveur. Aucune publication.");reload();
   }catch(e){setMessage(pedagogicalLabError(e));reload();}
   finally{setBusy(false);}
+ }
+ async function emit(action:EmissionAction){
+  if(busy||teacher||!row||!emission)return;
+  const why=reason.trim();
+  if(action==="withdraw"&&why.length<5){setMessage("Motif de retrait obligatoire.");return;}
+  if(action==="publish"&&!window.confirm("Publier ce spécimen aux comptes fictifs autorisés ?"))return;
+  if(action==="withdraw"&&!window.confirm("Retirer ce bulletin et bloquer les nouveaux téléchargements ?"))return;
+  setBusy(true);setMessage("");setPreview(null);
+  try{
+   const blob=await executeEmission(scope,student,row,emission,viewerId,action,why,crypto.randomUUID());
+   if(!mounted.current)return;
+   if(blob){setPreview({url:URL.createObjectURL(blob),version:row.version});setMessage("PDF vérifié. Ouvrez le spécimen ci-dessous.");}
+   else{setReason("");setMessage(action==="prepare"?"PDF privé préparé.":action==="publish"?"Spécimen publié aux familles autorisées.":"Bulletin retiré.");reload();}
+  }catch(e){if(mounted.current){setMessage(pedagogicalLabError(e));reload();}}
+  finally{if(mounted.current)setBusy(false);}
  }
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">Dossier pédagogique</h2><button type="button" disabled={busy} className="sn-btn-ghost" onClick={reload}>Actualiser le dossier</button></div>
@@ -128,11 +149,23 @@ function Detail({student,teacher}:{student:string;teacher:boolean}){
       {row.state==="approved"&&!visa.sourceReady&&<p role="alert" className="text-amber-800">Sources ou habilitations non conformes. Une correction peut être nécessaire.</p>}
      </>:<p className="text-sm">PDF privé non disponible pour cette révision.</p>}
      {canVisa&&<button className="sn-btn-primary" type="button" disabled={busy} onClick={()=>void run("visa")}>Viser et autoriser la publication (test)</button>}
-     {row.state==="authorized_for_publication"&&<p className="text-sm text-emerald-700">Visa enregistré. La diffusion reste bloquée.</p>}
-     <p className="text-xs text-slate-600">Visa de test lié à l'empreinte du PDF. Aucun cachet, signature électronique ou accès aux familles. Le PDF n'est pas téléchargeable depuis cet écran.</p>
+     {row.state==="authorized_for_publication"&&<p className="text-sm text-emerald-700">Visa enregistré. Publication distincte requise.</p>}
+     <p className="text-xs text-slate-600">Visa de test lié à l'empreinte du PDF. Aucun cachet ni signature électronique officielle.</p>
     </section>}
-    {!teacher&&!data.canDecide&&!canVisa&&<p className="text-sm">Consultation uniquement pour les opérations actuellement disponibles.</p>}
-    <p className="text-xs text-slate-600">Seules les données déjà enregistrées sont soumises. La publication reste désactivée, même après approbation.</p>
+    {!teacher&&row&&emission&&<section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+     <h3 className="font-bold">PDF et diffusion contrôlée</h3>
+     <p className="text-sm text-slate-600">{emission.pdf?"PDF privé enregistré · Révision "+emission.documentRevision:"PDF privé non préparé."}</p>
+     {emission.canPrepare&&<button type="button" className="sn-btn-primary" disabled={busy} onClick={()=>void emit("prepare")}>Préparer le PDF privé</button>}
+     {emission.canPreview&&<button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>void emit("preview")}>Vérifier et consulter le PDF</button>}
+     {preview&&preview.version===row.version&&<div className="flex flex-wrap gap-3 rounded-lg bg-slate-50 p-3"><a className="sn-btn-primary" href={preview.url} target="_blank" rel="noopener noreferrer">Ouvrir le spécimen PDF</a><button className="sn-btn-ghost" type="button" onClick={()=>setPreview(null)}>Fermer l’aperçu</button></div>}
+     {emission.canPublish&&<button type="button" className="sn-btn-primary" disabled={busy} onClick={()=>void emit("publish")}>Publier aux familles (test)</button>}
+     {emission.canWithdraw&&<div className="space-y-2"><label className="block text-sm font-semibold">Motif du retrait<textarea className="sn-input mt-1 w-full" value={reason} maxLength={2000} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button type="button" className="sn-btn-ghost text-red-700" disabled={busy||reason.trim().length<5} onClick={()=>void emit("withdraw")}>Retirer le bulletin</button></div>}
+     {emission.publishedAt&&<p className="text-sm">Publié le {new Date(emission.publishedAt).toLocaleString("fr-FR")}</p>}
+     {emission.withdrawnAt&&<p className="text-sm font-semibold text-amber-800">Retiré le {new Date(emission.withdrawnAt).toLocaleString("fr-FR")} — nouveaux téléchargements bloqués.</p>}
+     {!emission.canPrepare&&!emission.canPreview&&!emission.canPublish&&!emission.canWithdraw&&<p className="text-sm">Aucune commande PDF ou diffusion disponible pour ce compte et cet état.</p>}
+     <p className="text-xs text-slate-600">Publication de laboratoire uniquement. Les copies déjà téléchargées ne peuvent pas être révoquées.</p>
+    </section>}
+    <p className="text-xs text-slate-600">Seules les données déjà enregistrées sont soumises. L’approbation et le visa ne publient pas automatiquement.</p>
    </section>
   </>}
   {message&&<p role="status" className="text-sm">{message}</p>}

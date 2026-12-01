@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {isPedagogicalCaseRead,isPedagogicalTransition,isVisaControls} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
+import {isPedagogicalCaseRead,isPedagogicalTransition,isVisaControls,isEmissionControls} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const scope={schoolId:id(1),schoolYearId:id(2),classId:id(3),periodId:id(4)},student=id(5),subject=id(6);
 const base={...scope,studentId:student,canSubmit:true,canDecide:false};
@@ -14,7 +14,8 @@ test("case contract accepts frozen snapshot and rejects cross-scope or raw sourc
  assert.equal(isPedagogicalCaseRead(v,scope,id(9)),false);
  assert.equal(isPedagogicalCaseRead({...v,case:{...row,snapshot:{...snapshot,sourceEvidenceDigest:"secret"}}},scope,student),false);
  assert.equal(isPedagogicalCaseRead({...v,case:{...row,history:[]}},scope,student),false);
- assert.equal(isPedagogicalTransition({caseId:id(7),state:"published",version:2,replayed:false}),false);
+ assert.equal(isPedagogicalTransition({caseId:id(7),state:"published",version:2,replayed:false}),true);
+ assert.equal(isPedagogicalTransition({caseId:id(7),state:"draft",version:2,replayed:false}),false);
 });
 test("UI commands remain explicit loopback development only",()=>{
  const read=p=>readFileSync(p,"utf8");
@@ -36,4 +37,19 @@ test("G5-B visa control is tied to exact case, row version and PDF, without path
  assert.equal(isVisaControls({...v,sourceReady:false},row),false);
  assert.equal(isVisaControls({...v,pdf:null},row),false);
  assert.equal(isPedagogicalTransition({caseId:id(7),state:"authorized_for_publication",version:7,replayed:false}),true);
+});
+
+test("G5-C2 controls match state, exact PDF and timestamps",()=>{
+ const row={caseId:id(7),state:"authorized_for_publication",version:7,documentRevision:2,snapshot,history:[]};
+ const v={caseId:row.caseId,version:7,documentRevision:2,state:row.state,pdf:{sha256:"a".repeat(64),bytes:900,preparedAt:"2026-12-01T10:00:00Z"},canPrepare:false,canPreview:true,canPublish:true,canWithdraw:false,publishedAt:null,withdrawnAt:null};
+ assert.equal(isEmissionControls(v,row),true);
+ assert.equal(isEmissionControls({...v,version:6},row),false);
+ assert.equal(isEmissionControls({...v,canWithdraw:true},row),false);
+ assert.equal(isEmissionControls({...v,pdf:{...v.pdf,path:"private"}},row),false);
+ assert.equal(isEmissionControls({...v,pdf:null},row),false);
+ const published={...row,state:"published",version:8};
+ const pv={...v,state:"published",version:8,canPublish:false,canWithdraw:true,publishedAt:"2026-12-01T10:01:00Z"};
+ assert.equal(isEmissionControls(pv,published),true);
+ assert.equal(isEmissionControls({...pv,publishedAt:null},published),false);
+ assert.equal(isEmissionControls({...pv,canPublish:true},published),false);
 });

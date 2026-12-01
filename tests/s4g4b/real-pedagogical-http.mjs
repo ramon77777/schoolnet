@@ -29,6 +29,7 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
  const document=u=>rpc(u,"schoolnet_v8_s4d7_read_document",{p_case_id:cid});
  const withdraw=(u,version,reason,key=randomUUID())=>rpc(u,"schoolnet_v8_s4d7_publication_transition",{p_case_id:cid,p_action:"publication_revoked",p_expected_version:version,p_idempotency_key:key,p_reason:reason});
  const visaRead=u=>rpc(u,"schoolnet_bulletin_v2_prototype_visa_controls",{p_case_id:cid});
+ const emissionRead=u=>rpc(u,"schoolnet_bulletin_v2_prototype_emission_controls",{p_case_id:cid});
  const authorize=(u,version,sha,key=randomUUID())=>rpc(u,"schoolnet_bulletin_v2_prototype_authorize_visa",{p_case_id:cid,p_expected_version:version,p_pdf_sha256:sha,p_idempotency_key:key});
  const worker=()=>spawnSync(process.execPath,["scripts/schoolnet-v8-s4d6-private-pdf.mjs","--case-id",cid,"--pedagogical"],{encoding:"utf8",timeout:120000});
  const db=sql=>{
@@ -38,6 +39,18 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
  const BUCKET="schoolnet-v8-s4d6-private-lab";
  const decide=(u,action,version,reason=null)=>rpc(u,"schoolnet_bulletin_v2_prototype_pedagogical_decide",{p_case_id:cid,p_action:action,p_expected_version:version,p_idempotency_key:randomUUID(),p_reason:reason});
  const resubmit=(u,version)=>rpc(u,"schoolnet_bulletin_v2_prototype_principal_resubmit",{p_case_id:cid,p_expected_version:version,p_idempotency_key:randomUUID()});
+ const gateway=spawn(process.execPath,["scripts/schoolnet-v8-s4d7-private-gateway.mjs"],{stdio:["ignore","pipe","pipe"]});
+ t.after(()=>{gateway.kill();});
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error("G5C_GATEWAY_TIMEOUT")),20000);
+  gateway.stdout.on("data",b=>{if(String(b).includes("S4D7_LOCAL_PRIVATE_GATEWAY_READY")){clearTimeout(timer);resolve();}});
+  gateway.once("exit",code=>{clearTimeout(timer);reject(Error("G5C_GATEWAY_EXIT_"+code));});
+ });
+
+ const adminPdf=async(u,action,version,sha=null)=>{
+  const r=await fetch("http://127.0.0.1:55977/v8/s4g5/"+action+"/"+cid+"/"+version+(sha?"/"+sha:""),{method:action==="preview"?"GET":"POST",headers:{Authorization:"Bearer "+u.jwt,Origin:"http://localhost:5174"},signal:AbortSignal.timeout(150000)});
+  return {status:r.status,headers:r.headers,data:Buffer.from(await r.arrayBuffer())};
+ };
  await t.test("live role and class authorization",async()=>{
   const a=ok(await read(admin));assert.equal(a.case,null);assert.equal(a.canSubmit,false);assert.equal(a.canDecide,false);
   const p=ok(await read(teacher));assert.equal(p.canSubmit,true);assert.equal(p.canDecide,false);
@@ -81,13 +94,30 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   deny(await rpc(decider,"schoolnet_bulletin_v2_prototype_transition",{p_case_id:cid,p_action:"publication_authorized",p_expected_version:6,p_idempotency_key:randomUUID(),p_reason:null}));
  });
  await t.test("approved revision generates one private PDF and immutable manifest",async()=>{
-  const first=worker();assert.equal(first.status,0,"PDF worker failed: "+first.stderr);assert.match(first.stdout,/S4D6_PRIVATE_PDF_PREPARED/);
+  assert.equal(ok(await emissionRead(decider)).canPrepare,true);
+  assert.equal(ok(await emissionRead(visaUser)).canPrepare,false);
+  assert.equal(ok(await emissionRead(admin)).canPrepare,false);
+  for(const u of [teacher,parent,student,foreignAdmin])deny(await emissionRead(u));
+  assert.equal((await adminPdf(admin,"prepare",6)).status,403);
+  assert.equal((await adminPdf(decider,"prepare",5)).status,403);
+  const first=await adminPdf(decider,"prepare",6);assert.equal(first.status,200,first.data.toString());assert.equal(JSON.parse(first.data.toString()).pdfPrepared,true);
+  assert.equal(first.headers.get("access-control-allow-origin"),"http://localhost:5174");
   const repeated=worker();assert.equal(repeated.status,0);assert.match(repeated.stdout,/ALREADY_PREPARED/);
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"1");
   assert.equal(db("SELECT public::text FROM storage.buckets WHERE id='"+BUCKET+"'"),"false");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
   const manifest=JSON.parse(db("SELECT jsonb_build_object('path',object_path,'hash',pdf_sha256,'revision',document_revision,'bytes',bytes) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"));
   assert.equal(manifest.revision,2);firstHash=manifest.hash;
+  assert.equal(ok(await emissionRead(decider)).canPrepare,false);
+  for(const u of [decider,visaUser,publisher]){
+   assert.equal(ok(await emissionRead(u)).canPreview,true);
+   const preview=await adminPdf(u,"preview",6,firstHash);assert.equal(preview.status,200);
+   assert.match(preview.headers.get("cache-control"),/no-store/);
+   assert.equal(createHash("sha256").update(preview.data).digest("hex"),firstHash);
+  }
+  for(const u of [admin,teacher,parent,student,foreignAdmin])assert.equal((await adminPdf(u,"preview",6,firstHash)).status,403);
+  assert.equal((await adminPdf(visaUser,"preview",5,firstHash)).status,403);
+  assert.equal((await adminPdf(visaUser,"preview",6,"f".repeat(64))).status,403);
   // Read with the local worker service identity only for content verification.
   const status=spawnSync("supabase",["status","-o","env"],{cwd:"tests/s4c3c35-supabase-ci",encoding:"utf8",timeout:20000});
   assert.equal(status.status,0);
@@ -116,6 +146,7 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   ok(await save(teacher,math,latestMath,"Appréciation modifiée après approbation"));
   const stale=worker();assert.notEqual(stale.status,0);
   assert.equal(ok(await visaRead(visaUser)).sourceReady,false);
+  assert.equal(ok(await emissionRead(visaUser)).canPreview,false);
   deny(await authorize(visaUser,6,firstHash));
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"1");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
@@ -154,13 +185,6 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
  });
 
- const gateway=spawn(process.execPath,["scripts/schoolnet-v8-s4d7-private-gateway.mjs"],{stdio:["ignore","pipe","pipe"]});
- t.after(()=>{gateway.kill();});
- await new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error("G5C_GATEWAY_TIMEOUT")),20000);
-  gateway.stdout.on("data",b=>{if(String(b).includes("S4D7_LOCAL_PRIVATE_GATEWAY_READY")){clearTimeout(timer);resolve();}});
-  gateway.once("exit",code=>{clearTimeout(timer);reject(Error("G5C_GATEWAY_EXIT_"+code));});
- });
  const emit=async(u,version,sha,key=randomUUID())=>{
   const r=await fetch("http://127.0.0.1:55977/v8/s4g5/publish/"+cid+"/"+version+"/"+sha+"/"+key,
    {method:"POST",headers:{Authorization:"Bearer "+u.jwt},signal:AbortSignal.timeout(30000)});
@@ -178,6 +202,8 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   const v=ok(await visaRead(visaUser));emissionSha=v.pdf.sha256;
   deny(await emit(publisher,15,emissionSha));
   assert.equal(ok(await authorize(visaUser,15,emissionSha)).version,16);
+  assert.equal(ok(await emissionRead(publisher)).canPublish,true);
+  assert.equal(ok(await emissionRead(visaUser)).canPublish,false);
   assert.deepEqual(ok(await family(parent)).documents,[]);assert.deepEqual(ok(await family(student)).documents,[]);
   deny(await document(parent));assert.equal((await file(student)).status,403);
   for(const u of [teacher,admin,decider,visaUser,foreignAdmin,parent,student])deny(await emit(u,16,emissionSha));
@@ -226,6 +252,9 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
  await t.test("authorized emission, exact private PDF and live family revocation",async()=>{
   const key=randomUUID(),r=ok(await emit(publisher,16,emissionSha,key));assert.equal(r.state,"published");assert.equal(r.version,17);
   assert.equal(ok(await emit(publisher,16,emissionSha,key)).replayed,true);
+  const published=ok(await emissionRead(publisher));assert.equal(published.state,"published");assert.equal(published.canPublish,false);assert.equal(published.canWithdraw,true);assert.ok(published.publishedAt);
+  assert.equal(ok(await emissionRead(admin)).canWithdraw,false);
+  assert.equal((await adminPdf(publisher,"preview",17,emissionSha)).status,200);
   deny(await emit(publisher,16,emissionSha));assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"1");
   for(const u of [parent,student]){
    const docs=ok(await family(u)).documents;assert.equal(docs.length,1);assert.equal(docs[0].documentRevision,4);
@@ -245,6 +274,8 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   assert.equal((await file(parent)).status,200);
   deny(await withdraw(admin,17,"Retrait fictif"));deny(await withdraw(publisher,17,null));
   assert.equal(ok(await withdraw(publisher,17,"Retrait du spécimen fictif")).state,"withdrawn");
+  const removed=ok(await emissionRead(publisher));assert.equal(removed.state,"withdrawn");assert.equal(removed.canWithdraw,false);assert.equal(removed.canPreview,false);assert.ok(removed.withdrawnAt);
+  assert.equal((await adminPdf(publisher,"preview",18,emissionSha)).status,403);
   for(const u of [student,parent]){
    assert.deepEqual(ok(await family(u)).documents,[]);deny(await document(u));assert.equal((await file(u)).status,403);
   }
