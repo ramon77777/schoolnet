@@ -277,6 +277,7 @@ export default function TeacherAttendance() {
 
   const [attendanceDrafts, setAttendanceDrafts] =
     useState<AttendanceDraftMap>({});
+  const [confirmedStudentIds, setConfirmedStudentIds] = useState<string[]>([]);
 
   const [savingAttendance, setSavingAttendance] =
     useState(false);
@@ -297,6 +298,8 @@ export default function TeacherAttendance() {
       ) ?? null,
     [classes, selectedClassId]
   );
+
+  const isOfficial = selectedClass?.learningContext === "school";
 
   const activeCourses = useMemo(
     () =>
@@ -359,7 +362,8 @@ export default function TeacherAttendance() {
   );
 
   const attendanceStats = useMemo(() => {
-    const values = Object.values(attendanceDrafts);
+    const values = Object.values(attendanceDrafts).filter(record =>
+      !isOfficial || confirmedStudentIds.includes(record.studentId));
 
     return {
       present: values.filter(
@@ -374,7 +378,7 @@ export default function TeacherAttendance() {
         (record) => record.status === "late"
       ).length,
     };
-  }, [attendanceDrafts]);
+  }, [attendanceDrafts, confirmedStudentIds, isOfficial]);
 
   // ==========================================================
   // Chargement des classes
@@ -459,12 +463,12 @@ export default function TeacherAttendance() {
           openSession,
         ] = await Promise.all([
           getAttendanceStudentsForClass(
-            selectedClassId
+            selectedClassId, isOfficial
           ),
 
           getTeacherAttendanceCourses(
             user.id,
-            selectedClassId
+            selectedClassId, isOfficial
           ),
 
           getLatestOpenAttendanceSessionForClass(
@@ -483,6 +487,7 @@ export default function TeacherAttendance() {
             );
 
           setActiveSession(openSession);
+          setConfirmedStudentIds(existingRecords.map(record => record.studentId));
 
           setAttendanceDrafts(
             buildDraftsFromExistingRecords(
@@ -500,6 +505,7 @@ export default function TeacherAttendance() {
           );
         } else {
           setActiveSession(null);
+          setConfirmedStudentIds([]);
           setAttendanceDrafts({});
           setAttendanceMessage(null);
         }
@@ -540,7 +546,7 @@ export default function TeacherAttendance() {
       } finally {
         setLoadingDetails(false);
       }
-    }, [selectedClassId, user]);
+    }, [selectedClassId, user, isOfficial]);
 
   // ==========================================================
   // Chargement de l'historique
@@ -677,6 +683,7 @@ export default function TeacherAttendance() {
   useEffect(() => {
     setActiveSession(null);
     setAttendanceDrafts({});
+    setConfirmedStudentIds([]);
     setAttendanceMessage(null);
     setAttendanceError(null);
     setShowSessionForm(false);
@@ -705,6 +712,11 @@ export default function TeacherAttendance() {
       return;
     }
 
+    if (loadingDetails) return;
+    if (isOfficial && (!sessionCourseId || !sessionStart || !sessionEnd)) {
+      setAttendanceError("Pour un appel officiel, choisissez un cours rattaché et renseignez les heures de début et de fin.");
+      return;
+    }
     if (students.length === 0) {
       alert(
         "Cette classe ne contient aucun apprenant visible."
@@ -733,6 +745,7 @@ export default function TeacherAttendance() {
         });
 
       setActiveSession(session);
+      setConfirmedStudentIds([]);
 
       setAttendanceDrafts(
         buildInitialDrafts(students)
@@ -768,6 +781,7 @@ export default function TeacherAttendance() {
     studentId: string,
     status: AttendanceStatus
   ) {
+    setConfirmedStudentIds(current => current.includes(studentId) ? current : [...current,studentId]);
     setAttendanceDrafts((current) => {
       const previous =
         current[studentId];
@@ -878,6 +892,8 @@ export default function TeacherAttendance() {
   }
 
   function markEveryonePresent() {
+    if (isOfficial && !window.confirm("Confirmer que tous les apprenants de cette séance sont présents ?")) return;
+    setConfirmedStudentIds(students.map(student => student.id));
     setAttendanceDrafts(
       (current) => {
         const next: AttendanceDraftMap =
@@ -920,6 +936,10 @@ export default function TeacherAttendance() {
       setSavingAttendance(true);
       setAttendanceMessage(null);
       setAttendanceError(null);
+
+      if (isOfficial && students.some(student => !confirmedStudentIds.includes(student.id))) {
+        throw new Error("Appel incomplet : choisissez explicitement un statut pour chaque apprenant.");
+      }
 
       const records =
         students.map(
@@ -1013,7 +1033,8 @@ export default function TeacherAttendance() {
       const closed =
         await closeAttendanceSession(
           activeSession.id,
-          user.id
+          user.id,
+          isOfficial
         );
 
       const closedRecords =
@@ -1036,6 +1057,7 @@ export default function TeacherAttendance() {
       setExpandedHistorySessionId(closed.id);
       setActiveSession(null);
       setAttendanceDrafts({});
+      setConfirmedStudentIds([]);
       setShowSessionForm(false);
 
       setAttendanceMessage(
@@ -1329,6 +1351,7 @@ export default function TeacherAttendance() {
                                   : "text-slate-500"
                               }`}
                             >
+                              {classItem.schoolName && <>{classItem.schoolName} · </>}
                               {classItem.schoolYear ??
                                 "Année scolaire non renseignée"}
                             </div>
@@ -1345,10 +1368,8 @@ export default function TeacherAttendance() {
                               }
                             `}
                           >
-                            {classItem.assignmentRole ===
-                            "main"
-                              ? "Principal"
-                              : "Assistant"}
+                            {classItem.learningContext === "school" ? "Classe officielle" :
+                              classItem.assignmentRole === "main" ? "Principal" : "Assistant"}
                           </span>
                         </div>
                       </button>
@@ -1527,8 +1548,8 @@ export default function TeacherAttendance() {
                                     creatingSession
                                   }
                                 >
-                                  <option value="">
-                                    Appel général
+                                  <option value="" disabled={isOfficial}>
+                                    {isOfficial ? "Sélectionner un cours officiel" : "Appel général"}
                                   </option>
 
                                   {activeCourses.map(
@@ -1789,6 +1810,11 @@ export default function TeacherAttendance() {
                               STATISTIQUES APPEL
                           ================================== */}
 
+                          {isOfficial && students.some(student => !confirmedStudentIds.includes(student.id)) &&
+                            <p role="status" className="sn-card border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                              {students.filter(student => !confirmedStudentIds.includes(student.id)).length} apprenant(s) à renseigner.
+                              Aucune présence n'est confirmée automatiquement.
+                            </p>}
                           <div className="grid gap-3 sm:grid-cols-3">
                             <AttendanceStat
                               label="Présents"
@@ -1892,6 +1918,7 @@ export default function TeacherAttendance() {
                                     draft={
                                       draft
                                     }
+                                    confirmed={!isOfficial || confirmedStudentIds.includes(student.id)}
                                     disabled={
                                       sessionIsClosed ||
                                       savingAttendance ||
@@ -2758,6 +2785,7 @@ function AttendanceStudentCard({
   index,
   student,
   draft,
+  confirmed,
   disabled,
   onStatusChange,
   onMinutesLateChange,
@@ -2767,6 +2795,7 @@ function AttendanceStudentCard({
   index: number;
   student: AttendanceStudent;
   draft: AttendanceRecordDraft;
+  confirmed: boolean;
   disabled: boolean;
   onStatusChange: (
     status: AttendanceStatus
@@ -2822,7 +2851,7 @@ function AttendanceStudentCard({
         <div className="flex flex-wrap gap-2">
           <StatusButton
             active={
-              draft.status ===
+              confirmed && draft.status ===
               "present"
             }
             disabled={disabled}
@@ -2837,7 +2866,7 @@ function AttendanceStudentCard({
 
           <StatusButton
             active={
-              draft.status ===
+              confirmed && draft.status ===
               "absent"
             }
             disabled={disabled}
@@ -2852,7 +2881,7 @@ function AttendanceStudentCard({
 
           <StatusButton
             active={
-              draft.status ===
+              confirmed && draft.status ===
               "late"
             }
             disabled={disabled}
@@ -2873,7 +2902,7 @@ function AttendanceStudentCard({
           md:grid-cols-3
         "
       >
-        {draft.status === "late" ? (
+        {confirmed && draft.status === "late" ? (
           <>
             <Field label="Minutes de retard">
               <input
@@ -2922,10 +2951,10 @@ function AttendanceStudentCard({
                 text-sm text-slate-500
               "
             >
-              {draft.status ===
-              "present"
-                ? "L'apprenant est marqué présent."
-                : "L'apprenant est marqué absent."}
+              {!confirmed ? "Statut à renseigner." :
+                draft.status === "present"
+                  ? "L'apprenant est marqué présent."
+                  : "L'apprenant est marqué absent."}
             </div>
           </div>
         )}
