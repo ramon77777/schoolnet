@@ -165,7 +165,7 @@ await setCurriculum("admin_b",
   // A mutually exclusive fictitious pedagogical policy; reuse the private family gateway.
   callSql(["BEGIN;",...g4bFiles,read("tests/s4d3n/disposable-private-pdf-manifest.sql"),
    read("tests/s4g5a/disposable-pedagogical-pdf.sql"),read("tests/s4g5b/disposable-pedagogical-visa.sql"),read("tests/s4d3o/disposable-controlled-publication.sql"),
-   read("tests/s4d3p/disposable-ui-read-models.sql"),read("tests/s4g5c/disposable-pedagogical-publication.sql"),read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
+   read("tests/s4d3p/disposable-ui-read-models.sql"),read("tests/s4g5c/disposable-pedagogical-publication.sql"),read("tests/s4g5c/disposable-pedagogical-admin-ui.sql"),read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
  }else{
  callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
@@ -206,5 +206,8 @@ console.log("Run: npm run dev -- --mode s4d3l --port 5174");
 if(pedagogical){
  console.log("Teacher: http://localhost:5174/app/teacher/bulletin-preparation?schoolnet_s4g4b_lab=1");
  console.log("School: http://localhost:5174/app/school/bulletin-consultation?schoolnet_s4g4b_lab=1");
+ console.log("Parent: http://localhost:5174/app/parent/bulletins-v2-lab?schoolnet_s4d3l_lab=1");
+ console.log("Student: http://localhost:5174/app/student/bulletins-v2-lab?schoolnet_s4d3l_lab=1");
+ console.log("Gateway: node scripts/schoolnet-v8-s4d7-private-gateway.mjs");
 }else console.log("Open http://localhost:5174/app/school/approval-lab?schoolnet_s4d3l_lab=1");
 console.log("Login with requester then switch to decisionMaker (see local credentials file).");

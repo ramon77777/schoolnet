@@ -18,6 +18,8 @@ const UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ROUTE=new RegExp("^/v8/s4d7/bulletin/("+UUID+")$","i");
 const PREPARE=new RegExp("^/v8/s4d8/prepare/("+UUID+")$","i");
 const EMIT=new RegExp("^/v8/s4g5/publish/("+UUID+")/([1-9][0-9]{0,2})/([0-9a-f]{64})/("+UUID+")$","i");
+const PED_PREPARE=new RegExp("^/v8/s4g5/prepare/("+UUID+")/([1-9][0-9]{0,2})$","i");
+const PED_PREVIEW=new RegExp("^/v8/s4g5/preview/("+UUID+")/([1-9][0-9]{0,2})/([0-9a-f]{64})$","i");
 const LAB_ORIGINS=new Set(["http://localhost:5174","http://127.0.0.1:5174"]);
 const SHA=/^[0-9a-f]{64}$/;
 const IDENT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -221,16 +223,60 @@ async function emitPedagogicalPdf(res,origin,match,jwt){
   headers(res,409,origin);res.end("Publication unavailable or access denied");
  }
 }
+async function livePedagogicalAdmin(jwt,caseId,version){
+ const actor=await verifyEmissionSession(jwt);
+ if(!actor)return null;
+ const resp=await fetch(API+"/rest/v1/rpc/schoolnet_bulletin_v2_prototype_emission_controls",{
+  method:"POST",headers:{apikey:config.ANON_KEY,Authorization:"Bearer "+jwt,"Content-Type":"application/json"},
+  body:JSON.stringify({p_case_id:caseId}),signal:AbortSignal.timeout(12000)});
+ if(!resp.ok)return null;
+ const data=await resp.json().catch(()=>null);
+ if(!data||data.caseId!==caseId||data.version!==version||!Number.isInteger(data.documentRevision))return null;
+ return {actor,data};
+}
+function adminPrivatePath(caseId,verified){
+ if(!IDENT.test(caseId)||!SHA.test(verified.pdf?.sha256||"")||!Number.isInteger(verified.version)||!Number.isInteger(verified.documentRevision))throw Error("S4G5C2_INVALID_MANIFEST");
+ const query="SELECT a.object_path FROM schoolnet_private.school_bulletin_v2_pdf_artifacts a JOIN schoolnet_private.school_bulletin_v2_cases c ON c.id=a.case_id AND c.school_id=a.school_id AND c.snapshot_id=a.snapshot_id AND c.document_revision=a.document_revision JOIN storage.objects o ON o.bucket_id=a.bucket_id AND o.name=a.object_path JOIN storage.buckets b ON b.id=o.bucket_id AND NOT b.public WHERE c.id='"+caseId+"'::uuid AND c.row_version="+verified.version+" AND a.document_revision="+verified.documentRevision+" AND a.bucket_id='"+BUCKET+"' AND a.pdf_sha256='"+verified.pdf.sha256+"';";
+ const path=run("docker",["exec","-i",CONTAINER,"psql","-X","-qAt","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-c",query]);
+ if(!path||path.length>400||!/^[a-z0-9/.-]+$/i.test(path)||path.includes(".."))throw Error("S4G5C2_INVALID_PRIVATE_PATH");
+ return path;
+}
+async function pedagogicalAdminPdf(res,origin,match,jwt,preview){
+ try{
+  const caseId=match[1].toLowerCase(),version=Number(match[2]);
+  const allowed=await livePedagogicalAdmin(jwt,caseId,version);
+  if(!allowed||(preview?!allowed.data.canPreview:!allowed.data.canPrepare)){headers(res,403,origin);res.end("Access denied");return;}
+  if(!preview){
+   const prepared=spawnSync(process.execPath,["scripts/schoolnet-v8-s4d6-private-pdf.mjs","--case-id",caseId,"--pedagogical","--expected-version",String(version),"--actor",allowed.actor.id],{cwd:ROOT,encoding:"utf8",timeout:120000,maxBuffer:200000});
+   if(prepared.error||prepared.status!==0)throw Error("S4G5C2_PREPARATION_FAILED");
+   const after=await livePedagogicalAdmin(jwt,caseId,version);
+   if(!after||after.actor.id!==allowed.actor.id||!after.data.canPreview||!after.data.pdf)throw Error("S4G5C2_PREPARATION_NOT_CONFIRMED");
+   res.writeHead(200,{...cors(origin),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+   res.end(JSON.stringify({caseId,version,pdfPrepared:true}));return;
+  }
+  const sha=match[3].toLowerCase(),pdf=allowed.data.pdf;
+  if(!pdf||pdf.sha256!==sha||!Number.isInteger(pdf.bytes)||pdf.bytes<500||pdf.bytes>1048576){headers(res,403,origin);res.end("Access denied");return;}
+  const {data:blob,error}=await service.storage.from(BUCKET).download(adminPrivatePath(caseId,allowed.data));
+  if(error||!blob)throw Error("S4G5C2_PRIVATE_READ_FAILED");
+  const bytes=Buffer.from(await blob.arrayBuffer());
+  if(bytes.length!==pdf.bytes||createHash("sha256").update(bytes).digest("hex")!==sha||bytes.subarray(0,5).toString("ascii")!=="%PDF-")throw Error("S4G5C2_PDF_TAMPERED");
+  const again=await livePedagogicalAdmin(jwt,caseId,version);
+  if(!again||again.actor.id!==allowed.actor.id||!again.data.canPreview||again.data.pdf?.sha256!==sha||again.data.pdf.bytes!==bytes.length){headers(res,403,origin);res.end("Access denied");return;}
+  res.writeHead(200,{...cors(origin),"Content-Type":"application/pdf","Content-Length":String(bytes.length),"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Disposition":'attachment; filename="schoolnet-specimen.pdf"'});
+  res.end(bytes);
+ }catch{headers(res,409,origin);res.end("PDF unavailable or access denied");}
+}
 const server=createServer(async(req,res)=>{
  const host=req.headers.host||"";
  const pathname=new URL(req.url||"/","http://127.0.0.1:"+PORT);
  const match=ROUTE.exec(pathname.pathname);
  const prepareMatch=PREPARE.exec(pathname.pathname);
  const emitMatch=EMIT.exec(pathname.pathname);
+ const pedPrepare=PED_PREPARE.exec(pathname.pathname),pedPreview=PED_PREVIEW.exec(pathname.pathname);
  const auth=req.headers.authorization||"";
  const origin=req.headers.origin||"";
  const trustedOrigin=origin===""||LAB_ORIGINS.has(origin);
- const isRoute=Boolean(match||prepareMatch||emitMatch);
+ const isRoute=Boolean(match||prepareMatch||emitMatch||pedPrepare||pedPreview);
  const trustedHost=host==="127.0.0.1:"+PORT;
  if(req.method==="OPTIONS"){
   if(!origin||!trustedOrigin||!trustedHost||pathname.search||!isRoute){
@@ -238,7 +284,7 @@ const server=createServer(async(req,res)=>{
   }
   res.writeHead(204,{
    ...cors(origin),
-   "Access-Control-Allow-Methods":prepareMatch||emitMatch?"POST, OPTIONS":"GET, OPTIONS",
+   "Access-Control-Allow-Methods":prepareMatch||emitMatch||pedPrepare?"POST, OPTIONS":"GET, OPTIONS",
    "Access-Control-Allow-Headers":"Authorization",
    "Access-Control-Max-Age":"0",
    "Access-Control-Allow-Private-Network":"true",
@@ -248,10 +294,14 @@ const server=createServer(async(req,res)=>{
  }
  if(!trustedHost||!trustedOrigin||pathname.search||!isRoute||
   !/^Bearer [A-Za-z0-9._-]{50,8000}$/.test(auth)||
-  !(req.method==="GET"&&match||req.method==="POST"&&(prepareMatch||emitMatch))){
+  !(req.method==="GET"&&(match||pedPreview)||req.method==="POST"&&(prepareMatch||emitMatch||pedPrepare))){
   headers(res,403);res.end("Access denied");return;
  }
- const caseId=(match||prepareMatch||emitMatch)[1].toLowerCase(),jwt=auth.slice(7);
+ const caseId=(match||prepareMatch||emitMatch||pedPrepare||pedPreview)[1].toLowerCase(),jwt=auth.slice(7);
+ if(pedPrepare||pedPreview){
+  if(req.headers["transfer-encoding"]||(req.headers["content-length"]&&req.headers["content-length"]!=="0")){headers(res,403,origin);res.end("Access denied");return;}
+  await pedagogicalAdminPdf(res,origin,pedPrepare||pedPreview,jwt,Boolean(pedPreview));return;
+ }
  if(emitMatch){
   if(req.headers["transfer-encoding"]||(req.headers["content-length"]&&req.headers["content-length"]!=="0")){headers(res,403,origin);res.end("Access denied");return;}
   await emitPedagogicalPdf(res,origin,emitMatch,jwt);return;

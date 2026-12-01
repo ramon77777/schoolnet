@@ -60,7 +60,10 @@ const quote=s=>{
     throw Error("S4D6_INVALID_SQL_VALUE");
   return "'"+s+"'";
 };
-const pedagogical=process.argv.length===5&&process.argv[2]==="--case-id"&&process.argv[4]==="--pedagogical";
+const browserRequest=process.argv.length===9&&process.argv[5]==="--expected-version"&&process.argv[7]==="--actor";
+const pedagogical=(process.argv.length===5||browserRequest)&&process.argv[2]==="--case-id"&&process.argv[4]==="--pedagogical";
+const expectedVersion=browserRequest?Number(process.argv[6]):null,expectedActor=browserRequest?process.argv[8]:null;
+if(browserRequest&&(!pedagogical||!Number.isSafeInteger(expectedVersion)||expectedVersion<1||expectedVersion>200||!UUID.test(expectedActor)))throw Error("S4G5C2_INVALID_WORKER_SCOPE");
 const expectedCase=(pedagogical||process.argv.length===4)&&process.argv[2]==="--case-id"?process.argv[3]:null;
 if(!expectedCase||!UUID.test(expectedCase))
   throw Error("S4D6_USE_CASE_ID_UUID_ONLY");
@@ -69,8 +72,12 @@ const value=quote(expectedCase);
 const pedagogicalInstalled=db("SELECT (to_regprocedure('schoolnet_private.s4g5a_pdf_source(uuid)') IS NOT NULL)::text;")==="true";
 if(pedagogical!==pedagogicalInstalled)throw Error("S4G5A_EXPLICIT_MATCHING_LOCAL_MODE_REQUIRED");
 function withApprover(sql){
- return "BEGIN; DO $actor$ BEGIN PERFORM set_config('request.jwt.claim.sub',"+
- "(SELECT approver_id::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+"),true); END $actor$; "+
+ const guard=browserRequest?
+ "PERFORM 1 FROM public.classes WHERE id=(SELECT class_id FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+") FOR UPDATE; "+
+ "PERFORM 1 FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+" AND state='approved' AND row_version="+expectedVersion+" AND approver_id="+quote(expectedActor)+"::uuid FOR UPDATE; "+
+ "IF NOT FOUND THEN RAISE EXCEPTION 'S4G5C2_STALE_WORKER_SCOPE'; END IF; ":"";
+ return "BEGIN; SET LOCAL lock_timeout='3s'; DO $actor$ BEGIN "+guard+"PERFORM set_config('request.jwt.claim.sub',"+
+ (browserRequest?quote(expectedActor):"(SELECT approver_id::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+")")+",true); END $actor$; "+
  sql+" COMMIT;";
 }
 const snapSql="SELECT jsonb_build_object("+
