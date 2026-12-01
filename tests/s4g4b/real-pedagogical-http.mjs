@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
+import {spawnSync} from "node:child_process";
+import {createClient} from "@supabase/supabase-js";
 const credentials=JSON.parse(readFileSync(new URL("../s4d3l/.lab-credentials.local",import.meta.url),"utf8"));
 const env=readFileSync(new URL("../../.env.s4d3l.local",import.meta.url),"utf8");
 const api=env.match(/^VITE_SUPABASE_URL=(.+)$/m)?.[1],anon=env.match(/^VITE_SUPABASE_ANON_KEY=(.+)$/m)?.[1];
@@ -22,7 +24,13 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
  const read=u=>rpc(u,"schoolnet_bulletin_v2_prototype_pedagogical_case",args);
  const submit=(u,key=randomUUID())=>rpc(u,"schoolnet_bulletin_v2_prototype_principal_submit",{...args,p_idempotency_key:key});
  const save=(u,subject,expected,body)=>rpc(u,"schoolnet_bulletin_save_draft",{...args,p_subject_id:subject,p_expected_id:expected,p_body:body});
- let cid,firstMath,firstSnapshot;
+ let cid,firstMath,firstSnapshot,latestMath;
+ const worker=()=>spawnSync(process.execPath,["scripts/schoolnet-v8-s4d6-private-pdf.mjs","--case-id",cid,"--pedagogical"],{encoding:"utf8",timeout:120000});
+ const db=sql=>{
+  const r=spawnSync("docker",["exec","-i","supabase_db_schoolnet_s4c3c35_full_auth_http_ci","psql","-X","-At","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-c",sql],{encoding:"utf8",timeout:20000});
+  assert.equal(r.status,0,"Isolated SQL failed");return r.stdout.trim();
+ };
+ const BUCKET="schoolnet-v8-s4d6-private-lab";
  const decide=(u,action,version,reason=null)=>rpc(u,"schoolnet_bulletin_v2_prototype_pedagogical_decide",{p_case_id:cid,p_action:action,p_expected_version:version,p_idempotency_key:randomUUID(),p_reason:reason});
  const resubmit=(u,version)=>rpc(u,"schoolnet_bulletin_v2_prototype_principal_resubmit",{p_case_id:cid,p_expected_version:version,p_idempotency_key:randomUUID()});
  await t.test("live role and class authorization",async()=>{
@@ -40,6 +48,7 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   assert.equal(ok(await submit(teacher,key)).replayed,true);
   const v=ok(await read(decider));assert.equal(v.case.documentRevision,1);assert.equal(v.case.state,"submitted");assert.equal(v.canDecide,true);
   firstSnapshot=v.case.snapshot;
+  assert.notEqual(worker().status,0,"Submitted case must not produce a PDF");
   assert.equal(firstSnapshot.comments.length,3);assert.equal("sourceEvidenceDigest" in firstSnapshot,false);
   deny(await decide(teacher,"approval_granted",2));deny(await decide(admin,"approval_granted",2));deny(await decide(decider,"correction_requested",2,null));
  });
@@ -50,7 +59,7 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   assert.equal((await resubmit(teacher,3)).status,422);
  });
  await t.test("new appreciation becomes a new submitted revision",async()=>{
-  ok(await save(teacher,math,firstMath,"Excellent travail fictif, précision ajoutée"));
+  latestMath=ok(await save(teacher,math,firstMath,"Excellent travail fictif, précision ajoutée")).id;
   assert.deepEqual(ok(await read(admin)).case.snapshot,firstSnapshot);
   deny(await resubmit(admin,3));
   const r=ok(await resubmit(teacher,3));assert.equal(r.caseId,cid);assert.equal(r.version,5);
@@ -64,4 +73,35 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   deny(await decide(decider,"publication_authorized",6));deny(await read(parent));deny(await read(student));
   deny(await rpc(decider,"schoolnet_bulletin_v2_prototype_transition",{p_case_id:cid,p_action:"publication_authorized",p_expected_version:6,p_idempotency_key:randomUUID(),p_reason:null}));
  });
+ await t.test("approved revision generates one private PDF and immutable manifest",async()=>{
+  const first=worker();assert.equal(first.status,0,"PDF worker failed: "+first.stderr);assert.match(first.stdout,/S4D6_PRIVATE_PDF_PREPARED/);
+  const repeated=worker();assert.equal(repeated.status,0);assert.match(repeated.stdout,/ALREADY_PREPARED/);
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"1");
+  assert.equal(db("SELECT public::text FROM storage.buckets WHERE id='"+BUCKET+"'"),"false");
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+  const manifest=JSON.parse(db("SELECT jsonb_build_object('path',object_path,'hash',pdf_sha256,'revision',document_revision,'bytes',bytes) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"));
+  assert.equal(manifest.revision,2);
+  // Read with the local worker service identity only for content verification.
+  const status=spawnSync("supabase",["status","-o","env"],{cwd:"tests/s4c3c35-supabase-ci",encoding:"utf8",timeout:20000});
+  assert.equal(status.status,0);
+  const service=status.stdout.match(/^SERVICE_ROLE_KEY="?([^"\r\n]+)"?$/m)?.[1];assert.ok(service);
+  const storage=createClient(api,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const result=await storage.storage.from(BUCKET).download(manifest.path);assert.equal(result.error,null);
+  const bytes=Buffer.from(await result.data.arrayBuffer());assert.equal(bytes.length,manifest.bytes);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),manifest.hash);
+  const raw=bytes.toString("latin1");
+  const decoded=Array.from(raw.matchAll(/<([0-9a-f]*)> Tj ET/g),m=>Buffer.from(m[1],"hex").toString("latin1")).join(" ");
+  assert.match(decoded,/Excellent travail fictif, précision ajoutée/);assert.match(decoded,/Synthèse initiale fictive/);assert.match(raw,/NON SIGNE/);
+  for(const u of [teacher,admin,decider,parent,student,other]){
+   const direct=await fetch(api+"/storage/v1/object/authenticated/"+BUCKET+"/"+manifest.path,{headers:{apikey:anon,Authorization:"Bearer "+u.jwt},signal:AbortSignal.timeout(20000)});
+   assert.equal(direct.ok,false);
+  }
+ });
+ await t.test("source changed after approval blocks even a prepared PDF retry",async()=>{
+  ok(await save(teacher,math,latestMath,"Appréciation modifiée après approbation"));
+  const stale=worker();assert.notEqual(stale.status,0);
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"1");
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+ });
+
 });

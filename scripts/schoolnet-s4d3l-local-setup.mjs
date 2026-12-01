@@ -162,7 +162,8 @@ await setCurriculum("admin_b",
  console.log("S4G4B_PASS: principal submission, immutable snapshot and blocked publication");
  if(pedagogical){
   // A mutually exclusive fictitious policy: no private PDF/publication gateway.
-  callSql(["BEGIN;",...g4bFiles,read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
+  callSql(["BEGIN;",...g4bFiles,read("tests/s4d3n/disposable-private-pdf-manifest.sql"),
+   read("tests/s4g5a/disposable-pedagogical-pdf.sql"),read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
  }else{
  callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));

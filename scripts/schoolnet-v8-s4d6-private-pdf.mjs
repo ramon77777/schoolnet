@@ -60,11 +60,19 @@ const quote=s=>{
     throw Error("S4D6_INVALID_SQL_VALUE");
   return "'"+s+"'";
 };
-const expectedCase=process.argv.length===4&&process.argv[2]==="--case-id"?process.argv[3]:null;
+const pedagogical=process.argv.length===5&&process.argv[2]==="--case-id"&&process.argv[4]==="--pedagogical";
+const expectedCase=(pedagogical||process.argv.length===4)&&process.argv[2]==="--case-id"?process.argv[3]:null;
 if(!expectedCase||!UUID.test(expectedCase))
   throw Error("S4D6_USE_CASE_ID_UUID_ONLY");
 const status=localStatus();
 const value=quote(expectedCase);
+const pedagogicalInstalled=db("SELECT (to_regprocedure('schoolnet_private.s4g5a_pdf_source(uuid)') IS NOT NULL)::text;")==="true";
+if(pedagogical!==pedagogicalInstalled)throw Error("S4G5A_EXPLICIT_MATCHING_LOCAL_MODE_REQUIRED");
+function withApprover(sql){
+ return "BEGIN; SELECT set_config('request.jwt.claim.sub',"+
+ "(SELECT approver_id::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+value+"),true); "+
+ sql+" COMMIT;";
+}
 const snapSql="SELECT jsonb_build_object("+
  " 'caseId',c.id,'schoolId',c.school_id,'schoolYearId',c.school_year_id,"+
  " 'classId',c.class_id,'periodId',c.period_id,'studentId',c.student_id,"+
@@ -94,7 +102,8 @@ const snapSql="SELECT jsonb_build_object("+
  " schoolnet_private.school_bulletin_v2_events x WHERE x.case_id=c.id"+
  " AND x.action='revision_started'),1))"+
  " LIMIT 1;";
-const snapshot=parseJson(db(snapSql),"APPROVED_SNAPSHOT");
+const readPedagogical=()=>parseJson(db(withApprover("SELECT schoolnet_private.s4g5a_pdf_source("+value+"::uuid);")),"APPROVED_PEDAGOGICAL_SNAPSHOT");
+const snapshot=pedagogical?readPedagogical():parseJson(db(snapSql),"APPROVED_SNAPSHOT");
 if(snapshot.caseId!==expectedCase||!HASH.test(snapshot.sourceDigest))
   throw Error("S4D6_SNAPSHOT_NOT_APPROVED");
 // Re-evaluate live source under the previously approving admin's DB identity.
@@ -106,7 +115,7 @@ const actorSql="BEGIN; SELECT set_config('request.jwt.claim.sub',"+
  quote(snapshot.schoolId)+"::uuid,"+quote(snapshot.periodId)+"::uuid,"+
  quote(snapshot.classId)+"::uuid,"+quote(snapshot.studentId)+"::uuid"+
  ")::text,'UTF8')),'hex'); ROLLBACK;";
-const liveDigest=db(actorSql).split(/\r?\n/).find(line=>HASH.test(line));
+const liveDigest=pedagogical?readPedagogical().sourceDigest:db(actorSql).split(/\r?\n/).find(line=>HASH.test(line));
 if(liveDigest!==snapshot.sourceDigest)
   throw Error("S4D6_APPROVED_SNAPSHOT_SOURCE_CHANGED");
 const {bytes,sha256,info}=renderPrivateLabBulletin(snapshot);
@@ -132,7 +141,7 @@ async function prepare(){
    "'bucketId',bucket_id,'objectPath',object_path,'pdfSha256',pdf_sha256,"+
    "'sourceDigest',source_digest,'bytes',bytes,'revision',document_revision)"+
    " FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"+
-   " WHERE case_id="+value+";";
+   " WHERE case_id="+value+" AND document_revision="+info.documentRevision+";";
   const priorRaw=db(priorSql);
   if(priorRaw){
     const prior=parseJson(priorRaw,"PRIOR_ARTIFACT");
@@ -145,6 +154,7 @@ async function prepare(){
     const stored=Buffer.from(await blob.arrayBuffer());
     if(stored.length!==bytes.length||createHash("sha256").update(stored).digest("hex")!==sha256)
       throw Error("S4D6_PRIVATE_OBJECT_TAMPERED");
+    if(pedagogical&&readPedagogical().sourceDigest!==info.sourceDigest)throw Error("S4D6_APPROVED_SNAPSHOT_SOURCE_CHANGED");
     return {result:"ALREADY_PREPARED",info};
   }
   const {error:uploadError}=await storage.storage.from(BUCKET).upload(objectPath,bytes,{
@@ -164,7 +174,10 @@ async function prepare(){
      info.documentRevision+","+quote(BUCKET)+","+quote(objectPath)+","+
      quote(sha256)+","+quote(info.sourceDigest)+","+bytes.length+
      ") RETURNING id;";
-    const inserted=db(ledger);
+    const inserted=pedagogical?db(withApprover(
+     "SELECT schoolnet_private.s4g5a_register_pdf("+value+"::uuid,"+quote(info.snapshotId)+"::uuid,"+
+     info.documentRevision+","+quote(info.sourceDigest)+","+quote(sha256)+","+bytes.length+","+quote(objectPath)+");"
+    )):db(ledger);
     // psql without -q may append the "INSERT 0 1" command tag AFTER
     // RETURNING id. Recognize an exact UUID line, not the whole stdout.
     const registeredId=inserted.split(/\r?\n/).map(line=>line.trim())
@@ -178,7 +191,7 @@ async function prepare(){
     try{
       anyCommitted=Number(db("SELECT count(*) FROM "+
        "schoolnet_private.school_bulletin_v2_pdf_artifacts"+
-       " WHERE case_id="+value+";").split(/\r?\n/)[0])>0;
+       " WHERE case_id="+value+" AND document_revision="+info.documentRevision+";").split(/\r?\n/)[0])>0;
     }catch{
       // Unknown commit status: preserve the object for controlled reconciliation.
       anyCommitted=true;

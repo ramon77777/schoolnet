@@ -103,3 +103,25 @@ test("S4-D.6: service role stays ONLY in trusted local worker, never browser",()
  assert.equal(vercel.git.deploymentEnabled[
   "feature/schoolnet-v8-s4d6-private-pdf-20261130"],false);
 });
+
+test("S4-G.5-A: frozen pedagogical PDF includes complete attributed contributions and synthesis",()=>{
+ const a=copy();
+ Object.assign(a.projection,{projection:"schoolnet_v2_pedagogical_draft_v1",pedagogicalScoped:true,documentState:"provisional",principalMandateId:id(80),sourceEvidenceDigest:"b".repeat(64),
+ comments:[{id:id(90),subjectId:id(21),authorName:"Enseignant A",body:"Très bon travail (à poursuivre).",createdAt:"2026-12-01T00:00:00Z"},
+ {id:id(91),subjectId:id(22),authorName:"Enseignant B",body:("Effort régulier. ".repeat(50))+"\nFIN UNIQUE",createdAt:"2026-12-01T00:00:00Z"},
+ {id:id(92),subjectId:null,authorName:"Professeur principal",body:"Très bonne année — cœur à l’ouvrage.",createdAt:"2026-12-01T00:00:00Z"}]});
+ const result=renderPrivateLabBulletin(a),raw=result.bytes.toString("latin1");
+ const decoded=Array.from(raw.matchAll(/<([0-9a-f]*)> Tj ET/g),m=>Buffer.from(m[1],"hex").toString("latin1")).join(" ");
+ assert.match(decoded,/Très bon travail/);
+ assert.match(decoded,/Enseignant B/);
+ assert.match(decoded,/FIN UNIQUE/);
+ assert.match(decoded,/Professeur principal/);
+ assert.match(raw,/NE PAS PUBLIER/);
+ assert.equal(result.sha256,renderPrivateLabBulletin(a).sha256);
+ assert.ok((raw.match(/\/Type \/Page \/Parent/g)||[]).length>=2);
+ const bad=structuredClone(a);bad.projection.comments.pop();invalid(bad);
+ const foreign=structuredClone(a);foreign.projection.comments[0].subjectId=id(999);invalid(foreign);
+ const unsupported=structuredClone(a);unsupported.projection.comments[0].body="Texte 😊";invalid(unsupported);
+ const draft=structuredClone(a);draft.caseState="submitted";invalid(draft);
+ const tooLong=structuredClone(a);tooLong.projection.comments[0].body="a".repeat(1001);invalid(tooLong);
+});
