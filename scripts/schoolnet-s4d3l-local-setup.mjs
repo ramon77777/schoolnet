@@ -146,11 +146,16 @@ await setCurriculum("admin_b",
   read("tests/s4g4b/disposable-fixture-extension.sql"),
   stripTransaction("supabase/migrations/20261201121434_schoolnet_v8_s4g1_class_principal_mandate.sql"),
   stripTransaction("supabase/migrations/20261201130823_schoolnet_v8_s4g4a_pedagogical_bulletin_drafts.sql"),
+  read("tests/s4d3l/disposable-case-read-and-login.sql"),
+  read("tests/s4d3m/disposable-revision-restart.sql"),
   read("tests/s4g4b/disposable-principal-submit.sql"),
+  read("tests/s4g4b/disposable-pedagogical-revisions.sql"),
   read("tests/s4g4b/disposable-principal-submit-qa.sql"),
+  read("tests/s4g4b/disposable-pedagogical-revisions-qa.sql"),
   "ROLLBACK;"
  ].join("\n"));
- if(!g4b.includes("S4G4B_PASS"))throw Error("Pedagogical submission fixture did not pass");
+ if(!g4b.includes("S4G4B_PASS")||!g4b.includes("S4G4B2_PASS"))throw Error("Pedagogical submission/revision fixture did not pass");
+ console.log("S4G4B2_PASS: correction, versioned resubmission, source freshness, separated approval");
  console.log("S4G4B_PASS: principal submission, immutable snapshot and blocked publication");
  callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
