@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import OfficialAnnualAveragePanel from "../components/OfficialAnnualAveragePanel";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { getAdminSchools, getActiveSchoolAdmins } from "@/features/schools/lib/schoolManagementApi";
 import { filterSchoolsForLocalAdmin } from "@/features/schools/lib/schoolPedagogyOverview";
@@ -603,6 +604,11 @@ export default function LocalSchoolOfficialGeneralAverages() {
         </section>
       </>}
     </div>}
+
+    {allowed && currentConfig && selectedSchoolId && activeYearId && activeClassId && (
+      <OfficialAnnualAveragePanel key={[ownerKey,selectedSchoolId,activeYearId,activeClassId,revision].join("|")}
+        schoolId={selectedSchoolId} schoolYearId={activeYearId} classId={activeClassId}/>
+    )}
 
     <p className="text-xs leading-5 text-slate-500">
       SCHOOLNET V2 · Prévisualisation réservée à l'établissement autorisé.
