@@ -1,0 +1,14 @@
+# SCHOOLNET V8 — S4-G.4-B1 — Soumission pédagogique (01/12/2026)
+
+## Périmètre
+Contrôle lecture seule sur Supabase principal : Français 20, coefficient 2, appréciation Excellent; Mathématiques 20, coefficient 2, sans appréciation; moyenne générale 20; administration sans droit de synthèse. Recette navigateur administrative et désignation positive restent ouvertes.
+
+Le nouveau point d'entrée de laboratoire utilise les tables de snapshots/cas/événements D3k existantes. Il exige à la fois un mandat de professeur principal effectif sur la classe et un mandat submit vérifié, une politique fictive approuvée déclarant les appréciations de matière et la synthèse obligatoires, un élève actuellement et uniquement affecté, et des moyennes complètes. Une contribution minimum par matière et une synthèse sont exigées par cette politique de TEST; ce ne sont pas des obligations réglementaires affirmées. Les contributions sont relues par S4-G.4-A depuis les sources serveur et figées avec les moyennes, auteur, identifiant, date, mandat et empreinte SHA-256. Création et soumission atomiques, état submitted/version 2, deux événements dans l'historique existant, rejeu contrôlé. Les contributions ultérieures ne réécrivent pas le snapshot.
+
+Le laboratoire antérieur refuse déjà toute politique non vide à l'ouverture administrative et à la décision, ce qui maintient explicitement la nouvelle politique non publiable. Aucun changement aux anciens parcours. Le nouveau point d'entrée ne figure pas dans les migrations et n'est pas installé sur Supabase principal. Le code de décision, de révision après correction, de PDF et de contrôle de fraîcheur à la publication doit être adapté ensemble avant activation. L'accès annuel du professeur principal et la gestion des absences restent ouverts. Le rôle administratif reste consultatif en matière pédagogique; le futur visa reste distinct de l'élaboration.
+
+## Tests
+Le setup Docker déjà utilisé en CI exécute une transaction avant le seed des anciens mandats : extension minimale de la fixture, installation temporaire des migrations G1/G4A exactes, politique et mandat fictifs, refus sans mandat, résultats incomplets, appréciations manquantes, admin, tiers et parent; soumission, rejeu, empreinte, immutabilité, correction postérieure, refus de l'ancien circuit de décision, révocation. Les mutations de fixture et le DDL sont annulés par ROLLBACK, puis les anciens scénarios s'exécutent sans changement. Identités SQL simulées, pas encore de test HTTP JWT du nouveau point d'entrée. CI à confirmer, pas de recette navigateur ni de déploiement.
+
+## Suite
+Adapter S4-G.4-B2 / S4-G.5 : révision et décision sur le snapshot pédagogique, nouvelle vérification de source et des mandats, rendu PDF incluant les appréciations, politique réelle et visas; aucune diffusion avant recette complète. Coefficients réglementaires, recette annuelle complète, clôture d'appel et restauration R2 restent ouverts.

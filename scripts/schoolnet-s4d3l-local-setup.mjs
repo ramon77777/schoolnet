@@ -134,7 +134,25 @@ await setCurriculum("admin_b",
  "00000000-0000-4000-8000-000000000041",
  "00000000-0000-4000-8000-000000000031",
  ["00000000-0000-4000-8000-000000000050"]);
-callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
+// S4-G.4-B1: test the exact installed G1/G4A functions on the isolated fixture.
+ // All changes (including fixture-only DDL, fictitious mandates and cases) roll back.
+ const stripTransaction=path=>{
+  const source=read(path);
+  if(!/^COMMIT;\s*$/m.test(source)||!/^BEGIN;$/m.test(source))throw Error("Expected migration transaction");
+  return source.replace(/^BEGIN;\s*$/m,"").replace(/COMMIT;\s*$/,"");
+ };
+ const g4b=callSql([
+  "BEGIN;",
+  read("tests/s4g4b/disposable-fixture-extension.sql"),
+  stripTransaction("supabase/migrations/20261201121434_schoolnet_v8_s4g1_class_principal_mandate.sql"),
+  stripTransaction("supabase/migrations/20261201130823_schoolnet_v8_s4g4a_pedagogical_bulletin_drafts.sql"),
+  read("tests/s4g4b/disposable-principal-submit.sql"),
+  read("tests/s4g4b/disposable-principal-submit-qa.sql"),
+  "ROLLBACK;"
+ ].join("\n"));
+ if(!g4b.includes("S4G4B_PASS"))throw Error("Pedagogical submission fixture did not pass");
+ console.log("S4G4B_PASS: principal submission, immutable snapshot and blocked publication");
+ callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
 callSql(read("tests/s4d3m/disposable-revision-restart.sql"));
 callSql(read("tests/s4d3n/disposable-private-pdf-manifest.sql"));
