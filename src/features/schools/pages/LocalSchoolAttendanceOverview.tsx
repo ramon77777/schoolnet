@@ -25,7 +25,13 @@ function Stat({ title, value, description }: {
 }
 
 export default function LocalSchoolAttendanceOverview() {
- const { user, loading: authLoading } = useAuth();
+ const auth = useAuth();
+ const key = !auth.loading && auth.user?.id && auth.user.role === "school_admin" && !auth.user.isDemo
+  ? auth.user.id : "unauthorized";
+ return <AttendanceOverview key={key} user={auth.user} loading={auth.loading}/>;
+}
+
+function AttendanceOverview({user, loading:authLoading}: Pick<ReturnType<typeof useAuth>, "user" | "loading">) {
  const allowed=Boolean(!authLoading && user?.id && user.role==="school_admin" && !user.isDemo);
  const [schools,setSchools]=useState<SchoolRecord[]>([]);
  const [schoolsFor,setSchoolsFor]=useState("");
@@ -41,13 +47,12 @@ export default function LocalSchoolAttendanceOverview() {
  const [revision,setRevision]=useState(0);
  const available=allowed && schoolsFor===user?.id ? schools : [];
  const selectedSchool=available.find(s=>s.id===schoolId)??null;
- const requestKey=allowed && selectedSchool && user?.id
-  ? user.id+"|"+selectedSchool.id+"|"+revision : "";
+ const selectedSchoolId=selectedSchool?.id;
+ const requestKey=allowed && selectedSchoolId && user?.id
+  ? user.id+"|"+selectedSchoolId+"|"+revision : "";
 
  useEffect(()=>{
-  if(!allowed || !user?.id){
-   setSchools([]);setSchoolsFor("");setSchoolId("");return;
-  }
+  if(!allowed || !user?.id)return;
   const uid=user.id;let cancelled=false;
   void Promise.all([getAdminSchools(),getActiveSchoolAdmins()])
    .then(([all,members])=>{
@@ -64,16 +69,10 @@ export default function LocalSchoolAttendanceOverview() {
  },[allowed,user?.id]);
 
  useEffect(()=>{
-  if(!selectedSchool||!requestKey){
-   setPedagogy(null);setAttendance(null);
-   setPedagogyFor("");setAttendanceFor("");
-   setPedagogyPhase("idle");setAttendancePhase("idle");return;
-  }
+  if(!selectedSchoolId||!requestKey)return;
   let cancelled=false;
-  const key=requestKey,id=selectedSchool.id;
-  setPedagogy(null);setAttendance(null);
-  setPedagogyFor("");setAttendanceFor("");
-  setPedagogyPhase("loading");setAttendancePhase("loading");
+  const key=requestKey,id=selectedSchoolId;
+  // Pending state is derived from the request key; old responses stay hidden.
   void getLocalSchoolPedagogyOverview(id).then(data=>{
    if(cancelled)return;
    if(data.schoolId!==id)throw Error("Établissement invalide.");
@@ -91,7 +90,7 @@ export default function LocalSchoolAttendanceOverview() {
    setAttendancePhase(schoolAttendanceRpcPending(err)?"pending":"error");
   });
   return()=>{cancelled=true;};
- },[requestKey,selectedSchool?.id]);
+ },[requestKey,selectedSchoolId]);
 
  const schoolOverview=pedagogyFor===requestKey && pedagogyPhase==="ready"
    && pedagogy?.schoolId===schoolId ? pedagogy : null;
@@ -137,7 +136,7 @@ export default function LocalSchoolAttendanceOverview() {
     className="block text-sm font-semibold text-slate-800">Établissement autorisé</label>
    <select id="school-attendance-select" className="sn-input w-full md:max-w-xl"
     value={selectedSchool?.id??""} disabled={schoolsFor!==user?.id||!available.length}
-    onChange={e=>{setSchoolId(e.target.value);setSchoolYear("");}}>
+    onChange={e=>{setSchoolId(e.target.value);setSchoolYear("");setRevision(v=>v+1);}}>
     {!available.length&&<option value="">Aucun établissement autorisé</option>}
     {available.map(s=><option key={s.id} value={s.id}>{s.name} — {s.code}</option>)}
    </select>
@@ -153,7 +152,7 @@ export default function LocalSchoolAttendanceOverview() {
     <button className="sn-btn-ghost" type="button"
      onClick={()=>setRevision(v=>v+1)}>↻ Actualiser</button>
    </div>
-   {pedagogyPhase==="loading" && pedagogyFor!==requestKey &&
+   {pedagogyFor!==requestKey &&
     <p role="status" className="sn-card p-5">Chargement des classes autorisées…</p>}
    {pedagogyFor===requestKey&&pedagogyPhase==="error"&&
     <p role="alert" className="sn-card p-5 text-red-700">
