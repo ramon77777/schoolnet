@@ -25,7 +25,14 @@ test("UI commands remain explicit loopback development only",()=>{
  assert.match(api,/schoolnet_s4g4b_lab/);
  assert.doesNotMatch(api,/publication_authorized|publication_executed/);
  const ui=read("src/features/official-documents/pages/PedagogicalBulletinLab.tsx");
- assert.match(ui,/row.snapshot.subjects/);assert.match(ui,/readPedagogicalLabCase/);assert.match(ui,/data.canDecide/);
+ assert.match(ui,/row.snapshot.subjects/);assert.match(ui,/readPedagogicalLabCase/);assert.match(ui,/const canDecide=Boolean\(!teacher&&data\?\.canDecide&&row\?\.state==="submitted"\)/);
+ assert.match(ui,/const canCorrect=Boolean\(!teacher&&data\?\.canDecide&&row&&\["submitted","approved","authorized_for_publication"\]\.includes\(row\.state\)\)/);
+ assert.match(ui,/\{emission\.canPublish&&<button/);
+ assert.match(ui,/\{emission\.canWithdraw&&<div/);
+ assert.match(ui,/\{emission\.canPreview&&<button/);
+ assert.match(ui,/\{emission\.canPrepare&&<button/);
+ assert.match(api,/if\(!permitted\)throw new Error/);
+ assert.match(api,/crypto\.subtle\.digest\("SHA-256",bytes\)/);
 });
 
 test("G5-B visa control is tied to exact case, row version and PDF, without path exposure",()=>{
