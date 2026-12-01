@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {randomUUID,createHash} from "node:crypto";
-import {spawnSync} from "node:child_process";
+import {spawn,spawnSync} from "node:child_process";
 import {createClient} from "@supabase/supabase-js";
 const credentials=JSON.parse(readFileSync(new URL("../s4d3l/.lab-credentials.local",import.meta.url),"utf8"));
 const env=readFileSync(new URL("../../.env.s4d3l.local",import.meta.url),"utf8");
@@ -19,12 +19,15 @@ function deny(r){assert.ok([400,401,403,404,409,422].includes(r.status),"Expecte
 async function login(name){const d=ok(await http("/auth/v1/token?grant_type=password",anon,credentials[name]));assert.ok(d.access_token&&d.user?.id);return {id:d.user.id,jwt:d.access_token};}
 const rpc=(u,n,b)=>http("/rest/v1/rpc/"+n,u.jwt,b);
 test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separated approval",async t=>{
- const [teacher,admin,decider,parent,student,other,visaUser,foreignAdmin]=await Promise.all(["teacher","requester","decisionMaker","parent","studentA1","teacherB","visa","otherSchool"].map(login));
+ const [teacher,admin,decider,parent,student,other,visaUser,foreignAdmin,publisher,otherStudent,foreignStudent]=await Promise.all(["teacher","requester","decisionMaker","parent","studentA1","teacherB","visa","otherSchool","publisher","studentA3","studentB1"].map(login));
  const args={...scope,p_student_id:student.id};
  const read=u=>rpc(u,"schoolnet_bulletin_v2_prototype_pedagogical_case",args);
  const submit=(u,key=randomUUID())=>rpc(u,"schoolnet_bulletin_v2_prototype_principal_submit",{...args,p_idempotency_key:key});
  const save=(u,subject,expected,body)=>rpc(u,"schoolnet_bulletin_save_draft",{...args,p_subject_id:subject,p_expected_id:expected,p_body:body});
- let cid,firstMath,firstSnapshot,latestMath,firstHash;
+ let cid,firstMath,firstSnapshot,latestMath,firstHash,emissionSha;
+ const family=u=>rpc(u,"schoolnet_v8_s4d8_my_documents",{});
+ const document=u=>rpc(u,"schoolnet_v8_s4d7_read_document",{p_case_id:cid});
+ const withdraw=(u,version,reason,key=randomUUID())=>rpc(u,"schoolnet_v8_s4d7_publication_transition",{p_case_id:cid,p_action:"publication_revoked",p_expected_version:version,p_idempotency_key:key,p_reason:reason});
  const visaRead=u=>rpc(u,"schoolnet_bulletin_v2_prototype_visa_controls",{p_case_id:cid});
  const authorize=(u,version,sha,key=randomUUID())=>rpc(u,"schoolnet_bulletin_v2_prototype_authorize_visa",{p_case_id:cid,p_expected_version:version,p_pdf_sha256:sha,p_idempotency_key:key});
  const worker=()=>spawnSync(process.execPath,["scripts/schoolnet-v8-s4d6-private-pdf.mjs","--case-id",cid,"--pedagogical"],{encoding:"utf8",timeout:120000});
@@ -149,6 +152,105 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   assert.equal(db("SELECT (publication_authorizer_id IS NULL)::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id='"+cid+"'"),"true");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"2");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+ });
+
+ const gateway=spawn(process.execPath,["scripts/schoolnet-v8-s4d7-private-gateway.mjs"],{stdio:["ignore","pipe","pipe"]});
+ t.after(()=>{gateway.kill();});
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error("G5C_GATEWAY_TIMEOUT")),20000);
+  gateway.stdout.on("data",b=>{if(String(b).includes("S4D7_LOCAL_PRIVATE_GATEWAY_READY")){clearTimeout(timer);resolve();}});
+  gateway.once("exit",code=>{clearTimeout(timer);reject(Error("G5C_GATEWAY_EXIT_"+code));});
+ });
+ const emit=async(u,version,sha,key=randomUUID())=>{
+  const r=await fetch("http://127.0.0.1:55977/v8/s4g5/publish/"+cid+"/"+version+"/"+sha+"/"+key,
+   {method:"POST",headers:{Authorization:"Bearer "+u.jwt},signal:AbortSignal.timeout(30000)});
+  return {status:r.status,data:await r.json().catch(()=>null)};
+ };
+ const file=async(u)=>{
+  const r=await fetch("http://127.0.0.1:55977/v8/s4d7/bulletin/"+cid,{headers:{Authorization:"Bearer "+u.jwt},signal:AbortSignal.timeout(20000)});
+  return {status:r.status,headers:r.headers,data:Buffer.from(await r.arrayBuffer())};
+ };
+ await t.test("new revision remains invisible to family until actual emission",async()=>{
+  ok(await save(teacher,math,ok(await rpc(teacher,"schoolnet_bulletin_draft_current",{...args,p_subject_id:math})).draft.id,"Dernière appréciation fictive pour diffusion"));
+  assert.equal(ok(await resubmit(teacher,12)).version,14);
+  assert.equal(ok(await decide(decider,"approval_granted",14)).version,15);
+  assert.equal(worker().status,0);
+  const v=ok(await visaRead(visaUser));emissionSha=v.pdf.sha256;
+  deny(await emit(publisher,15,emissionSha));
+  assert.equal(ok(await authorize(visaUser,15,emissionSha)).version,16);
+  assert.deepEqual(ok(await family(parent)).documents,[]);assert.deepEqual(ok(await family(student)).documents,[]);
+  deny(await document(parent));assert.equal((await file(student)).status,403);
+  for(const u of [teacher,admin,decider,visaUser,foreignAdmin,parent,student])deny(await emit(u,16,emissionSha));
+  deny(await emit(publisher,15,emissionSha));deny(await emit(publisher,16,"f".repeat(64)));
+  deny(await rpc(publisher,"schoolnet_v8_s4d7_publication_transition",{p_case_id:cid,p_action:"publication_executed",p_expected_version:16,p_idempotency_key:randomUUID(),p_reason:null}));
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+ });
+ await t.test("revoked authority and changed private bytes prevent emission",async()=>{
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=now() WHERE user_id='"+visaUser.id+"' AND capability='authorize_publication'");
+  deny(await emit(publisher,16,emissionSha));
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=NULL WHERE user_id='"+visaUser.id+"' AND capability='authorize_publication'");
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=now() WHERE user_id='"+publisher.id+"' AND capability='execute_publication'");
+  deny(await emit(publisher,16,emissionSha));
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=NULL WHERE user_id='"+publisher.id+"' AND capability='execute_publication'");
+  const status=spawnSync("supabase",["status","-o","env"],{cwd:"tests/s4c3c35-supabase-ci",encoding:"utf8",timeout:20000});
+  assert.equal(status.status,0);
+  const service=status.stdout.match(/^SERVICE_ROLE_KEY="?([^"\r\n]+)"?$/m)?.[1];assert.ok(service);
+  const storage=createClient(api,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const path=db("SELECT object_path FROM schoolnet_private.school_bulletin_v2_pdf_artifacts WHERE document_revision=4");
+  const original=await storage.storage.from(BUCKET).download(path);assert.equal(original.error,null);
+  const bytes=Buffer.from(await original.data.arrayBuffer());const altered=Buffer.from(bytes);altered[altered.length-10]^=1;
+  try{
+   assert.equal((await storage.storage.from(BUCKET).upload(path,altered,{upsert:true,contentType:"application/pdf"})).error,null);
+   deny(await emit(publisher,16,emissionSha));
+   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+  }finally{
+   assert.equal((await storage.storage.from(BUCKET).upload(path,bytes,{upsert:true,contentType:"application/pdf"})).error,null);
+  }
+ });
+ await t.test("concurrent source writer blocks emission until it releases the lock",async()=>{
+  const writer=spawn("docker",["exec","-i","supabase_db_schoolnet_s4c3c35_full_auth_http_ci","psql","-X","-qAt","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1"],{stdio:["pipe","pipe","pipe"]});
+  try{
+   const ready=new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error("G5C_WRITER_TIMEOUT")),10000);
+    writer.stdout.on("data",b=>{if(String(b).includes("G5C_LOCK_HELD")){clearTimeout(timeout);resolve();}});
+    writer.once("exit",code=>{clearTimeout(timeout);reject(Error("G5C_WRITER_EXIT_"+code));});
+   });
+   writer.stdin.write("BEGIN; LOCK TABLE public.assessment_submissions IN ROW EXCLUSIVE MODE; SELECT 'G5C_LOCK_HELD';\n");
+   await ready;deny(await emit(publisher,16,emissionSha));
+   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+  }finally{
+   const closed=new Promise(resolve=>writer.once("exit",resolve));
+   writer.stdin.end("ROLLBACK;\n");await closed;
+  }
+ });
+ await t.test("authorized emission, exact private PDF and live family revocation",async()=>{
+  const key=randomUUID(),r=ok(await emit(publisher,16,emissionSha,key));assert.equal(r.state,"published");assert.equal(r.version,17);
+  assert.equal(ok(await emit(publisher,16,emissionSha,key)).replayed,true);
+  deny(await emit(publisher,16,emissionSha));assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"1");
+  for(const u of [parent,student]){
+   const docs=ok(await family(u)).documents;assert.equal(docs.length,1);assert.equal(docs[0].documentRevision,4);
+   assert.equal(docs[0].pdfSha256,emissionSha);assert.equal("objectPath" in docs[0],false);
+   assert.equal(ok(await document(u)).pdfSha256,emissionSha);
+   const got=await file(u);assert.equal(got.status,200);assert.match(got.headers.get("cache-control"),/no-store/);
+   assert.equal(createHash("sha256").update(got.data).digest("hex"),emissionSha);
+  }
+  for(const u of [otherStudent,foreignStudent,teacher,admin,decider,visaUser,publisher]){
+   deny(await document(u));assert.equal((await file(u)).status,403);
+  }
+  assert.deepEqual(ok(await family(otherStudent)).documents,[]);assert.deepEqual(ok(await family(foreignStudent)).documents,[]);
+  db("DELETE FROM public.parent_links WHERE parent_id='"+parent.id+"' AND student_id='"+student.id+"'");
+  assert.deepEqual(ok(await family(parent)).documents,[]);deny(await document(parent));assert.equal((await file(parent)).status,403);
+  assert.equal((await file(student)).status,200);
+  db("INSERT INTO public.parent_links(parent_id,student_id) VALUES('"+parent.id+"','"+student.id+"')");
+  assert.equal((await file(parent)).status,200);
+  deny(await withdraw(admin,17,"Retrait fictif"));deny(await withdraw(publisher,17,null));
+  assert.equal(ok(await withdraw(publisher,17,"Retrait du spécimen fictif")).state,"withdrawn");
+  for(const u of [student,parent]){
+   assert.deepEqual(ok(await family(u)).documents,[]);deny(await document(u));assert.equal((await file(u)).status,403);
+  }
+  deny(await emit(publisher,16,emissionSha,key));
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications WHERE withdrawn_at IS NOT NULL"),"1");
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"3");
  });
 
 });

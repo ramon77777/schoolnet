@@ -16,7 +16,7 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalo
 DECLARE c schoolnet_private.school_bulletin_v2_cases%ROWTYPE; s schoolnet_private.school_bulletin_v2_snapshots%ROWTYPE; live jsonb;
 BEGIN
  SELECT * INTO c FROM schoolnet_private.school_bulletin_v2_cases WHERE id=p_case;
- IF NOT FOUND OR c.state<>'approved' OR auth.uid() IS NULL
+ IF NOT FOUND OR c.state NOT IN ('approved','authorized_for_publication') OR auth.uid() IS NULL
  OR c.requester_id IS NULL OR c.requester_id=c.approver_id OR public.get_my_role()::text IS DISTINCT FROM 'school_admin'
  THEN RAISE EXCEPTION 'S4G5A_APPROVAL_REQUIRED' USING ERRCODE='42501';END IF;
  PERFORM schoolnet_private.c3c3_require_school_admin(c.school_id);
@@ -27,7 +27,7 @@ BEGIN
  OR NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.approver_id,'decide')
  OR NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.requester_id,'submit')
  OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_events e
- WHERE e.case_id=c.id AND e.school_id=c.school_id AND e.actor_id=c.approver_id AND e.action='approval_granted' AND e.to_version=c.row_version)
+ WHERE e.case_id=c.id AND e.school_id=c.school_id AND e.actor_id=c.approver_id AND e.action='approval_granted' AND e.to_version=c.row_version-CASE WHEN c.state='authorized_for_publication' THEN 1 ELSE 0 END)
  THEN RAISE EXCEPTION 'S4G5A_APPROVAL_REVOKED' USING ERRCODE='42501';END IF;
  s:=schoolnet_private.s4g4b_current_snapshot(c);
  IF NOT EXISTS(SELECT 1 FROM schoolnet_private.school_class_principal_mandates d
@@ -47,7 +47,7 @@ REVOKE ALL ON FUNCTION schoolnet_private.s4g5a_approved_source(uuid) FROM PUBLIC
 CREATE FUNCTION schoolnet_private.s4g5a_pdf_source(p_case uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' AS $f$
 BEGIN
- IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.id=p_case AND c.approver_id=auth.uid())
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.id=p_case AND c.approver_id=auth.uid() AND c.state='approved')
  THEN RAISE EXCEPTION 'S4G5A_APPROVAL_REQUIRED' USING ERRCODE='42501';END IF;
  RETURN schoolnet_private.s4g5a_approved_source(p_case);
 END $f$;

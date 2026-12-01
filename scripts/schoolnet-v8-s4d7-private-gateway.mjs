@@ -17,6 +17,7 @@ const BUCKET="schoolnet-v8-s4d6-private-lab";
 const UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const ROUTE=new RegExp("^/v8/s4d7/bulletin/("+UUID+")$","i");
 const PREPARE=new RegExp("^/v8/s4d8/prepare/("+UUID+")$","i");
+const EMIT=new RegExp("^/v8/s4g5/publish/("+UUID+")/([1-9][0-9]{0,2})/([0-9a-f]{64})/("+UUID+")$","i");
 const LAB_ORIGINS=new Set(["http://localhost:5174","http://127.0.0.1:5174"]);
 const SHA=/^[0-9a-f]{64}$/;
 const IDENT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -165,15 +166,71 @@ async function preparePrivateLabPdf(res,origin,caseId,jwt){
  }
 }
 
+
+async function verifyEmissionSession(jwt){
+ const resp=await fetch(API+"/auth/v1/user",{headers:{apikey:config.ANON_KEY,Authorization:"Bearer "+jwt},signal:AbortSignal.timeout(12000)});
+ if(!resp.ok)return null;
+ const who=await resp.json().catch(()=>null);
+ let claims;try{claims=JSON.parse(Buffer.from(jwt.split(".")[1]||"","base64url").toString("utf8"));}catch{return null;}
+ if(!who||!IDENT.test(who.id||"")||claims.sub!==who.id||claims.role!=="authenticated"||!IDENT.test(claims.session_id||"")
+ ||!Number.isSafeInteger(claims.exp)||claims.exp<=Math.floor(Date.now()/1000))return null;
+ return {id:who.id,session:claims.session_id,exp:claims.exp};
+}
+function ownerEmissionCall(actor,caseId,version,sha,key,fingerprint=null){
+ // Every interpolated value is verified and bounded. No path or actor supplied
+ // by a browser. SQL remains in the dedicated loopback Docker database.
+ if(!IDENT.test(actor.id)||!IDENT.test(actor.session)||!IDENT.test(caseId)||!IDENT.test(key)||
+ !SHA.test(sha)||!Number.isSafeInteger(version)||version<1||version>200||!Number.isSafeInteger(actor.exp)||
+ (fingerprint!==null&&!SHA.test(fingerprint)))throw Error("S4G5C_INVALID_ARGUMENTS");
+ const name=fingerprint===null?"s4g5c_candidate":"s4g5c_commit_verified_pdf";
+ const args=["'"+caseId+"'::uuid",version,"'"+sha+"'","'"+key+"'","'"+actor.session+"'::uuid",actor.exp,...(fingerprint===null?[]:["'"+fingerprint+"'"])].join(",");
+ const sql="BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='10s'; "+
+ "DO $actor$ BEGIN PERFORM set_config('request.jwt.claim.sub','"+actor.id+"',true); END $actor$; "+
+ "SELECT schoolnet_private."+name+"("+args+"); COMMIT;";
+ const out=run("docker",["exec","-i",CONTAINER,"psql","-X","-qAt","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-c",sql]);
+ const line=out.split(/\r?\n/).find(x=>x.startsWith("{"));
+ if(!line)throw Error("S4G5C_EMISSION_NOT_CONFIRMED");
+ return JSON.parse(line);
+}
+async function emitPedagogicalPdf(res,origin,match,jwt){
+ try{
+  const caseId=match[1].toLowerCase(),version=Number(match[2]),sha=match[3].toLowerCase(),key=match[4].toLowerCase();
+  const actor=await verifyEmissionSession(jwt);
+  if(!actor){headers(res,403,origin);res.end("Access denied");return;}
+  // Read metadata only after the owner helper checks the actual JWT identity,
+  // current mandates, approved sources and exact visa. No public write RPC.
+  const candidate=ownerEmissionCall(actor,caseId,version,sha,key);
+  if(candidate.caseId!==caseId||candidate.sha256!==sha||!SHA.test(candidate.objectFingerprint||"")||
+   !Number.isInteger(candidate.bytes)||candidate.bytes<500||candidate.bytes>1048576||
+   typeof candidate.path!=="string"||candidate.path.length>400||!(/^[a-z0-9/.-]+$/i).test(candidate.path)||candidate.path.includes(".."))
+   throw Error("S4G5C_BAD_MANIFEST");
+  const {data:blob,error}=await service.storage.from(BUCKET).download(candidate.path);
+  if(error||!blob)throw Error("S4G5C_PRIVATE_PDF_UNAVAILABLE");
+  const bytes=Buffer.from(await blob.arrayBuffer());
+  if(bytes.length!==candidate.bytes||createHash("sha256").update(bytes).digest("hex")!==sha||
+   bytes.subarray(0,5).toString("ascii")!=="%PDF-")throw Error("S4G5C_PRIVATE_PDF_TAMPERED");
+  const again=await verifyEmissionSession(jwt);
+  if(!again||again.id!==actor.id||again.session!==actor.session){headers(res,403,origin);res.end("Access denied");return;}
+  const result=ownerEmissionCall(again,caseId,version,sha,key,candidate.objectFingerprint);
+  if(result.caseId!==caseId||result.state!=="published"||result.version!==version+1||typeof result.replayed!=="boolean")
+   throw Error("S4G5C_EMISSION_NOT_CONFIRMED");
+  res.writeHead(200,{...cors(origin),"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
+  res.end(JSON.stringify(result));
+ }catch{
+  // Never send private paths, SQL details, keys or object data on failure.
+  headers(res,409,origin);res.end("Publication unavailable or access denied");
+ }
+}
 const server=createServer(async(req,res)=>{
  const host=req.headers.host||"";
  const pathname=new URL(req.url||"/","http://127.0.0.1:"+PORT);
  const match=ROUTE.exec(pathname.pathname);
  const prepareMatch=PREPARE.exec(pathname.pathname);
+ const emitMatch=EMIT.exec(pathname.pathname);
  const auth=req.headers.authorization||"";
  const origin=req.headers.origin||"";
  const trustedOrigin=origin===""||LAB_ORIGINS.has(origin);
- const isRoute=Boolean(match||prepareMatch);
+ const isRoute=Boolean(match||prepareMatch||emitMatch);
  const trustedHost=host==="127.0.0.1:"+PORT;
  if(req.method==="OPTIONS"){
   if(!origin||!trustedOrigin||!trustedHost||pathname.search||!isRoute){
@@ -181,7 +238,7 @@ const server=createServer(async(req,res)=>{
   }
   res.writeHead(204,{
    ...cors(origin),
-   "Access-Control-Allow-Methods":prepareMatch?"POST, OPTIONS":"GET, OPTIONS",
+   "Access-Control-Allow-Methods":prepareMatch||emitMatch?"POST, OPTIONS":"GET, OPTIONS",
    "Access-Control-Allow-Headers":"Authorization",
    "Access-Control-Max-Age":"0",
    "Access-Control-Allow-Private-Network":"true",
@@ -191,10 +248,14 @@ const server=createServer(async(req,res)=>{
  }
  if(!trustedHost||!trustedOrigin||pathname.search||!isRoute||
   !/^Bearer [A-Za-z0-9._-]{50,8000}$/.test(auth)||
-  !(req.method==="GET"&&match||req.method==="POST"&&prepareMatch)){
+  !(req.method==="GET"&&match||req.method==="POST"&&(prepareMatch||emitMatch))){
   headers(res,403);res.end("Access denied");return;
  }
- const caseId=(match||prepareMatch)[1].toLowerCase(),jwt=auth.slice(7);
+ const caseId=(match||prepareMatch||emitMatch)[1].toLowerCase(),jwt=auth.slice(7);
+ if(emitMatch){
+  if(req.headers["transfer-encoding"]||(req.headers["content-length"]&&req.headers["content-length"]!=="0")){headers(res,403,origin);res.end("Access denied");return;}
+  await emitPedagogicalPdf(res,origin,emitMatch,jwt);return;
+ }
  if(prepareMatch){
   if(req.headers["content-length"]&&req.headers["content-length"]!=="0"){
    headers(res,403,origin);res.end("Access denied");return;
