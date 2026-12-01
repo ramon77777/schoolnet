@@ -15,6 +15,7 @@ export function isAnnualPreview(v:unknown,scope:AnnualScope):v is AnnualPreview{
  ||v.previewOnly!==true||v.formula!=="CI_SECONDARY_TRIMESTER_1_2_2"||!Array.isArray(v.periods)||!Array.isArray(v.students))return false;
  if(v.state==="unsupported_level"||v.state==="unsupported_schedule")return v.periods.length===0&&v.students.length===0;
  if(v.state!=="preview"||v.periods.length!==3||v.students.length>250)return false;
+ const termPeriods=v.periods;
  const periods=new Set<string>();
  for(let i=0;i<3;i++){
   const p=v.periods[i];
@@ -31,7 +32,7 @@ export function isAnnualPreview(v:unknown,scope:AnnualScope):v is AnnualPreview{
    ||typeof s.studentName!=="string"||!s.studentName.trim()||s.studentName.length>300||!nullableScore(s.t1)||!nullableScore(s.t2)||!nullableScore(s.t3)||!nullableScore(s.averageOn20))return false;
   seen.add(s.studentId);
   const values=[s.t1,s.t2,s.t3];
-  if(values.some((n,i)=>n!==null&&v.periods[i].state!=="preview"))return false;
+  if(values.some((n,i)=>n!==null&&termPeriods[i].state!=="preview"))return false;
   if(s.state==="ready"){if(!values.every(score)||!score(s.averageOn20))return false;}
   else if(s.state==="incomplete"){if(s.averageOn20!==null||values.every(score))return false;}
   else if(s.state==="transfer_review"){if(s.averageOn20!==null)return false;}
