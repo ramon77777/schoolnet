@@ -36,6 +36,11 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'QA_SELF_APPOINT'; END IF;
  EXECUTE 'RESET ROLE';
  IF NOT schoolnet_private.s4g1_principal_effective(old_id) THEN RAISE EXCEPTION 'QA_EFFECTIVE'; END IF;
+ PERFORM set_config('TimeZone','Africa/Abidjan',true);
+ IF NOT schoolnet_private.s4g1_principal_effective(old_id) THEN RAISE EXCEPTION 'QA_TIMEZONE'; END IF;
+ PERFORM set_config('TimeZone','Europe/Paris',true);
+ IF NOT schoolnet_private.s4g1_principal_effective(old_id) THEN RAISE EXCEPTION 'QA_TIMEZONE_CHANGED'; END IF;
+ PERFORM set_config('TimeZone','UTC',true);
  UPDATE public.schoolnet_school_memberships SET status='revoked',revoked_at=clock_timestamp() WHERE id=mem;
  IF schoolnet_private.s4g1_principal_effective(old_id) THEN RAISE EXCEPTION 'QA_MEMBERSHIP_REVOKED'; END IF;
  UPDATE public.schoolnet_school_memberships SET status='active',revoked_at=NULL,assigned_at=clock_timestamp()+interval '1 second' WHERE id=mem;

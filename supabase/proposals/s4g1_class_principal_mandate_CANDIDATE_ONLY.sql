@@ -48,7 +48,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog 
     WHERE a.school_id=d.school_id AND a.class_id=d.class_id AND a.school_year_id=d.school_year_id
      AND a.teacher_id=d.teacher_id AND a.status='active' AND a.revoked_at IS NULL
      AND (sub.school_id IS NULL OR sub.school_id=d.school_id)
-     AND d.assignment_snapshot->>a.id::text=to_jsonb(a.assigned_at)#>>'{}'));
+     AND (d.assignment_snapshot->>a.id::text)::timestamptz=a.assigned_at));
 $fn$;
 REVOKE ALL ON FUNCTION schoolnet_private.s4g1_principal_effective(uuid) FROM PUBLIC,anon,authenticated;
 
@@ -82,12 +82,12 @@ BEGIN
      WHERE a.school_id=p_school AND a.class_id=p_class AND a.school_year_id=y
       AND a.status='active' AND a.revoked_at IS NULL AND (sub.school_id IS NULL OR sub.school_id=p_school)) q
    ),'[]'::jsonb),
-  'current',(SELECT jsonb_build_object('id',d.id,'teacherId',d.teacher_id,'teacherName',p.full_name,
+  'current',(SELECT jsonb_build_object('id',d.id,'teacherId',d.teacher_id,'teacherName',COALESCE(NULLIF(btrim(p.full_name),''),'Enseignant'),
    'effective',schoolnet_private.s4g1_principal_effective(d.id),'grantedAt',d.granted_at)
    FROM schoolnet_private.school_class_principal_mandates d JOIN public.profiles p ON p.id=d.teacher_id
    WHERE d.school_id=p_school AND d.class_id=p_class AND d.school_year_id=y AND d.revoked_at IS NULL),
   'history',(SELECT COALESCE(jsonb_agg(to_jsonb(h) ORDER BY h."grantedAt" DESC,h.id),'[]'::jsonb)
-    FROM (SELECT d.id,d.teacher_id AS "teacherId",p.full_name AS "teacherName",d.granted_at AS "grantedAt",
+    FROM (SELECT d.id,d.teacher_id AS "teacherId",COALESCE(NULLIF(btrim(p.full_name),''),'Enseignant') AS "teacherName",d.granted_at AS "grantedAt",
       d.grant_reason AS "grantReason",d.revoked_at AS "revokedAt",d.revoke_reason AS "revokeReason"
       FROM schoolnet_private.school_class_principal_mandates d JOIN public.profiles p ON p.id=d.teacher_id
       WHERE d.school_id=p_school AND d.class_id=p_class AND d.school_year_id=y

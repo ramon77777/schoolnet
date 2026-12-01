@@ -41,6 +41,8 @@ jobs:
           node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d1-attendance.mjs scripts/test-schoolnet-v8-s4d2-report-readiness.mjs scripts/test-schoolnet-v8-s4d3-report-specimen.mjs
       - name: Official teacher roll-call contract
         run: node --test scripts/test-schoolnet-v8-s4d1-teacher-official-attendance.mjs
+      - name: Class principal mandate contract
+        run: node --test scripts/test-schoolnet-v8-s4g1-class-principal.mjs
       - run: npm run qa:v8-s4d8-family-ui
       - run: npm run qa:v8-s4d7-publication
       - run: npm run qa:v8-s4d6-private-pdf
