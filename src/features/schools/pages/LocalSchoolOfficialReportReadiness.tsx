@@ -293,6 +293,10 @@ function ReportReadiness({ user, loading: authLoading }: Pick<ReturnType<typeof 
           </p>
         </>}
       </>}
+      {previewKey && selectedSchool && <section className="sn-card p-5 flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-bold">Consultation des dossiers pédagogiques V2</h2><p className="text-sm text-slate-600">Consultez les moyennes et appréciations des enseignants sans les modifier.</p></div>
+        <Link className="sn-btn-primary" to={"/app/school/bulletin-consultation?"+new URLSearchParams({schoolId:selectedSchool.id,schoolYearId:currentYearId,classId:currentClassId,periodId:currentPeriodId}).toString()}>Consulter les dossiers</Link>
+      </section>}
       <section className="sn-card border border-slate-200 p-5">
         <h2 className="font-bold text-slate-950">Émission et publication</h2>
         <p className="mt-2 text-sm leading-6 text-slate-700">

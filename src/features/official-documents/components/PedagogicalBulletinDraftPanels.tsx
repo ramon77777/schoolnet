@@ -1,0 +1,139 @@
+import {useEffect,useState} from "react";
+import {readOwnDraft,saveOwnDraft,readSubjectRoster,readCoordinationRoster,readCoordinationPreview} from "../lib/pedagogicalBulletinDraftApi";
+import {formatDraftScore,type DraftScope,type DraftText,type CoordinationPreview,type DraftRoster} from "../lib/pedagogicalBulletinDraftModel";
+import type {TeacherOfficialSubjectAverages} from "@/features/teacher/lib/teacherOfficialAveragesModel";
+
+const errorText=(cause:unknown)=>{
+ const code=(cause as {code?:string})?.code;
+ if(code==="40001")return "Une autre modification a été enregistrée. Actualisez le brouillon.";
+ if(code==="PGRST202"||code==="42883")return "Ce module n'est pas encore installé sur la base sélectionnée.";
+ return "Données indisponibles : vérifiez le programme approuvé, l'affectation et les habilitations.";
+};
+
+function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScope;studentId:string;subjectId:string|null;onSaved?:()=>void}){
+ const [current,setCurrent]=useState<DraftText|null>(null);
+ const [body,setBody]=useState("");
+ const [status,setStatus]=useState<"loading"|"ready"|"error">("loading");
+ const [revision,setRevision]=useState(0);
+ const [saving,setSaving]=useState(false);
+ const [message,setMessage]=useState("");
+ const [error,setError]=useState(false);
+ const {schoolId,schoolYearId,classId,periodId}=scope;
+ useEffect(()=>{
+  let active=true;
+  void readOwnDraft({schoolId,schoolYearId,classId,periodId},studentId,subjectId).then(r=>{
+   if(!active)return;
+   setCurrent(r.draft);setBody(r.draft?.body??"");setStatus("ready");
+  }).catch(e=>{if(active){setStatus("error");setMessage(errorText(e));setError(true);}});
+  return()=>{active=false;};
+ },[schoolId,schoolYearId,classId,periodId,studentId,subjectId,revision]);
+ async function save(){
+  if(status!=="ready"||saving||!body.trim()||body.trim()===(current?.body??"")||body.trim().length>1000)return;
+  setSaving(true);setMessage("");setError(false);
+  try{
+   await saveOwnDraft(scope,studentId,subjectId,current?.id??null,body);
+   setStatus("loading");setRevision(n=>n+1);setMessage("Brouillon enregistré. Aucune publication.");onSaved?.();
+  }catch(e){setError(true);setMessage(errorText(e));}
+  finally{setSaving(false);}
+ }
+ return <section className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
+  <h3 className="font-semibold">{subjectId?"Mon appréciation de matière":"Mon appréciation générale"}</h3>
+  <p className="text-xs text-slate-600">Brouillon V2 privé. Chaque enregistrement conserve la version précédente. Il ne modifie aucune note et ne vaut pas validation.</p>
+  {status==="loading"&&<p role="status">Chargement du brouillon…</p>}
+  {status==="ready"&&<>
+   <label className="block text-sm font-semibold">Appréciation
+    <textarea className="sn-input mt-1 min-h-24 w-full" maxLength={1000} rows={4} value={body} disabled={saving} onChange={e=>setBody(e.target.value)} placeholder="Renseigner une appréciation pédagogique…"/>
+   </label>
+   <div className="flex flex-wrap items-center gap-3">
+    <button type="button" className="sn-btn-primary" disabled={saving||!body.trim()||body.trim()===(current?.body??"")} onClick={()=>void save()}>{saving?"Enregistrement…":"Enregistrer le brouillon"}</button>
+    <span className="text-xs text-slate-500">{body.length}/1000 caractères · {current?"Version enregistrée":"Non renseignée"}</span>
+   </div>
+  </>}
+  {message&&<p role={error?"alert":"status"} className={error?"text-sm text-red-700":"text-sm text-emerald-700"}>{message}</p>}
+  <button type="button" className="sn-btn-ghost" disabled={saving} onClick={()=>{if(status==="ready"&&body.trim()!==(current?.body??"")&&!window.confirm("Abandonner les modifications non enregistrées ?"))return;setStatus("loading");setMessage("");setRevision(n=>n+1);}}>Actualiser le brouillon</button>
+ </section>;
+}
+
+export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:string}){
+ const [data,setData]=useState<TeacherOfficialSubjectAverages|null>(null);
+ const [error,setError]=useState("");
+ const [choice,setChoice]=useState("");
+ const [revision,setRevision]=useState(0);
+ const {schoolId,schoolYearId,classId,periodId}=scope;
+ useEffect(()=>{
+  let active=true;
+  void readSubjectRoster({schoolId,schoolYearId,classId,periodId},subjectId).then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(errorText(e));});
+  return()=>{active=false;};
+ },[schoolId,schoolYearId,classId,periodId,subjectId,revision]);
+ const selected=data?.students.find(r=>r.studentId===choice);
+ return <div className="space-y-4">
+  <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Élèves de ma matière</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser les résultats</button></div>
+  {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement…</p>:<>
+   <label className="block space-y-1 text-sm font-semibold">Élève
+    <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
+     <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
+    </select>
+   </label>
+   {selected&&<>
+    <p className="rounded-lg bg-slate-50 p-3 text-sm">Moyenne de mes évaluations : <strong>{formatDraftScore(selected.averageOn20)} / 20</strong> · {selected.publishedAssessments}/{selected.includedAssessments} évaluations renseignées.</p>
+    <DraftEditor key={selected.studentId+"|"+revision} scope={scope} studentId={selected.studentId} subjectId={subjectId}/>
+   </>}
+  </>}
+ </div>;
+}
+
+export function CoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:boolean}){
+ const [data,setData]=useState<DraftRoster|null>(null);
+ const [error,setError]=useState("");
+ const [choice,setChoice]=useState("");
+ const [revision,setRevision]=useState(0);
+ const {schoolId,schoolYearId,classId,periodId}=scope;
+ useEffect(()=>{
+  let active=true;
+  void readCoordinationRoster({schoolId,schoolYearId,classId,periodId}).then(r=>{if(active){if(teacher&&!r.canEditGeneral){setError("Mandat de professeur principal indisponible.");return;}setData(r);}}).catch(e=>{if(active)setError(errorText(e));});
+  return()=>{active=false;};
+ },[schoolId,schoolYearId,classId,periodId,revision,teacher]);
+ const selected=data?.students.find(r=>r.studentId===choice);
+ return <div className="space-y-4">
+  <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Dossier pédagogique individuel</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser</button></div>
+  {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement des élèves…</p>:<>
+   <label className="block space-y-1 text-sm font-semibold">Élève
+    <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
+     <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
+    </select>
+   </label>
+   {selected&&<CoordinationDetail key={selected.studentId+"|"+revision} scope={scope} studentId={selected.studentId} teacher={teacher}/>}
+  </>}
+ </div>;
+}
+
+function CoordinationDetail({scope,studentId,teacher}:{scope:DraftScope;studentId:string;teacher:boolean}){
+ const [data,setData]=useState<CoordinationPreview|null>(null);
+ const [error,setError]=useState("");
+ const [revision,setRevision]=useState(0);
+ const {schoolId,schoolYearId,classId,periodId}=scope;
+ useEffect(()=>{
+  let active=true;
+  void readCoordinationPreview({schoolId,schoolYearId,classId,periodId},studentId).then(r=>{if(active)setData(r);}).catch(e=>{if(active){setData(null);setError(errorText(e));}});
+  return()=>{active=false;};
+ },[schoolId,schoolYearId,classId,periodId,studentId,revision]);
+ if(error)return <p role="alert" className="text-red-700">{error}</p>;
+ if(!data)return <p role="status">Chargement de l'aperçu du bulletin…</p>;
+ return <div className="space-y-4">
+  <div className="rounded-xl border border-slate-200 p-4 flex flex-wrap justify-between gap-3">
+   <div><p className="text-xs font-bold text-indigo-700 uppercase">Brouillon pédagogique — non officiel</p><h3 className="font-bold">{data.studentName}</h3><p className="text-sm text-slate-600">{data.readySubjects}/{data.expectedSubjects} matières calculables</p></div>
+   <div><p className="text-xs text-slate-500">Moyenne générale / 20</p><p className="text-2xl font-bold">{formatDraftScore(data.averageOn20)}</p></div>
+  </div>
+  <div className="overflow-x-auto rounded-xl border border-slate-200">
+   <table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50"><tr><th className="p-3">Matière</th><th className="p-3">Coef.</th><th className="p-3">Moyenne / 20</th><th className="p-3">Appréciations des enseignants</th></tr></thead>
+   <tbody>{data.subjects.map(s=><tr key={s.subjectId} className="border-t border-slate-100"><th scope="row" className="p-3 font-medium">{s.subjectName}</th><td className="p-3">{s.coefficient??"—"}</td><td className="p-3">{formatDraftScore(s.averageOn20)}</td><td className="p-3">
+    {data.comments.some(c=>c.subjectId===s.subjectId)?data.comments.filter(c=>c.subjectId===s.subjectId).map(c=><div key={c.id} className="mb-2"><p className="text-xs font-semibold text-slate-500">{c.authorName}</p><p className="whitespace-pre-wrap break-words">{c.body}</p></div>):<span className="text-slate-500">Non renseignée</span>}
+   </td></tr>)}</tbody></table>
+  </div>
+  <div className="rounded-xl border border-slate-200 p-4"><h3 className="font-semibold">Appréciation générale actuelle</h3>
+   {data.comments.some(c=>c.subjectId===null)?data.comments.filter(c=>c.subjectId===null).map(c=><div key={c.id} className="mt-2"><p className="text-xs font-semibold text-slate-500">{c.authorName}</p><p className="whitespace-pre-wrap break-words">{c.body}</p></div>):<p className="text-sm text-slate-500">Non renseignée</p>}
+  </div>
+  {teacher&&data.canEditGeneral&&<DraftEditor scope={scope} studentId={studentId} subjectId={null} onSaved={()=>setRevision(n=>n+1)}/>}
+  {!teacher&&<p className="text-xs font-semibold text-slate-600">Consultation uniquement — aucune modification pédagogique par l'administration.</p>}
+ </div>;
+}

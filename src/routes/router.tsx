@@ -64,6 +64,8 @@ import TeacherAveragesHub from "@/features/teacher/pages/TeacherAveragesHub";
 import TeacherOfficialAverages from "@/features/teacher/pages/TeacherOfficialAverages";
 import TeacherCoefficients from "@/features/teacher/pages/TeacherCoefficients";
 import TeacherReportCards from "@/features/teacher/pages/TeacherReportCards";
+import TeacherBulletinPreparation from "@/features/teacher/pages/TeacherBulletinPreparation";
+import LocalSchoolBulletinConsultation from "@/features/schools/pages/LocalSchoolBulletinConsultation";
 import TeacherAttendance from "@/features/teacher/pages/TeacherAttendance";
 import TeacherTimetable from "@/features/teacher/pages/TeacherTimetable";
 
@@ -399,6 +401,7 @@ export const router = createBrowserRouter([
                 path: "teacher/report-cards",
                 element: <TeacherReportCards />,
               },
+              { path: "teacher/bulletin-preparation", element: <TeacherBulletinPreparation /> },
               {
                 path: "teacher/messages",
                 element: <MessagingPage />,
@@ -422,6 +425,7 @@ export const router = createBrowserRouter([
               { path: "school/pedagogy", element: <LocalSchoolPedagogy /> },
               { path: "school/attendance", element: <LocalSchoolAttendanceOverview /> },
               { path: "school/report-readiness", element: <LocalSchoolOfficialReportReadiness /> },
+              { path: "school/bulletin-consultation", element: <LocalSchoolBulletinConsultation /> },
               { path: "school/report-specimen", element: <LocalSchoolOfficialReportSpecimen /> },
               { path: "school/approval-lab", element: <LocalSchoolBulletinApprovalLab /> },
               { path: "school/courses", element: <LocalSchoolCourses /> },

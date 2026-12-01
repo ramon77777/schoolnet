@@ -49,6 +49,8 @@ jobs:
         run: node --test scripts/test-schoolnet-v8-s4g2b-regulatory-coefficients.mjs
       - name: Annual average preview contracts
         run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4g3-annual-preview.mjs
+      - name: Pedagogical bulletin draft contracts
+        run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4g4a-pedagogical-drafts.mjs
       - run: npm run qa:v8-s4d8-family-ui
       - run: npm run qa:v8-s4d7-publication
       - run: npm run qa:v8-s4d6-private-pdf
