@@ -90,6 +90,9 @@ export default function LocalSchoolDashboard() {
           <Link to="/app/school/assignments" className="sn-btn-ghost inline-flex">
             Consulter les affectations
           </Link>
+          <Link to="/app/school/attendance" className="sn-btn-ghost inline-flex">
+            Présences officielles
+          </Link>
           <Link to="/app/school/report-readiness" className="sn-btn-ghost inline-flex">
             Préparation des bulletins · S4-D.2
           </Link>
@@ -101,6 +104,9 @@ export default function LocalSchoolDashboard() {
           </Link>
           <Link to="/app/school/courses" className="sn-btn-ghost inline-flex">
             Cours officiels · S4-B.1
+          </Link>
+          <Link to="/app/school/official-general-averages" className="sn-btn-ghost inline-flex">
+            Moyennes générales · S4-C.4
           </Link>
           <Link to="/app/profile" className="sn-btn-ghost inline-flex">
             Consulter mon profil

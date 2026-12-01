@@ -1,0 +1,50 @@
+name: SCHOOLNET V8 C3-C local subjects independent restore
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/v8-s4c3c-local-subjects/**'
+      - 'supabase/proposals/s4c3c_v8_school_local_academic_subjects_CANDIDATE_ONLY.sql'
+      - '.github/workflows/schoolnet-v8-c3c-local-restore-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-c3c-local-restore
+  cancel-in-progress: true
+jobs:
+  synthetic-backup-recovery:
+    name: PostgreSQL 17.6 candidate SQL before/after independent restore & rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      source:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_local_synthetic_ci_only
+          POSTGRES_DB: schoolnet_local_synthetic
+        ports:
+          - 55442:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_local_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      target:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_local_synthetic_ci_only
+          POSTGRES_DB: schoolnet_local_synthetic
+        ports:
+          - 55443:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_local_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Parse shell script
+        run: bash -n tests/v8-s4c3c-local-subjects/run-independent-restore.sh
+      - name: Prove before/after backups, isolated restore and rollback (synthetic)
+        run: bash tests/v8-s4c3c-local-subjects/run-independent-restore.sh
