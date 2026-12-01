@@ -1,12 +1,12 @@
 import {isUuid,isRecord,isCoordinationPreview,validDraftScope,type CoordinationPreview,type DraftScope} from "./pedagogicalBulletinDraftModel.ts";
-export type PedagogicalState="submitted"|"correction_requested"|"refused"|"approved";
+export type PedagogicalState="submitted"|"correction_requested"|"refused"|"approved"|"authorized_for_publication";
 export type PedagogicalDecision="approval_granted"|"approval_refused"|"correction_requested";
 export type PedagogicalEvent={action:string;version:number;reason:string|null;createdAt:string;authorName:string};
 export type PedagogicalCase={caseId:string;state:PedagogicalState;version:number;documentRevision:number;snapshot:Omit<CoordinationPreview,"canEditGeneral">;history:PedagogicalEvent[]};
 export type PedagogicalCaseRead=DraftScope&{studentId:string;canSubmit:boolean;canDecide:boolean;case:PedagogicalCase|null};
 export type PedagogicalTransition={caseId:string;state:PedagogicalState;version:number;replayed:boolean};
-const states=["submitted","correction_requested","refused","approved"];
-const actions=["case_opened","review_submitted","correction_requested","approval_refused","approval_granted","revision_started"];
+const states=["submitted","correction_requested","refused","approved","authorized_for_publication"];
+const actions=["case_opened","review_submitted","correction_requested","approval_refused","approval_granted","revision_started","publication_authorized"];
 const integer=(v:unknown,lo:number,hi:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=lo&&v<=hi;
 function exact(v:Record<string,unknown>,keys:string[]){return Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));}
 export function isPedagogicalCaseRead(v:unknown,scope:DraftScope,student:string):v is PedagogicalCaseRead{
@@ -26,4 +26,16 @@ export function isPedagogicalCaseRead(v:unknown,scope:DraftScope,student:string)
 }
 export function isPedagogicalTransition(v:unknown):v is PedagogicalTransition{
  return isRecord(v)&&exact(v,["caseId","state","version","replayed"])&&isUuid(v.caseId)&&states.includes(String(v.state))&&integer(v.version,2,200)&&typeof v.replayed==="boolean";
+}
+
+export type VisaControls={caseId:string;version:number;documentRevision:number;state:PedagogicalState;canAuthorize:boolean;sourceReady:boolean;pdf:{sha256:string;bytes:number;preparedAt:string}|null};
+export function isVisaControls(v:unknown,row:PedagogicalCase):v is VisaControls{
+ if(!isRecord(v)||!exact(v,["caseId","version","documentRevision","state","canAuthorize","sourceReady","pdf"])
+ ||v.caseId!==row.caseId||v.version!==row.version||v.documentRevision!==row.documentRevision||v.state!==row.state
+ ||typeof v.canAuthorize!=="boolean"||typeof v.sourceReady!=="boolean")return false;
+ if(v.canAuthorize&&(!v.sourceReady||v.state!=="approved"||v.pdf===null))return false;
+ if(v.sourceReady&&(v.state!=="approved"||v.pdf===null))return false;
+ return v.pdf===null||isRecord(v.pdf)&&exact(v.pdf,["sha256","bytes","preparedAt"])
+ &&typeof v.pdf.sha256==="string"&&/^[0-9a-f]{64}$/.test(v.pdf.sha256)&&integer(v.pdf.bytes,500,1048576)
+ &&typeof v.pdf.preparedAt==="string"&&Number.isFinite(Date.parse(v.pdf.preparedAt));
 }

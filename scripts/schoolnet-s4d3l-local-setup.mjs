@@ -87,6 +87,7 @@ const namesForAccounts=[
  "student_a1","student_a2","student_a3","student_b1","student_transfer",
  "approver_a",
 ];
+if(pedagogical)namesForAccounts.push("visa_a");
 const people={};
 async function http(path,token,body,method="POST"){
  const resp=await fetch(API+path,{
@@ -163,7 +164,7 @@ await setCurriculum("admin_b",
  if(pedagogical){
   // A mutually exclusive fictitious policy: no private PDF/publication gateway.
   callSql(["BEGIN;",...g4bFiles,read("tests/s4d3n/disposable-private-pdf-manifest.sql"),
-   read("tests/s4g5a/disposable-pedagogical-pdf.sql"),read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
+   read("tests/s4g5a/disposable-pedagogical-pdf.sql"),read("tests/s4g5b/disposable-pedagogical-visa.sql"),read("tests/s4g4b/disposable-pedagogical-seed.sql"),"COMMIT;"].join("\n"),vars);
  }else{
  callSql(read("tests/s4d3k/disposable-seed.sql"),vars);
 callSql(read("tests/s4d3l/disposable-case-read-and-login.sql"));
@@ -188,6 +189,7 @@ const credentials={
  apiUrl:API,
  requester:{email:people.admin_a.email,password:people.admin_a.password},
  decisionMaker:{email:people.approver_a.email,password:people.approver_a.password},
+ ...(pedagogical?{visa:{email:people.visa_a.email,password:people.visa_a.password},otherSchool:{email:people.admin_b.email,password:people.admin_b.password}}:{}),
  parent:{email:people.parent_a.email,password:people.parent_a.password},
  studentA3:{email:people.student_a3.email,password:people.student_a3.password},
  studentA1:{email:people.student_a1.email,password:people.student_a1.password},

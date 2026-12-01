@@ -11,16 +11,20 @@ BEGIN
  OR (SELECT count(*) FROM schoolnet_private.school_bulletin_v2_cases)<>0
  THEN RAISE EXCEPTION 'S4G5A_FRESH_DISPOSABLE_ONLY'; END IF;
 END $guard$;
-CREATE FUNCTION schoolnet_private.s4g5a_pdf_source(p_case uuid)
+CREATE FUNCTION schoolnet_private.s4g5a_approved_source(p_case uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' AS $f$
 DECLARE c schoolnet_private.school_bulletin_v2_cases%ROWTYPE; s schoolnet_private.school_bulletin_v2_snapshots%ROWTYPE; live jsonb;
 BEGIN
  SELECT * INTO c FROM schoolnet_private.school_bulletin_v2_cases WHERE id=p_case;
- IF NOT FOUND OR c.state<>'approved' OR auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM c.approver_id
+ IF NOT FOUND OR c.state<>'approved' OR auth.uid() IS NULL
  OR c.requester_id IS NULL OR c.requester_id=c.approver_id OR public.get_my_role()::text IS DISTINCT FROM 'school_admin'
  THEN RAISE EXCEPTION 'S4G5A_APPROVAL_REQUIRED' USING ERRCODE='42501';END IF;
  PERFORM schoolnet_private.c3c3_require_school_admin(c.school_id);
- IF NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.approver_id,'decide')
+ IF NOT EXISTS(SELECT 1 FROM public.profiles pr
+ JOIN public.schoolnet_school_memberships m ON m.user_id=pr.id AND m.school_id=c.school_id
+ WHERE pr.id=c.approver_id AND pr.role::text='school_admin' AND m.member_role='school_admin'
+ AND m.status='active' AND m.revoked_at IS NULL)
+ OR NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.approver_id,'decide')
  OR NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.requester_id,'submit')
  OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_events e
  WHERE e.case_id=c.id AND e.school_id=c.school_id AND e.actor_id=c.approver_id AND e.action='approval_granted' AND e.to_version=c.row_version)
@@ -37,6 +41,15 @@ BEGIN
  RETURN jsonb_build_object('caseId',c.id,'schoolId',c.school_id,'schoolYearId',c.school_year_id,'classId',c.class_id,
  'periodId',c.period_id,'studentId',c.student_id,'snapshotId',s.id,'documentRevision',c.document_revision,
  'sourceDigest',s.source_digest,'projection',s.source_projection,'caseState',c.state);
+END $f$;
+REVOKE ALL ON FUNCTION schoolnet_private.s4g5a_approved_source(uuid) FROM PUBLIC,anon,authenticated,service_role;
+-- Preserve the original owner-only worker identity check.
+CREATE FUNCTION schoolnet_private.s4g5a_pdf_source(p_case uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' AS $f$
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.id=p_case AND c.approver_id=auth.uid())
+ THEN RAISE EXCEPTION 'S4G5A_APPROVAL_REQUIRED' USING ERRCODE='42501';END IF;
+ RETURN schoolnet_private.s4g5a_approved_source(p_case);
 END $f$;
 REVOKE ALL ON FUNCTION schoolnet_private.s4g5a_pdf_source(uuid) FROM PUBLIC,anon,authenticated,service_role;
 -- Worker already downloaded and hashed the exact private object. Before recording

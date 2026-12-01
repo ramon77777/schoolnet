@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {isPedagogicalCaseRead,isPedagogicalTransition} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
+import {isPedagogicalCaseRead,isPedagogicalTransition,isVisaControls} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const scope={schoolId:id(1),schoolYearId:id(2),classId:id(3),periodId:id(4)},student=id(5),subject=id(6);
 const base={...scope,studentId:student,canSubmit:true,canDecide:false};
@@ -25,4 +25,15 @@ test("UI commands remain explicit loopback development only",()=>{
  assert.doesNotMatch(api,/publication_authorized|publication_executed/);
  const ui=read("src/features/official-documents/pages/PedagogicalBulletinLab.tsx");
  assert.match(ui,/row.snapshot.subjects/);assert.match(ui,/readPedagogicalLabCase/);assert.match(ui,/data.canDecide/);
+});
+
+test("G5-B visa control is tied to exact case, row version and PDF, without path exposure",()=>{
+ const row={caseId:id(7),state:"approved",version:6,documentRevision:2,snapshot,history:[]};
+ const v={caseId:row.caseId,version:6,documentRevision:2,state:"approved",canAuthorize:true,sourceReady:true,pdf:{sha256:"a".repeat(64),bytes:900,preparedAt:"2026-12-01T10:00:00Z"}};
+ assert.equal(isVisaControls(v,row),true);
+ assert.equal(isVisaControls({...v,version:5},row),false);
+ assert.equal(isVisaControls({...v,pdf:{...v.pdf,objectPath:"private"}},row),false);
+ assert.equal(isVisaControls({...v,sourceReady:false},row),false);
+ assert.equal(isVisaControls({...v,pdf:null},row),false);
+ assert.equal(isPedagogicalTransition({caseId:id(7),state:"authorized_for_publication",version:7,replayed:false}),true);
 });

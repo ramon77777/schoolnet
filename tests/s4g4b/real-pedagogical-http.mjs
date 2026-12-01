@@ -19,12 +19,14 @@ function deny(r){assert.ok([400,401,403,404,409,422].includes(r.status),"Expecte
 async function login(name){const d=ok(await http("/auth/v1/token?grant_type=password",anon,credentials[name]));assert.ok(d.access_token&&d.user?.id);return {id:d.user.id,jwt:d.access_token};}
 const rpc=(u,n,b)=>http("/rest/v1/rpc/"+n,u.jwt,b);
 test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separated approval",async t=>{
- const [teacher,admin,decider,parent,student,other]=await Promise.all(["teacher","requester","decisionMaker","parent","studentA1","teacherB"].map(login));
+ const [teacher,admin,decider,parent,student,other,visaUser,foreignAdmin]=await Promise.all(["teacher","requester","decisionMaker","parent","studentA1","teacherB","visa","otherSchool"].map(login));
  const args={...scope,p_student_id:student.id};
  const read=u=>rpc(u,"schoolnet_bulletin_v2_prototype_pedagogical_case",args);
  const submit=(u,key=randomUUID())=>rpc(u,"schoolnet_bulletin_v2_prototype_principal_submit",{...args,p_idempotency_key:key});
  const save=(u,subject,expected,body)=>rpc(u,"schoolnet_bulletin_save_draft",{...args,p_subject_id:subject,p_expected_id:expected,p_body:body});
- let cid,firstMath,firstSnapshot,latestMath;
+ let cid,firstMath,firstSnapshot,latestMath,firstHash;
+ const visaRead=u=>rpc(u,"schoolnet_bulletin_v2_prototype_visa_controls",{p_case_id:cid});
+ const authorize=(u,version,sha,key=randomUUID())=>rpc(u,"schoolnet_bulletin_v2_prototype_authorize_visa",{p_case_id:cid,p_expected_version:version,p_pdf_sha256:sha,p_idempotency_key:key});
  const worker=()=>spawnSync(process.execPath,["scripts/schoolnet-v8-s4d6-private-pdf.mjs","--case-id",cid,"--pedagogical"],{encoding:"utf8",timeout:120000});
  const db=sql=>{
   const r=spawnSync("docker",["exec","-i","supabase_db_schoolnet_s4c3c35_full_auth_http_ci","psql","-X","-At","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-c",sql],{encoding:"utf8",timeout:20000});
@@ -71,6 +73,8 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   const r=ok(await decide(decider,"approval_granted",5));assert.equal(r.state,"approved");assert.equal(r.version,6);
   const v=ok(await read(admin));assert.equal(v.case.documentRevision,2);assert.equal(v.case.state,"approved");assert.equal(v.case.history.length,6);
   deny(await decide(decider,"publication_authorized",6));deny(await read(parent));deny(await read(student));
+  assert.equal(ok(await visaRead(visaUser)).pdf,null);
+  deny(await authorize(visaUser,6,"a".repeat(64)));
   deny(await rpc(decider,"schoolnet_bulletin_v2_prototype_transition",{p_case_id:cid,p_action:"publication_authorized",p_expected_version:6,p_idempotency_key:randomUUID(),p_reason:null}));
  });
  await t.test("approved revision generates one private PDF and immutable manifest",async()=>{
@@ -80,7 +84,7 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   assert.equal(db("SELECT public::text FROM storage.buckets WHERE id='"+BUCKET+"'"),"false");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
   const manifest=JSON.parse(db("SELECT jsonb_build_object('path',object_path,'hash',pdf_sha256,'revision',document_revision,'bytes',bytes) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"));
-  assert.equal(manifest.revision,2);
+  assert.equal(manifest.revision,2);firstHash=manifest.hash;
   // Read with the local worker service identity only for content verification.
   const status=spawnSync("supabase",["status","-o","env"],{cwd:"tests/s4c3c35-supabase-ci",encoding:"utf8",timeout:20000});
   assert.equal(status.status,0);
@@ -92,15 +96,58 @@ test("S4-G.4-B: genuine local JWT submission, correction, resubmission and separ
   const raw=bytes.toString("latin1");
   const decoded=Array.from(raw.matchAll(/<([0-9a-f]*)> Tj ET/g),m=>Buffer.from(m[1],"hex").toString("latin1")).join(" ");
   assert.match(decoded,/Excellent travail fictif, précision ajoutée/);assert.match(decoded,/Synthèse initiale fictive/);assert.match(raw,/NON SIGNE/);
-  for(const u of [teacher,admin,decider,parent,student,other]){
+  for(const u of [teacher,admin,decider,parent,student,other,visaUser,foreignAdmin]){
    const direct=await fetch(api+"/storage/v1/object/authenticated/"+BUCKET+"/"+manifest.path,{headers:{apikey:anon,Authorization:"Bearer "+u.jwt},signal:AbortSignal.timeout(20000)});
    assert.equal(direct.ok,false);
   }
  });
+ await t.test("visa eligibility is scoped to distinct role and exact private PDF",async()=>{
+  const v=ok(await visaRead(visaUser));assert.equal(v.canAuthorize,true);assert.equal(v.pdf.sha256,firstHash);assert.equal(v.sourceReady,true);
+  assert.deepEqual(Object.keys(v.pdf).sort(),["bytes","preparedAt","sha256"]);
+  assert.equal(ok(await visaRead(admin)).canAuthorize,false);assert.equal(ok(await visaRead(decider)).canAuthorize,false);
+  for(const u of [teacher,parent,student,foreignAdmin])deny(await visaRead(u));
+  for(const u of [teacher,parent,student,admin,decider,foreignAdmin])deny(await authorize(u,6,firstHash));
+  deny(await authorize(visaUser,5,firstHash));deny(await authorize(visaUser,6,"f".repeat(64)));
+ });
  await t.test("source changed after approval blocks even a prepared PDF retry",async()=>{
   ok(await save(teacher,math,latestMath,"Appréciation modifiée après approbation"));
   const stale=worker();assert.notEqual(stale.status,0);
+  assert.equal(ok(await visaRead(visaUser)).sourceReady,false);
+  deny(await authorize(visaUser,6,firstHash));
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"1");
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+ });
+
+ await t.test("reviewer reopens approved revision and preserves old PDF",async()=>{
+  deny(await decide(visaUser,"correction_requested",6,"Corriger après approbation"));
+  const r=ok(await decide(decider,"correction_requested",6,"Appréciation modifiée après approbation"));assert.equal(r.version,7);
+  const next=ok(await resubmit(teacher,7));assert.equal(next.version,9);
+  assert.equal(ok(await decide(decider,"approval_granted",9)).version,10);
+  assert.equal(worker().status,0);
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"2");
+  assert.equal(db("SELECT pdf_sha256 FROM schoolnet_private.school_bulletin_v2_pdf_artifacts WHERE document_revision=2"),firstHash);
+ });
+ await t.test("visa requires current grant, correct PDF and records one immutable event",async()=>{
+  const v=ok(await visaRead(visaUser));assert.equal(v.version,10);assert.equal(v.documentRevision,3);assert.notEqual(v.pdf.sha256,firstHash);
+  const sha=v.pdf.sha256,key=randomUUID();
+  deny(await authorize(visaUser,10,firstHash));
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=now() WHERE user_id='"+visaUser.id+"' AND capability='authorize_publication'");
+  assert.equal(ok(await visaRead(visaUser)).canAuthorize,false);
+  deny(await authorize(visaUser,10,sha,key));
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=NULL WHERE user_id='"+visaUser.id+"' AND capability='authorize_publication'");
+  const r=ok(await authorize(visaUser,10,sha,key));assert.equal(r.version,11);assert.equal(r.state,"authorized_for_publication");assert.equal(r.replayed,false);
+  assert.equal(ok(await authorize(visaUser,10,sha,key)).replayed,true);
+  deny(await authorize(visaUser,10,firstHash,key));
+  const after=ok(await read(admin));assert.equal(after.case.state,"authorized_for_publication");assert.equal(after.case.history.length,11);
+  assert.match(after.case.history.at(-1).reason,new RegExp("pdf_sha256="+sha+"$"));
+  assert.equal(ok(await visaRead(visaUser)).canAuthorize,false);
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
+  deny(await read(parent));deny(await read(student));
+  deny(await rpc(visaUser,"schoolnet_bulletin_v2_prototype_transition",{p_case_id:cid,p_action:"publication_executed",p_expected_version:11,p_idempotency_key:randomUUID(),p_reason:null}));
+  const reopened=ok(await decide(decider,"correction_requested",11,"Retour en correction après visa fictif"));assert.equal(reopened.version,12);
+  deny(await authorize(visaUser,10,sha,key));
+  assert.equal(db("SELECT (publication_authorizer_id IS NULL)::text FROM schoolnet_private.school_bulletin_v2_cases WHERE id='"+cid+"'"),"true");
+  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts"),"2");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publications"),"0");
  });
 

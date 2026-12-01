@@ -69,7 +69,9 @@ BEGIN
   RETURN jsonb_build_object('caseId',c.id,'state',prior.to_state,'version',prior.to_version,'replayed',true);
  END IF;
  IF c.row_version<>p_version THEN RAISE EXCEPTION 'S4G4B2_STALE_VERSION' USING ERRCODE='PT409'; END IF;
- IF c.state<>'submitted' THEN RAISE EXCEPTION 'S4G4B2_INVALID_STATE' USING ERRCODE='42501'; END IF;
+ IF c.state<>'submitted' AND NOT (p_action='correction_requested' AND c.state IN ('approved','authorized_for_publication')
+ AND NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_publications x WHERE x.case_id=c.id))
+ THEN RAISE EXCEPTION 'S4G4B2_INVALID_STATE' USING ERRCODE='42501'; END IF;
  IF p_action='approval_granted' THEN
   -- Corrections may be requested even if source/mandate changed. Approval may not.
   IF NOT EXISTS(SELECT 1 FROM schoolnet_private.school_class_principal_mandates d
@@ -83,7 +85,7 @@ BEGIN
  END IF;
  next_state:=CASE p_action WHEN 'approval_granted' THEN 'approved' WHEN 'approval_refused' THEN 'refused' ELSE 'correction_requested' END;
  UPDATE schoolnet_private.school_bulletin_v2_cases SET state=next_state,row_version=row_version+1,updated_at=clock_timestamp(),
- approver_id=CASE WHEN p_action='approval_granted' THEN actor ELSE NULL END WHERE id=c.id;
+ approver_id=CASE WHEN p_action='approval_granted' THEN actor ELSE NULL END,publication_authorizer_id=NULL WHERE id=c.id;
  INSERT INTO schoolnet_private.school_bulletin_v2_events(school_id,case_id,actor_id,action,from_state,to_state,from_version,to_version,idempotency_key,reason,created_at)
  VALUES(c.school_id,c.id,actor,p_action,c.state,next_state,c.row_version,c.row_version+1,k,reason,
  GREATEST(clock_timestamp(),(SELECT max(e.created_at)+interval '1 microsecond' FROM schoolnet_private.school_bulletin_v2_events e WHERE e.case_id=c.id)));
