@@ -137,9 +137,13 @@ GRANT EXECUTE ON FUNCTION public.schoolnet_teacher_attendance_catalog(uuid) TO a
 
 -- Restrictive policies ensure legacy OR policies cannot grant access to V2 data.
 CREATE POLICY s4d1_school_session_read_boundary ON public.attendance_sessions AS RESTRICTIVE FOR SELECT TO authenticated
- USING (NOT schoolnet_private.s4d1_is_school_class(class_id) OR schoolnet_private.s4d1_session_read(id));
+ USING (NOT schoolnet_private.s4d1_is_school_class(class_id)
+  OR (teacher_id=auth.uid() AND schoolnet_private.s4d1_teacher_class(class_id))
+  OR schoolnet_private.s4d1_session_read(id));
 CREATE POLICY s4d1_school_session_read ON public.attendance_sessions FOR SELECT TO authenticated
- USING (schoolnet_private.s4d1_is_school_class(class_id) AND schoolnet_private.s4d1_session_read(id));
+ USING (schoolnet_private.s4d1_is_school_class(class_id) AND (
+  (teacher_id=auth.uid() AND schoolnet_private.s4d1_teacher_class(class_id))
+  OR schoolnet_private.s4d1_session_read(id)));
 CREATE POLICY s4d1_school_session_insert_boundary ON public.attendance_sessions AS RESTRICTIVE FOR INSERT TO authenticated
  WITH CHECK (NOT schoolnet_private.s4d1_is_school_class(class_id) OR (teacher_id=auth.uid() AND schoolnet_private.s4d1_teacher_course(class_id,course_id)));
 CREATE POLICY s4d1_school_session_insert ON public.attendance_sessions FOR INSERT TO authenticated
@@ -215,7 +219,7 @@ CREATE TRIGGER s4d1_official_session_guard BEFORE INSERT OR UPDATE OR DELETE ON 
 
 CREATE FUNCTION schoolnet_private.s4d1_official_record_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $f$
-DECLARE v_session uuid; v_class uuid; old_school boolean:=false; new_school boolean:=false;
+DECLARE v_session uuid; v_class uuid; v_course uuid; v_teacher uuid; v_status text; old_school boolean:=false; new_school boolean:=false;
 BEGIN
  IF TG_OP<>'INSERT' THEN old_school:=schoolnet_private.s4d1_school_session(OLD.session_id); END IF;
  IF TG_OP<>'DELETE' THEN new_school:=schoolnet_private.s4d1_school_session(NEW.session_id); END IF;
@@ -224,8 +228,11 @@ BEGIN
  THEN RAISE EXCEPTION 'S4D1_OFFICIAL_RECORD_IDENTITY_IMMUTABLE' USING ERRCODE='42501'; END IF;
  v_session:=CASE WHEN TG_OP='DELETE' THEN OLD.session_id ELSE NEW.session_id END;
  -- Serialize against closure; no insert or update can commit against a closed call.
- SELECT class_id INTO v_class FROM public.attendance_sessions WHERE id=v_session FOR UPDATE;
- IF NOT schoolnet_private.s4d1_session_owner(v_session,true) THEN RAISE EXCEPTION 'S4D1_OFFICIAL_RECORD_WRITE_DENIED' USING ERRCODE='42501'; END IF;
+ SELECT class_id,course_id,teacher_id,status::text INTO v_class,v_course,v_teacher,v_status
+ FROM public.attendance_sessions WHERE id=v_session FOR UPDATE;
+ IF NOT FOUND OR v_teacher IS DISTINCT FROM auth.uid() OR v_status NOT IN ('draft','open')
+ OR NOT schoolnet_private.s4d1_teacher_course(v_class,v_course)
+ THEN RAISE EXCEPTION 'S4D1_OFFICIAL_RECORD_WRITE_DENIED' USING ERRCODE='42501'; END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  IF NEW.marked_by IS DISTINCT FROM auth.uid() OR NOT schoolnet_private.s4d1_student_in_class(v_class,NEW.student_id)
  THEN RAISE EXCEPTION 'S4D1_OFFICIAL_STUDENT_SCOPE_DENIED' USING ERRCODE='42501'; END IF;
