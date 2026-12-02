@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import HostedBulletinPdfPanel from "./HostedBulletinPdfPanel";
 import {type DraftScope,type CoordinationPreview,formatDraftScore} from "../lib/pedagogicalBulletinDraftModel";
 import {type PedagogicalCaseRead,type PedagogicalDecision} from "../lib/pedagogicalBulletinLabModel";
 import {readPilotCase,actPilot,activatePilot,pilotError} from "../lib/pedagogicalBulletinPilotApi";
@@ -42,7 +43,7 @@ export default function HostedBulletinPilotPanel({scope,studentId,teacher,live}:
   finally{setBusy(false);}
  }
  return <section className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-4">
-  <header className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold text-indigo-700">S4-G.6-A · PILOTE SUPABASE PRINCIPAL</p><h3 className="font-bold text-lg">Constitution et révisions du bulletin</h3><p className="text-xs text-slate-600">6e A · T1 · dossier de test non officiel. Aucun PDF ni diffusion.</p></div><button className="sn-btn-ghost" disabled={busy} type="button" onClick={reload}>Actualiser le dossier</button></header>
+  <header className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold text-indigo-700">S4-G.6-B · PILOTE SUPABASE PRINCIPAL</p><h3 className="font-bold text-lg">Constitution et révisions du bulletin</h3><p className="text-xs text-slate-600">6e A · T1 · dossier de test non officiel. Aucune diffusion.</p></div><button className="sn-btn-ghost" disabled={busy} type="button" onClick={reload}>Actualiser le dossier</button></header>
   {error?<p role="alert" className="text-red-700 text-sm">{error}</p>:!data?<p role="status">Vérification des habilitations…</p>:<>
    {canActivate&&<div className="rounded-lg bg-white border p-3 space-y-2"><p className="text-sm">Activation réservée au responsable de l’établissement pilote. Désignation de Yapi Bernard et mandats de soumission/décision pour 30 jours. Aucun droit de publication.</p><button type="button" className="sn-btn-primary" disabled={busy} onClick={()=>void run("activate")}>Activer le pilote des bulletins</button></div>}
    <div className="rounded-lg bg-white border p-3 text-sm"><strong>{complete?"Dossier pédagogique complet":"Dossier pédagogique à compléter"}</strong>
@@ -58,6 +59,7 @@ export default function HostedBulletinPilotPanel({scope,studentId,teacher,live}:
     <div><strong>Appréciation générale figée</strong>{row.snapshot.comments.filter(c=>c.subjectId===null).map(c=><p key={c.id} className="text-sm whitespace-pre-wrap break-words">{c.authorName} — {c.body}</p>)}</div>
     <details><summary className="cursor-pointer font-semibold">Historique ({row.history.length})</summary>{row.history.map(e=><div className="border-t mt-2 pt-2 text-sm" key={e.version}><strong>{labels[e.action]??e.action}</strong> · {e.authorName}<p>{new Date(e.createdAt).toLocaleString("fr-FR")}</p>{e.reason&&<p className="whitespace-pre-wrap break-words">{e.reason}</p>}</div>)}</details>
    </div>:<p className="text-sm">Aucun bulletin soumis.</p>}
+   {!teacher&&row?.state==="approved"&&<HostedBulletinPdfPanel key={row.caseId+"|"+row.version} scope={scope} studentId={studentId} row={row}/>}
    {canSubmit&&<button type="button" className="sn-btn-primary" disabled={busy} onClick={()=>void run(row?"resubmit":"submit")}>{row?"Soumettre une nouvelle révision":"Constituer et soumettre le bulletin"}</button>}
    {(canDecide||canCorrect)&&<div className="space-y-2">
     <label className="block text-sm font-semibold">Motif de correction ou de refus<textarea className="sn-input mt-1 w-full" maxLength={2000} disabled={busy} value={reason} onChange={e=>setReason(e.target.value)}/></label>

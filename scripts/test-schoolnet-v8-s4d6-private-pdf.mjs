@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {renderPrivateLabBulletin,assertApprovedLabSnapshot} from "./lib/schoolnetPrivatePdf.mjs";
+import {renderPrivateLabBulletin,assertApprovedLabSnapshot,renderHostedPilotBulletin} from "./lib/schoolnetPrivatePdf.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const id=x=>"00000000-0000-4000-8000-"+String(x).padStart(12,"0");
@@ -141,4 +141,16 @@ test("S4-G.5-A: multiline subject names and long contributions stay inside page 
    assert.ok(Number(m[2])>=47&&Number(m[2])<=842);
  }
  assert.match(content,/<46494e> Tj ET/);
+});
+
+test("S4-G.6-B hosted specimen retains exact scope, contributions and nonpublication watermark",()=>{
+ const v=copy();
+ Object.assign(v,{schoolId:"815e981c-b28a-4007-8f1a-7c5d53b7923e",schoolYearId:"9583e1c8-528e-42f8-ac43-197da5a988d0",classId:"87c9efab-0a3d-4926-b713-cea0e35c0e32",periodId:"1908827c-7349-442c-9ff8-8ff33835636e",studentId:"3610b265-040c-48b8-8a52-15da7d2185be"});
+ Object.assign(v.projection,{schoolId:v.schoolId,schoolYearId:v.schoolYearId,classId:v.classId,periodId:v.periodId,studentId:v.studentId,projection:"schoolnet_v2_pedagogical_draft_v1",pedagogicalScoped:true,documentState:"provisional",principalMandateId:id(80),sourceEvidenceDigest:"b".repeat(64),
+ comments:[{id:id(90),subjectId:id(21),authorName:"Enseignant fictif",body:"Très bon travail.",createdAt:"2026-12-02T00:00:00Z"},
+ {id:id(91),subjectId:id(22),authorName:"Enseignant fictif",body:"Excellent travail.",createdAt:"2026-12-02T00:00:00Z"},
+ {id:id(92),subjectId:null,authorName:"Professeur principal",body:"Bonne synthèse.",createdAt:"2026-12-02T00:00:00Z"}]});
+ const result=renderHostedPilotBulletin(v);assert.equal(result.sha256,renderHostedPilotBulletin(v).sha256);
+ const raw=result.bytes.toString("latin1");assert.match(raw,/PILOTE DE TEST/);assert.match(raw,/College Test Code Auto/);assert.match(raw,/NE PAS PUBLIER/);assert.match(raw,/NON SIGNE/);
+ assert.throws(()=>renderHostedPilotBulletin({...v,studentId:id(999),projection:{...v.projection,studentId:id(999)}}));
 });
