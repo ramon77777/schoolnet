@@ -25,28 +25,8 @@ CREATE TABLE schoolnet_private.school_bulletin_v2_pdf_artifacts (
  pdf_sha256 text NOT NULL CHECK(pdf_sha256 ~ '^[0-9a-f]{64}$'),
  source_digest text NOT NULL CHECK(source_digest ~ '^[0-9a-f]{64}$'),
  bytes integer NOT NULL CHECK(bytes BETWEEN 500 AND 1048576),
- object_fingerprint text NOT NULL CHECK(object_fingerprint ~ '^[0-9a-f]{64} DEFAULT 'prepared' CHECK(status='prepared'),
- prepared_at timestamptz NOT NULL DEFAULT now(),
- FOREIGN KEY(school_id,case_id)
-  REFERENCES schoolnet_private.school_bulletin_v2_cases(school_id,id),
- FOREIGN KEY(school_id,snapshot_id)
-  REFERENCES schoolnet_private.school_bulletin_v2_snapshots(school_id,id),
- UNIQUE(school_id,case_id,document_revision),
- UNIQUE(bucket_id,object_path),
- UNIQUE(school_id,snapshot_id)
-);
-
-ALTER TABLE schoolnet_private.school_bulletin_v2_pdf_artifacts
- ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE schoolnet_private.school_bulletin_v2_pdf_artifacts
- FROM PUBLIC,anon,authenticated,service_role;
-
-CREATE TRIGGER s4d6_pdf_manifest_no_mutation
- BEFORE UPDATE OR DELETE ON schoolnet_private.school_bulletin_v2_pdf_artifacts
- FOR EACH ROW EXECUTE FUNCTION schoolnet_private.s4d3k_immutable();
-
-),
- prepared_by uuid NOT NULL CHECK(prepared_by='616cd60a-5d06-4451-8e85-9fcc583f2774'::uuid),
+ object_fingerprint text NOT NULL CHECK(object_fingerprint ~ '^[0-9a-f]{64}$'),
+ prepared_by uuid NOT NULL REFERENCES public.profiles(id) CHECK(prepared_by='616cd60a-5d06-4451-8e85-9fcc583f2774'::uuid),
  prepared_case_version integer NOT NULL CHECK(prepared_case_version>0),
  CHECK(school_id='815e981c-b28a-4007-8f1a-7c5d53b7923e'::uuid),
  status text NOT NULL DEFAULT 'prepared' CHECK(status='prepared'),
@@ -68,7 +48,6 @@ REVOKE ALL ON TABLE schoolnet_private.school_bulletin_v2_pdf_artifacts
 CREATE TRIGGER s4d6_pdf_manifest_no_mutation
  BEFORE UPDATE OR DELETE ON schoolnet_private.school_bulletin_v2_pdf_artifacts
  FOR EACH ROW EXECUTE FUNCTION schoolnet_private.s4d3k_immutable();
-
 
 -- A visa of the specimen is an immutable administrative record, NOT a
 -- publication authorization. Same existing pilot admin, separate explicit act.
@@ -101,16 +80,16 @@ BEGIN
  OR NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.requester_id,'submit')
  OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_events e
  WHERE e.case_id=c.id AND e.school_id=c.school_id AND e.actor_id=c.approver_id AND e.action='approval_granted' AND e.to_version=c.row_version)
- THEN RAISE EXCEPTION 'S4G5A_APPROVAL_REVOKED' USING ERRCODE='42501';END IF;
+ THEN RAISE EXCEPTION 'S4G6B_APPROVAL_REVOKED' USING ERRCODE='42501';END IF;
  s:=schoolnet_private.s4g4b_current_snapshot(c);
  IF NOT EXISTS(SELECT 1 FROM schoolnet_private.school_class_principal_mandates d
  WHERE d.id::text=s.source_projection->>'principalMandateId' AND d.teacher_id=c.requester_id
  AND d.school_id=c.school_id AND d.class_id=c.class_id AND d.school_year_id=c.school_year_id
  AND schoolnet_private.s4g1_principal_effective(d.id))
- THEN RAISE EXCEPTION 'S4G5A_MANDATE_REVOKED' USING ERRCODE='42501';END IF;
+ THEN RAISE EXCEPTION 'S4G6B_MANDATE_REVOKED' USING ERRCODE='42501';END IF;
  live:=schoolnet_private.s4g4b_live_source(c.school_id,c.period_id,c.class_id,c.student_id);
  IF encode(sha256(convert_to(live::text,'UTF8')),'hex') IS DISTINCT FROM s.source_digest
- THEN RAISE EXCEPTION 'S4G5A_OBSOLETE_SOURCE' USING ERRCODE='42501';END IF;
+ THEN RAISE EXCEPTION 'S4G6B_OBSOLETE_SOURCE' USING ERRCODE='42501';END IF;
  RETURN jsonb_build_object('caseId',c.id,'schoolId',c.school_id,'schoolYearId',c.school_year_id,'classId',c.class_id,
  'periodId',c.period_id,'studentId',c.student_id,'snapshotId',s.id,'documentRevision',c.document_revision,
  'sourceDigest',s.source_digest,'projection',s.source_projection,'caseState',c.state);
