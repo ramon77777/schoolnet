@@ -146,10 +146,13 @@ GRANT EXECUTE ON FUNCTION public.schoolnet_bulletin_v2_pilot_pdf_controls(uuid,i
 -- Service-only bridge. Edge verifies JWT with GoTrue before deriving actor/session.
 -- No client-supplied actor/path, no authenticated EXECUTE on the bridge.
 -- Function-local GUC restores the original claim on exit.
-CREATE FUNCTION schoolnet_private.s4g6b_worker(p_actor uuid,p_session uuid,p_exp bigint,p_case uuid,p_version integer,p_action text,p_sha text,p_bytes integer,p_fp text)
-RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' SET "request.jwt.claim.sub"='' AS $f$
+CREATE SCHEMA schoolnet_pdf_worker_private;
+REVOKE ALL ON SCHEMA schoolnet_pdf_worker_private FROM PUBLIC,anon,authenticated,service_role;
+GRANT USAGE ON SCHEMA schoolnet_pdf_worker_private TO service_role;
+CREATE FUNCTION schoolnet_pdf_worker_private.s4g6b_worker(p_actor uuid,p_session uuid,p_exp bigint,p_case uuid,p_version integer,p_action text,p_sha text,p_bytes integer,p_fp text)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' AS $f$
 DECLARE c schoolnet_private.school_bulletin_v2_cases%ROWTYPE; a schoolnet_private.school_bulletin_v2_pdf_artifacts%ROWTYPE;
- v schoolnet_private.school_bulletin_v2_pilot_visas%ROWTYPE; src jsonb; path text; fp text; digest text;
+ v schoolnet_private.school_bulletin_v2_pilot_visas%ROWTYPE; src jsonb; path text; fp text; digest text; before_sub text:=current_setting('request.jwt.claim.sub',true); result jsonb;
 BEGIN
  IF p_actor IS DISTINCT FROM '616cd60a-5d06-4451-8e85-9fcc583f2774'::uuid OR p_session IS NULL OR p_exp IS NULL
  OR p_exp<=extract(epoch FROM clock_timestamp()) OR p_exp>extract(epoch FROM clock_timestamp()+interval '24 hours')
@@ -178,8 +181,8 @@ BEGIN
  IF a.id IS NOT NULL AND (a.snapshot_id IS DISTINCT FROM c.snapshot_id OR a.source_digest IS DISTINCT FROM digest
  OR a.prepared_case_version IS DISTINCT FROM c.row_version) THEN RAISE EXCEPTION 'S4G6B_MANIFEST_MISMATCH' USING ERRCODE='42501';END IF;
  IF p_action='source' THEN
-  IF a.id IS NOT NULL THEN RETURN jsonb_build_object('exists',true);END IF;
-  RETURN jsonb_build_object('exists',false,'source',src);
+  IF a.id IS NOT NULL THEN result:=jsonb_build_object('exists',true); PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true); RETURN result;END IF;
+  result:=jsonb_build_object('exists',false,'source',src); PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true); RETURN result;
  END IF;
  IF p_action='preview' OR p_action='visa' THEN
   IF a.id IS NULL OR p_sha IS DISTINCT FROM a.pdf_sha256 OR p_bytes IS DISTINCT FROM a.bytes THEN RAISE EXCEPTION 'S4G6B_PDF_REQUIRED' USING ERRCODE='42501';END IF;
@@ -193,7 +196,7 @@ BEGIN
  OR a.bytes IS DISTINCT FROM p_bytes OR a.object_fingerprint IS DISTINCT FROM fp)
  THEN RAISE EXCEPTION 'S4G6B_OBJECT_CHANGED' USING ERRCODE='PT409';END IF;
  IF p_action IN ('inspect','preview') THEN
-  RETURN jsonb_build_object('path',path,'fingerprint',fp,'sha256',p_sha,'bytes',p_bytes);
+  result:=jsonb_build_object('path',path,'fingerprint',fp,'sha256',p_sha,'bytes',p_bytes); PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true); RETURN result;
  END IF;
  IF p_fp IS DISTINCT FROM fp THEN RAISE EXCEPTION 'S4G6B_OBJECT_CHANGED' USING ERRCODE='PT409';END IF;
  IF p_action='register' THEN
@@ -201,20 +204,23 @@ BEGIN
    INSERT INTO schoolnet_private.school_bulletin_v2_pdf_artifacts(school_id,case_id,snapshot_id,document_revision,bucket_id,object_path,pdf_sha256,source_digest,bytes,object_fingerprint,prepared_by,prepared_case_version)
    VALUES(c.school_id,c.id,c.snapshot_id,c.document_revision,'schoolnet-v2-pilot-private-pdf',path,p_sha,digest,p_bytes,fp,p_actor,c.row_version) RETURNING * INTO a;
   END IF;
-  RETURN jsonb_build_object('caseId',c.id,'version',c.row_version,'pdfPrepared',true);
+  result:=jsonb_build_object('caseId',c.id,'version',c.row_version,'pdfPrepared',true); PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true); RETURN result;
  END IF;
  -- A separate visa ledger bound to this exact approved revision and PDF.
  INSERT INTO schoolnet_private.school_bulletin_v2_pilot_visas(artifact_id,actor_id,case_version,pdf_sha256)
  VALUES(a.id,p_actor,c.row_version,p_sha) ON CONFLICT(artifact_id) DO NOTHING;
  SELECT * INTO STRICT v FROM schoolnet_private.school_bulletin_v2_pilot_visas WHERE artifact_id=a.id;
  IF v.case_version<>c.row_version OR v.pdf_sha256<>p_sha OR v.actor_id<>p_actor THEN RAISE EXCEPTION 'S4G6B_VISA_MISMATCH' USING ERRCODE='42501';END IF;
- RETURN jsonb_build_object('caseId',c.id,'version',c.row_version,'visaAt',v.created_at);
+ result:=jsonb_build_object('caseId',c.id,'version',c.row_version,'visaAt',v.created_at); PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true); RETURN result;
+EXCEPTION WHEN OTHERS THEN
+ PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true);
+ RAISE;
 END $f$;
-REVOKE ALL ON FUNCTION schoolnet_private.s4g6b_worker(uuid,uuid,bigint,uuid,integer,text,text,integer,text) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION schoolnet_private.s4g6b_worker(uuid,uuid,bigint,uuid,integer,text,text,integer,text) TO service_role;
+REVOKE ALL ON FUNCTION schoolnet_pdf_worker_private.s4g6b_worker(uuid,uuid,bigint,uuid,integer,text,text,integer,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION schoolnet_pdf_worker_private.s4g6b_worker(uuid,uuid,bigint,uuid,integer,text,text,integer,text) TO service_role;
 CREATE FUNCTION public.schoolnet_bulletin_v2_pilot_pdf_worker(p_actor uuid,p_session uuid,p_exp bigint,p_case_id uuid,p_expected_version integer,p_action text,p_pdf_sha256 text,p_bytes integer,p_fingerprint text)
 RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path=pg_catalog AS $f$
- SELECT schoolnet_private.s4g6b_worker(p_actor,p_session,p_exp,p_case_id,p_expected_version,p_action,p_pdf_sha256,p_bytes,p_fingerprint);
+ SELECT schoolnet_pdf_worker_private.s4g6b_worker(p_actor,p_session,p_exp,p_case_id,p_expected_version,p_action,p_pdf_sha256,p_bytes,p_fingerprint);
 $f$;
 REVOKE ALL ON FUNCTION public.schoolnet_bulletin_v2_pilot_pdf_worker(uuid,uuid,bigint,uuid,integer,text,text,integer,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.schoolnet_bulletin_v2_pilot_pdf_worker(uuid,uuid,bigint,uuid,integer,text,text,integer,text) TO service_role;
