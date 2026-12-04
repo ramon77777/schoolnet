@@ -60,8 +60,8 @@ BEGIN
  'declaredGender',NULLIF(btrim(pr.gender),''),
  'photoState',CASE WHEN e.photo_bytes IS NOT NULL THEN 'recorded' WHEN NULLIF(btrim(pr.avatar_url),'') IS NULL THEN 'not_provided' ELSE 'verification_required' END,
  'photoSha256',CASE WHEN e.photo_bytes IS NOT NULL THEN encode(sha256(e.photo_bytes),'hex') END,
- 'internalEnrollmentNumber',(SELECT CASE WHEN count(*)=1 THEN min(NULLIF(btrim(e.enrollment_number),'')) END FROM public.student_enrollments e
- WHERE e.student_id=p_student AND e.class_id=p_class AND e.school_year_id=yr AND e.status::text='active'),
+ 'internalEnrollmentNumber',(SELECT CASE WHEN count(*)=1 THEN min(NULLIF(btrim(enr.enrollment_number),'')) END FROM public.student_enrollments enr
+ WHERE enr.student_id=p_student AND enr.class_id=p_class AND enr.school_year_id=yr AND enr.status::text='active'),
  'nationalMatricule',e.national_matricule,'birthDate',e.birth_date,'birthPlace',e.birth_place,'repeatingStatus',e.repeating_status,
  'officialName',e.official_name,'schoolGender',e.school_gender,'recordId',e.id,'recordVersion',COALESCE(e.sequence_no,0),'recordedAt',e.created_at,
  'sourceReference',CASE WHEN can_edit THEN e.source_reference END,'canEdit',can_edit AND COALESCE(e.sequence_no,0)<100)
