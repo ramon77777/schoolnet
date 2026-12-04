@@ -16,6 +16,7 @@ import AdminClasses from "../features/admin/pages/AdminClasses";
 import AdminContent from "../features/admin/pages/AdminContent";
 import AdminSettings from "../features/admin/pages/AdminSettings";
 import AdminSchoolYears from "@/features/admin/pages/AdminSchoolYears";
+import AdminAcademicSubjects from "@/features/admin/pages/AdminAcademicSubjects";
 import AdminSchools from "@/features/admin/pages/AdminSchools";
 import AdminSchoolInvitations from "@/features/admin/pages/AdminSchoolInvitations";
 import LocalSchoolDashboard from "@/features/schools/pages/LocalSchoolDashboard";
@@ -24,11 +25,15 @@ import LocalSchoolTeachers from "@/features/schools/pages/LocalSchoolTeachers";
 import LocalSchoolStudents from "@/features/schools/pages/LocalSchoolStudents";
 import LocalSchoolAssignments from "@/features/schools/pages/LocalSchoolAssignments";
 import LocalSchoolPedagogy from "@/features/schools/pages/LocalSchoolPedagogy";
+import LocalSchoolAttendanceOverview from "@/features/schools/pages/LocalSchoolAttendanceOverview";
 import LocalSchoolOfficialReportReadiness from "@/features/schools/pages/LocalSchoolOfficialReportReadiness";
 import LocalSchoolOfficialReportSpecimen from "@/features/schools/pages/LocalSchoolOfficialReportSpecimen";
 import LocalSchoolBulletinApprovalLab from "@/features/schools/pages/LocalSchoolBulletinApprovalLab";
+import SchoolnetV2FamilyLabGate from "@/features/official-documents/pages/SchoolnetV2FamilyLabGate";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
+import LocalSchoolOfficialGeneralAverages from "@/features/schools/pages/LocalSchoolOfficialGeneralAverages";
+import LocalSchoolAcademicSubjects from "@/features/schools/pages/LocalSchoolAcademicSubjects";
 import LocalSchoolCourses from "@/features/schools/pages/LocalSchoolCourses";
 import AdminAverages from "@/features/admin/pages/AdminAverages";
 import AdminPublicSite from "@/features/admin/pages/AdminPublicSite";
@@ -59,6 +64,8 @@ import TeacherAveragesHub from "@/features/teacher/pages/TeacherAveragesHub";
 import TeacherOfficialAverages from "@/features/teacher/pages/TeacherOfficialAverages";
 import TeacherCoefficients from "@/features/teacher/pages/TeacherCoefficients";
 import TeacherReportCards from "@/features/teacher/pages/TeacherReportCards";
+import TeacherBulletinPreparation from "@/features/teacher/pages/TeacherBulletinPreparation";
+import LocalSchoolBulletinConsultation from "@/features/schools/pages/LocalSchoolBulletinConsultation";
 import TeacherAttendance from "@/features/teacher/pages/TeacherAttendance";
 import TeacherTimetable from "@/features/teacher/pages/TeacherTimetable";
 
@@ -166,6 +173,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "student/enrollments", element: <EnrollmentRecordsPage /> },
+              { path: "student/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="student" /> },
 
               {
                 path: "student/courses",
@@ -297,6 +305,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "parent/children", element: <ParentChildren /> },
+              { path: "parent/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="parent" /> },
               { path: "parent/enrollments", element: <EnrollmentRecordsPage /> },
               { path: "parent/live", element: <ParentLiveSessionsPage /> },
               { path: "parent/deadlines", element: <ParentDeadlines /> },
@@ -392,6 +401,7 @@ export const router = createBrowserRouter([
                 path: "teacher/report-cards",
                 element: <TeacherReportCards />,
               },
+              { path: "teacher/bulletin-preparation", element: <TeacherBulletinPreparation /> },
               {
                 path: "teacher/messages",
                 element: <MessagingPage />,
@@ -413,12 +423,16 @@ export const router = createBrowserRouter([
               { path: "school/students", element: <LocalSchoolStudents /> },
               { path: "school/assignments", element: <LocalSchoolAssignments /> },
               { path: "school/pedagogy", element: <LocalSchoolPedagogy /> },
+              { path: "school/attendance", element: <LocalSchoolAttendanceOverview /> },
               { path: "school/report-readiness", element: <LocalSchoolOfficialReportReadiness /> },
+              { path: "school/bulletin-consultation", element: <LocalSchoolBulletinConsultation /> },
               { path: "school/report-specimen", element: <LocalSchoolOfficialReportSpecimen /> },
               { path: "school/approval-lab", element: <LocalSchoolBulletinApprovalLab /> },
               { path: "school/courses", element: <LocalSchoolCourses /> },
                { path: "school/assessments", element: <LocalSchoolAssessmentSupervision /> },
+              { path: "school/academic-subjects", element: <LocalSchoolAcademicSubjects /> },
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
+               { path: "school/official-general-averages", element: <LocalSchoolOfficialGeneralAverages /> },
             ],
           },
 
@@ -439,6 +453,7 @@ export const router = createBrowserRouter([
               { path: "admin/timetable",  element: <AdminTimetable />, },
               { path: "admin/rooms", element: <AdminRooms />, },
               { path: "admin/school-years", element: <AdminSchoolYears />, },
+              { path: "admin/academic-subjects", element: <AdminAcademicSubjects /> },
               { path: "admin/averages", element: <AdminAverages /> },
               { path: "/app/admin/report-cards", element: <AdminReportCards />, },
               { path: "admin/messages", element: <MessagingPage />,},

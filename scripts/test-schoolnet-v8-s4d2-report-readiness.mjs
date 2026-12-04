@@ -87,3 +87,13 @@ test("S4-D.2: SQL is an invoker-only aggregation and explicitly forbids publicat
   assert.match(sql,/GRANT EXECUTE ON FUNCTION/);
   assert.doesNotMatch(sql,/\b(?:INSERT INTO|UPDATE public\.|DELETE FROM|DROP TABLE|TRUNCATE)\b/i);
 });
+
+
+test("S4-D.2 integrated: no false zero before programme approval, prior routes preserved",()=>{
+ const p=source("src/features/schools/pages/LocalSchoolOfficialReportReadiness.tsx");
+ assert.match(p,/shown\.state === "not_configured" \? "—" : shown\.studentCount/);
+ assert.match(p,/to="\/app\/school\/official-general-averages"/);
+ const routes=source("src/routes/router.tsx");
+ for(const route of ["school/academic-subjects","school/official-general-averages","school/attendance","school/report-readiness","school/report-specimen","school/approval-lab","student/bulletins-v2-lab","parent/bulletins-v2-lab"])
+  assert.ok(routes.includes('path: "'+route+'"'));
+});

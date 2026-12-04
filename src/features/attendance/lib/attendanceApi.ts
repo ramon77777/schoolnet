@@ -20,6 +20,7 @@ type DbClass = {
   name: string;
   school_year: string | null;
   level_id: number;
+  learning_context: string;
 };
 
 type TeacherClassRow = {
@@ -89,6 +90,29 @@ export function getAttendanceErrorMessage(
   return fallback;
 }
 
+type OfficialAttendanceCatalog = {
+  classes: TeacherAttendanceClass[];
+  students: AttendanceStudent[];
+  courses: AttendanceCourse[];
+};
+
+const attendanceUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function readOfficialAttendanceCatalog(classId: string | null): Promise<OfficialAttendanceCatalog> {
+  const {data,error} = await supabase.rpc("schoolnet_teacher_attendance_catalog", {p_class_id: classId});
+  if (error) throw error;
+  const result = data as OfficialAttendanceCatalog | null;
+  if (!result || !Array.isArray(result.classes) || !Array.isArray(result.students) || !Array.isArray(result.courses)
+    || result.classes.some(c => !attendanceUuid.test(c.id) || c.learningContext !== "school" || typeof c.name !== "string")
+    || result.students.some(s => !attendanceUuid.test(s.id) || typeof s.fullName !== "string")
+    || result.courses.some(c => !attendanceUuid.test(c.id) || c.classId !== classId || c.status !== "active" || typeof c.title !== "string")
+    || (classId === null && (result.students.length > 0 || result.courses.length > 0))
+    || (classId !== null && result.classes.length > 0)) {
+    throw new Error("Réponse du catalogue officiel non conforme.");
+  }
+  return result;
+}
+
 /**
  * Retourne uniquement les classes réellement affectées
  * à l'enseignant connecté.
@@ -108,7 +132,8 @@ export async function getTeacherAttendanceClasses(
         id,
         name,
         school_year,
-        level_id
+        level_id,
+        learning_context
       )
       `
     )
@@ -120,11 +145,11 @@ export async function getTeacherAttendanceClasses(
 
   const rows = (data ?? []) as TeacherClassRow[];
 
-  return rows
+  const legacy = rows
     .map((row) => {
       const classRow = normalizeRelation(row.classes);
 
-      if (!classRow) {
+      if (!classRow || classRow.learning_context === "school") {
         return null;
       }
 
@@ -140,11 +165,10 @@ export async function getTeacherAttendanceClasses(
       (row): row is TeacherAttendanceClass =>
         row !== null
     )
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, "fr", {
-        numeric: true,
-      })
-    );
+    ;
+  const official = await readOfficialAttendanceCatalog(null);
+  return [...legacy, ...official.classes].sort((a,b) =>
+    a.name.localeCompare(b.name, "fr", {numeric: true}));
 }
 
 /**
@@ -154,8 +178,10 @@ export async function getTeacherAttendanceClasses(
  * l'enseignant connecté est réellement affecté à la classe.
  */
 export async function getAttendanceStudentsForClass(
-  classId: string
+  classId: string,
+  official = false
 ): Promise<AttendanceStudent[]> {
+  if (official) return (await readOfficialAttendanceCatalog(classId)).students;
   const { data, error } = await supabase
     .from("class_students")
     .select(
@@ -211,8 +237,10 @@ export async function getAttendanceStudentsForClass(
  */
 export async function getTeacherAttendanceCourses(
   teacherId: string,
-  classId: string
+  classId: string,
+  official = false
 ): Promise<AttendanceCourse[]> {
+  if (official) return (await readOfficialAttendanceCatalog(classId)).courses;
   const [createdResult, assignedResult] =
     await Promise.all([
       supabase
@@ -571,7 +599,8 @@ export async function saveAttendanceRecords(
  */
 export async function closeAttendanceSession(
   sessionId: string,
-  teacherId: string
+  teacherId: string,
+  official = false
 ): Promise<AttendanceSession> {
   const session = await getAttendanceSession(sessionId);
 
@@ -593,7 +622,11 @@ export async function closeAttendanceSession(
 
   const [studentsResult, recordsResult] =
     await Promise.all([
-      supabase
+      official
+        ? getAttendanceStudentsForClass(session.classId, true).then(students => ({
+            data: students.map(student => ({student_id:student.id})), error: null,
+          }))
+        : supabase
         .from("class_students")
         .select("student_id")
         .eq("class_id", session.classId),

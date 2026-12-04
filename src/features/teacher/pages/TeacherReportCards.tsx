@@ -1,3 +1,4 @@
+import {Link} from "react-router-dom";
 import {
   useCallback,
   useEffect,
@@ -489,6 +490,10 @@ export default function TeacherReportCards() {
         </div>
       </section>
 
+      <section className="sn-card p-5 flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-bold">Bulletins scolaires V2</h2><p className="text-sm text-slate-600">Appréciations officielles par matière et préparation par le professeur principal. Les fonctionnalités V1 ci-dessous restent indépendantes.</p></div>
+        <Link className="sn-btn-primary" to="/app/teacher/bulletin-preparation">Préparation pédagogique V2</Link>
+      </section>
       {successMessage ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
           ✅ {successMessage}

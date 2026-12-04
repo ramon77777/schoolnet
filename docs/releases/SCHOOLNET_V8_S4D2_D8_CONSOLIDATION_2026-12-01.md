@@ -1,0 +1,15 @@
+# SCHOOLNET V8 — intégration S4-D.2 à S4-D.8 (01/12/2026)
+
+## Version de travail consolidée
+PR #82, branche feature/schoolnet-v8-s4d8-family-ui-lab-20261130. Merge explicite des têtes 963c468c (pile #76 à #82) et 5294a049 (PR #75 avec #74). 59 fichiers spécifiques aux bulletins repris, 5 conflits résolus (package.json, navigation, dashboard, routes, vercel.json) ; conservation des versions récentes des moyennes et matières. Toutes les routes, contrats, tests et gardes laboratoire d'origine conservés. Vercel désactivé pour la branche. Pas de fusion main.
+
+## S4-D.2 : activation réelle
+Migration 20261201085914_schoolnet_v8_s4d2_official_report_readiness appliquée avec GO du propriétaire pour l'intégration groupée. Copie exacte SQL en migrations ; seul ajout au candidat d'origine : NOTIFY pgrst reload schema. RPC read-only SECURITY INVOKER, moteur privé et contrôle de rôle/mandat/classe/période existants. Test transactionnel sur schéma réel puis rollback : accès admin, refus autre école, classe invalide, enseignant, identité absente, anon sans EXECUTE, aucun nom ou résultat individuel, canGenerate=false/canPublish=false. Identités simulées en SQL, pas JWT navigateur.
+Postflight : état not_configured, 0 matière attendue par moteur, aucun calcul ; 14 profils, 1 bulletin V1, 6 séances et 6 marquages historiques, 2 liens catalogue conservés. Aucun programme créé ou approuvé. Aucun finding advisor sur nouvelle RPC.
+UI : programme non configuré affiché explicitement, tirets à la place de faux zéros, lien vers les moyennes. Maquette S4-D.3 reste fictive/non officielle.
+
+## S4-D.4 à D.8 : intégration du code, pas activation des actions réelles
+Les implémentations SQL tests/s4d3k à p, seeds et scripts bootstrap sont des fixtures/implémentations de laboratoire et ne sont PAS des migrations hébergées. Le SQL de preview S4-D.3b n'a pas été installé ici. Routes laboratoire restent strictement gated, PDF et accès famille V2 restent inactifs sur Supabase principal.
+Prérequis constatés : un seul administrateur d'établissement avec adhésion active, aucun programme approuvé, aucune séance officielle, aucun objet du circuit bulletin V2 installé. Aucun mandat de bulletin accordé automatiquement.
+Chemin de livraison : (1) recette groupée sur la version consolidée, configurer le programme complet et coefficients, évaluer les données réelles ; (2) valider la politique/mentions, rôle du second décideur et mandat(s) ; (3) adapter et vérifier les migrations métier sans fixture ni modification RLS V1, adapter les écrans à la sélection réelle, service privé de PDF côté serveur, stockage privé et recontrôles ; (4) confirmer les signatures/règles, tester les refus et autoriser explicitement l'activation de publication. Ne pas simplement lever le guard localhost ou déployer la passerelle locale. Aucune publication, génération officielle, signature ou accès familial nouveau autorisés par cette étape.
+Restauration complète de la sauvegarde privée R2 non validée. CI consolidée et recette navigateur restent à confirmer.

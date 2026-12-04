@@ -67,7 +67,8 @@ test("C3-A: RPC exclusives et aucune lecture directe des notes dans le navigateu
  assert.match(api,/supabase\.rpc\("schoolnet_school_grading_configuration"/);
  assert.match(api,/supabase\.rpc\("schoolnet_school_upsert_grading_period"/);
  assert.match(api,/supabase\.rpc\("schoolnet_school_set_subject_coefficient"/);
- assert.match(api,/supabase\.rpc\("schoolnet_school_set_assessment_coefficient"/);
+ // S4-G.2-A supersedes this historical write contract.
+ assert.doesNotMatch(api,/supabase\.rpc\("schoolnet_school_set_assessment_coefficient"/);
  assert.doesNotMatch(api,/\.from\(|\.insert\(|\.update\(|\.delete\(/);
  assert.doesNotMatch(ui,/\.from\(|assessment_submissions|student_period_averages|report_cards/);
  assert.match(ui,/filterSchoolsForLocalAdmin/);
