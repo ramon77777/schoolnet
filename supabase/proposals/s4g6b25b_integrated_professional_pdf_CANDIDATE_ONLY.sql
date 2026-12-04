@@ -499,6 +499,17 @@ BEGIN
  IF p_action='reserve' THEN
   result:=jsonb_build_object('path',path,'sha256',p_sha,'bytes',p_bytes,'reserved',true); PERFORM set_config('request.jwt.claim.sub',COALESCE(before_sub,''),true); PERFORM set_config('request.jwt.claims',COALESCE(before_claims,''),true); RETURN result;
  END IF;
+ -- Bind metadata through the SQL manifest/visa transaction, without locking the
+ -- entire Storage catalogue or holding a lock across HTTP.
+ IF p_action IN ('register','visa') THEN
+  BEGIN
+   PERFORM 1 FROM storage.buckets b WHERE b.id='schoolnet-v2-pilot-private-pdf' AND NOT b.public AND b.file_size_limit=1048576 AND b.allowed_mime_types=ARRAY['application/pdf']::text[] FOR SHARE OF b NOWAIT;
+   IF NOT FOUND THEN RAISE EXCEPTION 'S4G6B25_PRIVATE_BUCKET_REQUIRED' USING ERRCODE='42501';END IF;
+   PERFORM 1 FROM storage.objects o WHERE o.bucket_id='schoolnet-v2-pilot-private-pdf' AND o.name=path FOR SHARE OF o NOWAIT;
+   IF NOT FOUND THEN RAISE EXCEPTION 'S4G6B_PRIVATE_OBJECT_REQUIRED' USING ERRCODE='42501';END IF;
+  EXCEPTION WHEN lock_not_available THEN RAISE EXCEPTION 'S4G6B25_STORAGE_BUSY_RETRY' USING ERRCODE='PT409';
+  END;
+ END IF;
  fp:=schoolnet_private.s4g6b_object_fingerprint(path,p_bytes);
  IF fp IS NULL THEN RAISE EXCEPTION 'S4G6B_PRIVATE_OBJECT_REQUIRED' USING ERRCODE='42501';END IF;
  IF a.id IS NOT NULL AND (a.object_path IS DISTINCT FROM path OR a.pdf_sha256 IS DISTINCT FROM p_sha
