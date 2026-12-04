@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import HostedBulletinPdfPanel from "./HostedBulletinPdfPanel";
+import HostedBulletinRankingPanel from "./HostedBulletinRankingPanel";
 import {type DraftScope,type CoordinationPreview,formatDraftScore} from "../lib/pedagogicalBulletinDraftModel";
 import {type PedagogicalCaseRead,type PedagogicalDecision} from "../lib/pedagogicalBulletinLabModel";
 import {readPilotCase,actPilot,activatePilot,pilotError} from "../lib/pedagogicalBulletinPilotApi";
@@ -43,18 +44,19 @@ export default function HostedBulletinPilotPanel({scope,studentId,teacher,live}:
   finally{setBusy(false);}
  }
  return <section className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-4">
-  <header className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold text-indigo-700">S4-G.6-B · PILOTE SUPABASE PRINCIPAL</p><h3 className="font-bold text-lg">Constitution et révisions du bulletin</h3><p className="text-xs text-slate-600">6e A · T1 · dossier de test non officiel. Aucune diffusion.</p></div><button className="sn-btn-ghost" disabled={busy} type="button" onClick={reload}>Actualiser le dossier</button></header>
+  <header className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold text-indigo-700">S4-G.6-B2 · PILOTE SUPABASE PRINCIPAL</p><h3 className="font-bold text-lg">Constitution et révisions du bulletin</h3><p className="text-xs text-slate-600">6e A · T1 · dossier de test non officiel. Aucune diffusion.</p></div><button className="sn-btn-ghost" disabled={busy} type="button" onClick={reload}>Actualiser le dossier</button></header>
   {error?<p role="alert" className="text-red-700 text-sm">{error}</p>:!data?<p role="status">Vérification des habilitations…</p>:<>
    {canActivate&&<div className="rounded-lg bg-white border p-3 space-y-2"><p className="text-sm">Activation réservée au responsable de l’établissement pilote. Désignation de Yapi Bernard et mandats de soumission/décision pour 30 jours. Aucun droit de publication.</p><button type="button" className="sn-btn-primary" disabled={busy} onClick={()=>void run("activate")}>Activer le pilote des bulletins</button></div>}
    <div className="rounded-lg bg-white border p-3 text-sm"><strong>{complete?"Dossier pédagogique complet":"Dossier pédagogique à compléter"}</strong>
     {!complete&&<p>{[...(live.state!=="ready"?["Résultats incomplets"]:[]),...missing.map(s=>"Appréciation : "+s.subjectName),...(!general?["Appréciation générale"]:[])].join(" · ")}</p>}
    </div>
+   <HostedBulletinRankingPanel key={[schoolId,schoolYearId,classId,periodId,studentId,revision].join("|")} scope={scope} studentId={studentId} subjects={live.subjects}/>
    {row?<div className="rounded-lg bg-white border p-4 space-y-3">
     <p className="font-semibold">Révision {row.documentRevision} · {labels[row.state]}</p>
     <p className="text-sm">Moyenne générale figée : <strong>{formatDraftScore(row.snapshot.averageOn20)} / 20</strong></p>
     <p className="text-xs text-slate-600">La version soumise est distincte des données pédagogiques actuelles.</p>
-    <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm text-left"><thead><tr><th className="p-2">Matière</th><th className="p-2">Coef.</th><th className="p-2">Moyenne</th><th className="p-2">Appréciations figées</th></tr></thead><tbody>
-    {row.snapshot.subjects.map(s=><tr key={s.subjectId} className="border-t"><th className="p-2">{s.subjectName}</th><td className="p-2">{s.coefficient??"—"}</td><td className="p-2">{formatDraftScore(s.averageOn20)}</td><td className="p-2">{row.snapshot.comments.filter(c=>c.subjectId===s.subjectId).map(c=><p key={c.id} className="whitespace-pre-wrap break-words">{c.authorName} — {c.body}</p>)}</td></tr>)}
+    <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm text-left"><thead><tr><th className="p-2">Matière</th><th className="p-2">Coef.</th><th className="p-2">Moyenne</th><th className="p-2">M*Coeff</th><th className="p-2">Appréciations figées</th></tr></thead><tbody>
+    {row.snapshot.subjects.map(s=><tr key={s.subjectId} className="border-t"><th className="p-2">{s.subjectName}</th><td className="p-2">{s.coefficient??"—"}</td><td className="p-2">{formatDraftScore(s.averageOn20)}</td><td className="p-2">{formatDraftScore(s.averageOn20===null||s.coefficient===null?null:s.averageOn20*s.coefficient)}</td><td className="p-2">{row.snapshot.comments.filter(c=>c.subjectId===s.subjectId).map(c=><p key={c.id} className="whitespace-pre-wrap break-words">{c.authorName} — {c.body}</p>)}</td></tr>)}
     </tbody></table></div>
     <div><strong>Appréciation générale figée</strong>{row.snapshot.comments.filter(c=>c.subjectId===null).map(c=><p key={c.id} className="text-sm whitespace-pre-wrap break-words">{c.authorName} — {c.body}</p>)}</div>
     <details><summary className="cursor-pointer font-semibold">Historique ({row.history.length})</summary>{row.history.map(e=><div className="border-t mt-2 pt-2 text-sm" key={e.version}><strong>{labels[e.action]??e.action}</strong> · {e.authorName}<p>{new Date(e.createdAt).toLocaleString("fr-FR")}</p>{e.reason&&<p className="whitespace-pre-wrap break-words">{e.reason}</p>}</div>)}</details>

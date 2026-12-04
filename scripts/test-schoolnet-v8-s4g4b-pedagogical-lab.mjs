@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {isHostedBulletinRanking,formatBulletinRank} from "../src/features/official-documents/lib/hostedBulletinRankingModel.ts";
 import {isPedagogicalCaseRead,isPedagogicalTransition,isVisaControls,isEmissionControls} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const scope={schoolId:id(1),schoolYearId:id(2),classId:id(3),periodId:id(4)},student=id(5),subject=id(6);
@@ -59,4 +60,26 @@ test("G5-C2 controls match state, exact PDF and timestamps",()=>{
  assert.equal(isEmissionControls(pv,published),true);
  assert.equal(isEmissionControls({...pv,publishedAt:null},published),false);
  assert.equal(isEmissionControls({...pv,canPublish:true},published),false);
+});
+
+test("G6-B2.1 ranking preview contract forbids peer scores and wrong scope",()=>{
+ const v={...scope,studentId:student,previewOnly:true,rule:"COMPETITION_ROUNDED_2_V1",state:"ready",studentCount:5,readyCount:5,rank:2,tied:true,classAverage:13.16,classMin:0,classMax:17.5,subjects:[{subjectId:subject,rank:3,tied:true}]};
+ const check=x=>isHostedBulletinRanking(x,scope,student,[subject]);
+ assert.equal(check(v),true);
+ assert.equal(check({...v,studentId:id(9)}),false);
+ assert.equal(check({...v,rank:6}),false);
+ assert.equal(check({...v,students:[]}),false);
+ assert.equal(check({...v,subjects:[{...v.subjects[0],averageOn20:18}]}),false);
+ assert.equal(check({...v,subjects:[{subjectId:id(9),rank:1,tied:false}]}),false);
+ assert.equal(check({...v,classMin:19}),false);
+ const incomplete={...v,state:"incomplete",readyCount:4,rank:null,tied:null,classAverage:null,classMin:null,classMax:null,subjects:[]};
+ assert.equal(check(incomplete),true);
+ assert.equal(check({...incomplete,rank:1}),false);
+ assert.equal(check({...incomplete,readyCount:5}),false);
+ assert.equal(check({...incomplete,state:"cohort_review",readyCount:null}),true);
+ assert.equal(formatBulletinRank(2,true),"2e ex æquo");
+ assert.equal(formatBulletinRank(1,false),"1er");
+ const source=readFileSync("src/features/official-documents/components/HostedBulletinPilotPanel.tsx","utf8");
+ assert.ok(source.includes("M*Coeff"));
+ assert.ok(source.includes("<HostedBulletinRankingPanel"));
 });
