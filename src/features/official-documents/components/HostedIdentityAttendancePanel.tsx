@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import HostedAdministrativeIdentity from "./HostedAdministrativeIdentity";
 import {type DraftScope} from "../lib/pedagogicalBulletinDraftModel";
 import {type HostedIdentityAttendance} from "../lib/hostedIdentityAttendanceModel";
 import {readHostedIdentityAttendance} from "../lib/hostedIdentityAttendanceApi";
@@ -19,12 +20,12 @@ export default function HostedIdentityAttendancePanel({scope,studentId}:{scope:D
  return <section className="rounded-lg border bg-white p-4 space-y-3">
   <header className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-bold">Identification et assiduité de l’élève</h4><p className="text-xs text-slate-600">Aperçu des sources du bulletin pilote · aucune publication.</p></div><button type="button" className="sn-btn-ghost" onClick={reload}>Actualiser</button></header>
   {error?<p role="alert" className="text-sm text-red-700">Service indisponible ou accès non autorisé. Aucune donnée fictive affichée.</p>:!data||!i||!a?<p role="status" className="text-sm">Vérification des données…</p>:<>
+   <HostedAdministrativeIdentity key={studentId+"|"+(i.recordId??"empty")+"|"+revision} scope={scope} studentId={studentId} data={data} onSaved={reload}/>
    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
     {[
-     ["Nom et prénoms",show(i.fullName)],["Établissement",i.schoolName],["Classe",i.className],["Année scolaire",i.schoolYearName],["Période",i.periodName],
-     ["Sexe (déclaré, non vérifié)",show(i.declaredGender)],["Numéro interne d’inscription",show(i.internalEnrollmentNumber)],["Matricule national","Non renseigné — source à établir"],
-     ["Date de naissance","Non renseignée"],["Lieu de naissance","Non renseigné"],["Statut redoublant","Non renseigné"],
-     ["Photo",i.photoState==="not_provided"?"Non renseignée":"Référence présente — vérification requise"]
+     ["Nom et prénoms officiels",show(i.officialName)],["Établissement",i.schoolName],["Classe",i.className],["Année scolaire",i.schoolYearName],["Période",i.periodName],
+     ["Sexe scolaire",i.schoolGender==="female"?"Féminin":i.schoolGender==="male"?"Masculin":"—"],["Numéro interne d’inscription",show(i.internalEnrollmentNumber)],["Matricule national",show(i.nationalMatricule)],
+     ["Date de naissance",i.birthDate?.split("-").reverse().join("/")??"—"],["Lieu de naissance",show(i.birthPlace)],["Statut redoublant",i.repeatingStatus==="yes"?"Oui":i.repeatingStatus==="no"?"Non":"—"]
     ].map(([label,value])=><div key={String(label)} className="rounded border p-2 min-w-0"><dt className="text-xs text-slate-600">{label}</dt><dd className="font-medium break-words">{value}</dd></div>)}
    </dl>
    <h5 className="font-semibold">Assiduité — séances observées</h5>

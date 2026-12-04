@@ -1,5 +1,5 @@
 import {test} from "node:test";
-import {isHostedIdentityAttendance} from "../src/features/official-documents/lib/hostedIdentityAttendanceModel.ts";
+import {isHostedIdentityAttendance,isIdentityForm} from "../src/features/official-documents/lib/hostedIdentityAttendanceModel.ts";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {isCouncilDecision,isHostedCouncilRead} from "../src/features/official-documents/lib/hostedCouncilModel.ts";
@@ -142,7 +142,7 @@ test("G6-B2.3 council requires explicit decisions, exact scope and distinct cont
 });
 
 test("B2.4 identity and attendance preview refuses fake zeros and private photo paths",()=>{
- const identity={fullName:"Fictif",schoolName:"École",className:"6e A",schoolYearName:"2026-2027",periodName:"T1",declaredGender:null,photoState:"not_provided",internalEnrollmentNumber:null,nationalMatricule:null,birthDate:null,birthPlace:null,repeatingStatus:null};
+ const identity={fullName:"Fictif",schoolName:"École",className:"6e A",schoolYearName:"2026-2027",periodName:"T1",declaredGender:null,photoState:"not_provided",photoSha256:null,internalEnrollmentNumber:null,nationalMatricule:null,birthDate:null,birthPlace:null,repeatingStatus:null,officialName:null,schoolGender:null,recordId:null,recordVersion:0,recordedAt:null,sourceReference:null,canEdit:true};
  const attendance={state:"no_sessions",closedSessions:0,unfinishedSessions:0,cancelledSessions:0,observedSessions:0,unusableClosedSessions:0,unlinkedSessions:0,overlap:false,present:null,justifiedAbsences:null,unjustifiedAbsences:null,pendingAbsences:null,late:null,pendingLateJustifications:null,justifiedMinutes:null,unjustifiedMinutes:null,pendingMinutes:null,lateMinutes:null};
  const v={...scope,studentId:student,previewOnly:true,rule:"OBSERVED_SESSIONS_V1",asOf:"2026-12-04",identity,attendance};
  assert.equal(isHostedIdentityAttendance(v,scope,student),true);
@@ -157,4 +157,19 @@ test("B2.4 identity and attendance preview refuses fake zeros and private photo 
  assert.equal(isHostedIdentityAttendance({...v,attendance:pending},scope,student),true);
  assert.equal(isHostedIdentityAttendance({...v,attendance:{...pending,state:"observed"}},scope,student),false);
  assert.equal(isHostedIdentityAttendance({...v,attendance:{...pending,overlap:true}},scope,student),false);
+});
+
+test("B2.4 administrative identity validates version, absence and photo binding",()=>{
+ const d={officialName:"Fictif",nationalMatricule:null,birthDate:"2014-02-01",birthPlace:null,schoolGender:null,repeatingStatus:null,sourceReference:"QA-001",correctionReason:null};
+ assert.equal(isIdentityForm(d,false),true);
+ assert.equal(isIdentityForm(d,true),false);
+ assert.equal(isIdentityForm({...d,correctionReason:"Motif valide"},true),true);
+ assert.equal(isIdentityForm({...d,birthDate:"2014-02-30"},false),false);
+ assert.equal(isIdentityForm({...d,sourceReference:""},false),false);
+ assert.equal(isIdentityForm({...d,schoolGender:"guess"},false),false);
+ assert.equal(isIdentityForm({...d,photoUrl:"https://example.test"},false),false);
+ const api=readFileSync("src/features/official-documents/lib/hostedIdentityAttendanceApi.ts","utf8");
+ assert.ok(api.includes("isHostedPilot"));assert.ok(api.includes("crypto.subtle.digest"));assert.ok(api.includes("p_expected_event_id:current.identity.recordId"));
+ const panel=readFileSync("src/features/official-documents/components/HostedAdministrativeIdentity.tsx","utf8");
+ assert.ok(panel.includes("URL.revokeObjectURL"));assert.ok(panel.includes("i.canEdit"));assert.ok(panel.includes("window.confirm"));
 });
