@@ -25,9 +25,10 @@ export function isProfessionalReadiness(v:unknown,scope:DraftScope,studentId:str
  if(row.documentRevision<2||!digest(v.frozenDigest)||!isRecord(v.frozenDetails))return false;
  const k=v.frozenDetails;
  if(!exact(k,["format","pilotOnly","identity","ranking","subjectVisas","council","attendance","attendancePolicy","periodStartsOn","periodEndsOn","principalName"])||k.format!==PROFESSIONAL_FORMAT||k.pilotOnly!==true||k.attendancePolicy!=="OBSERVED_ONLY_NOT_CERTIFIED"||!day(k.periodStartsOn)||!day(k.periodEndsOn)||k.periodStartsOn>k.periodEndsOn||!nonempty(k.principalName)||!isRecord(k.identity)||!isRecord(k.attendance)||!Array.isArray(k.subjectVisas)||!isRecord(k.council))return false;
+ const identity=k.identity;
  const expected=row.snapshot.subjects.map(s=>s.subjectId);
  if(!isHostedBulletinRanking(k.ranking,scope,studentId,expected)||k.ranking.state!=="ready")return false;
- if(!isHostedIdentityAttendance({...scope,studentId,previewOnly:true,rule:"OBSERVED_SESSIONS_V1",asOf:k.periodEndsOn,identity:{...k.identity,canEdit:false,sourceReference:null,declaredGender:null},attendance:k.attendance},scope,studentId)||!isUuid(k.identity.recordId)||!nonempty(k.identity.officialName)||!(k.attendance.state==="observed"||k.attendance.state==="no_sessions")||["canEdit","sourceReference","declaredGender"].some(key=>key in k.identity))return false;
+ if(!isHostedIdentityAttendance({...scope,studentId,previewOnly:true,rule:"OBSERVED_SESSIONS_V1",asOf:k.periodEndsOn,identity:{...k.identity,canEdit:false,sourceReference:null,declaredGender:null},attendance:k.attendance},scope,studentId)||!isUuid(k.identity.recordId)||!nonempty(k.identity.officialName)||!(k.attendance.state==="observed"||k.attendance.state==="no_sessions")||["canEdit","sourceReference","declaredGender"].some(key=>key in identity))return false;
  if(!exact(k.council,["eventId","sourceDigest","decision"])||!isUuid(k.council.eventId)||!digest(k.council.sourceDigest)||!isCouncilDecision(k.council.decision)||k.subjectVisas.length!==expected.length)return false;
  const seen=new Set(expected);
  return k.subjectVisas.every(x=>isRecord(x)&&exact(x,["subjectId","teacherName","visaAt"])&&isUuid(x.subjectId)&&seen.delete(x.subjectId)&&nonempty(x.teacherName)&&typeof x.visaAt==="string"&&Number.isFinite(Date.parse(x.visaAt)))&&seen.size===0;
