@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {isHostedSubjectVisas} from "../src/features/official-documents/lib/hostedSubjectVisaModel.ts";
 import {isHostedBulletinRanking,formatBulletinRank} from "../src/features/official-documents/lib/hostedBulletinRankingModel.ts";
 import {isPedagogicalCaseRead,isPedagogicalTransition,isVisaControls,isEmissionControls} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -82,4 +83,25 @@ test("G6-B2.1 ranking preview contract forbids peer scores and wrong scope",()=>
  const source=readFileSync("src/features/official-documents/components/HostedBulletinPilotPanel.tsx","utf8");
  assert.ok(source.includes("M*Coeff"));
  assert.ok(source.includes("<HostedBulletinRankingPanel"));
+});
+
+test("G6-B2.2 subject visa read contract and independent write gates",()=>{
+ const row={subjectId:subject,subjectName:"Français",teachers:["Enseignant fictif"],state:"ready",visaState:"pending",visaAt:null,averageOn20:20,coefficient:2,appreciation:"Très bien",expectedDigest:"a".repeat(64),lastEventId:null,canSign:true,canRevoke:false};
+ const own={...scope,studentId:student,subjectId:subject,previewOnly:true,subjects:[row]};
+ assert.equal(isHostedSubjectVisas(own,scope,student,subject),true);
+ assert.equal(isHostedSubjectVisas({...own,subjects:[{...row,subjectId:id(9)}]},scope,student,subject),false);
+ assert.equal(isHostedSubjectVisas({...own,subjects:[{...row,expectedDigest:null}]},scope,student,subject),false);
+ assert.equal(isHostedSubjectVisas({...own,subjects:[{...row,rawGrades:[]}]},scope,student,subject),false);
+ const signed={...row,visaState:"valid",visaAt:"2026-12-04T14:00:00Z",lastEventId:id(8),canSign:false,canRevoke:true};
+ assert.equal(isHostedSubjectVisas({...own,subjects:[signed]},scope,student,subject),true);
+ assert.equal(isHostedSubjectVisas({...own,subjects:[{...signed,state:"results_incomplete"}]},scope,student,subject),false);
+ const view={...own,subjectId:null,subjects:[{...signed,appreciation:null,expectedDigest:null,lastEventId:null,canSign:false,canRevoke:false}]};
+ assert.equal(isHostedSubjectVisas(view,scope,student,null),true);
+ assert.equal(isHostedSubjectVisas({...view,subjects:[signed]},scope,student,null),false);
+ const draft=readFileSync("src/features/official-documents/components/PedagogicalBulletinDraftPanels.tsx","utf8");
+ const panel=readFileSync("src/features/official-documents/components/HostedSubjectVisaPanel.tsx","utf8");
+ assert.ok(draft.includes('disabled={saving||body.trim()!==(current?.body??"")}'));
+ assert.ok(panel.includes('subjectId!==null'));
+ assert.ok(panel.includes('row.appreciation===savedBody'));
+ assert.ok(panel.includes('subjectVisaLabels'));
 });

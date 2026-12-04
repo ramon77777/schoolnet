@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import HostedBulletinPdfPanel from "./HostedBulletinPdfPanel";
 import HostedBulletinRankingPanel from "./HostedBulletinRankingPanel";
+import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {type DraftScope,type CoordinationPreview,formatDraftScore} from "../lib/pedagogicalBulletinDraftModel";
 import {type PedagogicalCaseRead,type PedagogicalDecision} from "../lib/pedagogicalBulletinLabModel";
 import {readPilotCase,actPilot,activatePilot,pilotError} from "../lib/pedagogicalBulletinPilotApi";
@@ -51,6 +52,7 @@ export default function HostedBulletinPilotPanel({scope,studentId,teacher,live}:
     {!complete&&<p>{[...(live.state!=="ready"?["Résultats incomplets"]:[]),...missing.map(s=>"Appréciation : "+s.subjectName),...(!general?["Appréciation générale"]:[])].join(" · ")}</p>}
    </div>
    <HostedBulletinRankingPanel key={[schoolId,schoolYearId,classId,periodId,studentId,revision].join("|")} scope={scope} studentId={studentId} subjects={live.subjects}/>
+   <HostedSubjectVisaPanel key={schoolId+"|"+classId+"|"+periodId+"|"+studentId+"|"+revision} scope={scope} studentId={studentId} subjectId={null}/>
    {row?<div className="rounded-lg bg-white border p-4 space-y-3">
     <p className="font-semibold">Révision {row.documentRevision} · {labels[row.state]}</p>
     <p className="text-sm">Moyenne générale figée : <strong>{formatDraftScore(row.snapshot.averageOn20)} / 20</strong></p>

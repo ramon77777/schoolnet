@@ -1,4 +1,5 @@
 import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
+import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
 import {readOwnDraft,saveOwnDraft,readSubjectRoster,readCoordinationRoster,readCoordinationPreview} from "../lib/pedagogicalBulletinDraftApi";
@@ -53,6 +54,8 @@ export function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScop
   </>}
   {message&&<p role={error?"alert":"status"} className={error?"text-sm text-red-700":"text-sm text-emerald-700"}>{message}</p>}
   <button type="button" className="sn-btn-ghost" disabled={saving} onClick={()=>{if(status==="ready"&&body.trim()!==(current?.body??"")&&!window.confirm("Abandonner les modifications non enregistrées ?"))return;setStatus("loading");setMessage("");setRevision(n=>n+1);}}>Actualiser le brouillon</button>
+  {subjectId&&isHostedPilot(scope,studentId)&&status==="ready"&&<HostedSubjectVisaPanel key={subjectId+"|"+studentId+"|"+(current?.id??"none")+"|"+revision} scope={scope} studentId={studentId} subjectId={subjectId} savedBody={current?.body??null} disabled={saving||body.trim()!==(current?.body??"")}/>}
+
  </section>;
 }
 
