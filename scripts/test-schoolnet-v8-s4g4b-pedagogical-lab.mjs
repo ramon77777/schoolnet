@@ -1,4 +1,5 @@
 import {test} from "node:test";
+import {isHostedIdentityAttendance} from "../src/features/official-documents/lib/hostedIdentityAttendanceModel.ts";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {isCouncilDecision,isHostedCouncilRead} from "../src/features/official-documents/lib/hostedCouncilModel.ts";
@@ -138,4 +139,22 @@ test("G6-B2.3 council requires explicit decisions, exact scope and distinct cont
  assert.ok(panel.includes("!teacher&&(data.canConfirm||data.canReturn)"));
  assert.ok(panel.includes('distinction:"",workSanction:"",attendanceSanction:""'));
  assert.ok(parent.includes("<HostedCouncilPanel"));
+});
+
+test("B2.4 identity and attendance preview refuses fake zeros and private photo paths",()=>{
+ const identity={fullName:"Fictif",schoolName:"École",className:"6e A",schoolYearName:"2026-2027",periodName:"T1",declaredGender:null,photoState:"not_provided",internalEnrollmentNumber:null,nationalMatricule:null,birthDate:null,birthPlace:null,repeatingStatus:null};
+ const attendance={state:"no_sessions",closedSessions:0,unfinishedSessions:0,cancelledSessions:0,observedSessions:0,unusableClosedSessions:0,unlinkedSessions:0,overlap:false,present:null,justifiedAbsences:null,unjustifiedAbsences:null,pendingAbsences:null,late:null,pendingLateJustifications:null,justifiedMinutes:null,unjustifiedMinutes:null,pendingMinutes:null,lateMinutes:null};
+ const v={...scope,studentId:student,previewOnly:true,rule:"OBSERVED_SESSIONS_V1",asOf:"2026-12-04",identity,attendance};
+ assert.equal(isHostedIdentityAttendance(v,scope,student),true);
+ assert.equal(isHostedIdentityAttendance({...v,studentId:id(9)},scope,student),false);
+ assert.equal(isHostedIdentityAttendance({...v,identity:{...identity,avatarUrl:"private"}},scope,student),false);
+ assert.equal(isHostedIdentityAttendance({...v,identity:{...identity,nationalMatricule:"invented"}},scope,student),false);
+ assert.equal(isHostedIdentityAttendance({...v,attendance:{...attendance,late:0}},scope,student),false);
+ const observed={...attendance,state:"observed",closedSessions:1,observedSessions:1,present:1,justifiedAbsences:0,unjustifiedAbsences:0,pendingAbsences:0,late:0,pendingLateJustifications:0,justifiedMinutes:0,unjustifiedMinutes:0,pendingMinutes:0,lateMinutes:0};
+ assert.equal(isHostedIdentityAttendance({...v,attendance:observed},scope,student),true);
+ assert.equal(isHostedIdentityAttendance({...v,attendance:{...observed,unjustifiedAbsences:1}},scope,student),false);
+ const pending={...observed,state:"partial",present:0,pendingAbsences:1,pendingMinutes:60};
+ assert.equal(isHostedIdentityAttendance({...v,attendance:pending},scope,student),true);
+ assert.equal(isHostedIdentityAttendance({...v,attendance:{...pending,state:"observed"}},scope,student),false);
+ assert.equal(isHostedIdentityAttendance({...v,attendance:{...pending,overlap:true}},scope,student),false);
 });
