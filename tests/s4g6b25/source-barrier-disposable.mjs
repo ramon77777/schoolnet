@@ -19,7 +19,7 @@ assert.ok(helper);
 const tables=helper.match(/LOCK TABLE ([\s\S]*?) IN SHARE MODE NOWAIT;/)?.[1].split(",").map(x=>x.trim());
 assert.equal(tables?.length,29);
 assert.equal(new Set(tables).size,tables.length);
-assert.ok(tables.every(x=>/^(public|schoolnet_private)\.[a-z_]+$/.test(x)));
+assert.ok(tables.every(x=>/^(public|schoolnet_private)\.[a-z][a-z0-9_]*$/.test(x)));
 const holders=new Set();
 async function hold(sql){
  const child=spawn("docker",[...args,"-d",db],{stdio:["pipe","pipe","pipe"]});
