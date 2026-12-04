@@ -1,8 +1,9 @@
 -- ROLLBACK ONLY. Existing fictitious pilot. No real approvals persist.
 DO $qa$
 DECLARE a uuid:='815e981c-b28a-4007-8f1a-7c5d53b7923e';p uuid:='1908827c-7349-442c-9ff8-8ff33835636e';c uuid:='87c9efab-0a3d-4926-b713-cea0e35c0e32';st uuid:='3610b265-040c-48b8-8a52-15da7d2185be';t uuid:='d93e36b4-c161-4855-a825-8978ecd7b744';u uuid:='616cd60a-5d06-4451-8e85-9fcc583f2774';f uuid:='b1b1bf50-7a05-4d24-b0f6-296d603703f8';m uuid:='4fd42dc1-7cfd-4a80-b20c-4b673a2dcf7d';
- ts uuid;us uuid;tc jsonb;uc jsonb;r jsonb;v jsonb;decision jsonb;d jsonb;sub uuid;eid uuid;cid uuid;original_snapshot uuid;original_digest text;old_pdf text;new_id uuid;denied boolean;ready_digest text;admin_digest text;identity_id uuid;parent_actor uuid;old_claims text;old_sub text;photo_fixture text;expires bigint;reservation_path text;format_name text:='SCHOOLNET_PROFESSIONAL_A4_V1';
+ ts uuid;us uuid;tc jsonb;uc jsonb;r jsonb;v jsonb;decision jsonb;d jsonb;sub uuid;eid uuid;cid uuid;original_snapshot uuid;original_digest text;old_pdf text;new_id uuid;denied boolean;ready_digest text;admin_digest text;identity_id uuid;parent_actor uuid;old_claims text;old_sub text;photo_fixture text;expires bigint;reservation_path text;format_name text:='SCHOOLNET_PROFESSIONAL_A4_V1'; qa_course uuid;
 BEGIN
+ SELECT l.course_id INTO STRICT qa_course FROM schoolnet_private.school_course_links l JOIN public.academic_subjects x ON x.id=l.subject_id WHERE l.class_id=c AND l.teacher_id=t AND l.status='active' AND l.revoked_at IS NULL AND x.code='MATH';
  SELECT x.id,x.snapshot_id INTO STRICT cid,original_snapshot FROM schoolnet_private.school_bulletin_v2_cases x WHERE x.student_id=st AND x.period_id=p AND x.state='approved' AND x.row_version=3 AND x.document_revision=1;
  SELECT source_digest INTO STRICT original_digest FROM schoolnet_private.school_bulletin_v2_snapshots WHERE id=original_snapshot;
  SELECT pdf_sha256 INTO STRICT old_pdf FROM schoolnet_private.school_bulletin_v2_pdf_artifacts WHERE case_id=cid AND document_revision=1;
@@ -116,6 +117,28 @@ BEGIN
  EXECUTE 'RESET ROLE';
  IF (SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_intents WHERE case_id=cid AND object_path=reservation_path)<>1 THEN RAISE EXCEPTION 'QA_INTENT_COUNT';END IF;
  PERFORM set_config('request.jwt.claim.sub',u::text,true);PERFORM set_config('request.jwt.claims',uc::text,true);EXECUTE 'SET LOCAL ROLE authenticated';
+ -- In an inner transaction, exercise the real attendance module without retaining even a temporary mark for the rest of this scenario.
+ BEGIN
+  PERFORM set_config('request.jwt.claim.sub',t::text,true);PERFORM set_config('request.jwt.claims',tc::text,true);
+  DECLARE sid uuid;
+  BEGIN
+   INSERT INTO public.attendance_sessions(class_id,course_id,teacher_id,session_date,starts_at,ends_at,status) VALUES(c,qa_course,t,current_date,TIME '08:00',TIME '09:00','open') RETURNING id INTO sid;
+   INSERT INTO public.attendance_records(session_id,student_id,status,marked_by) VALUES(sid,st,'present',t);
+   UPDATE public.attendance_sessions SET status='closed' WHERE id=sid;
+  END;
+  v:=public.schoolnet_bulletin_v2_pilot_council(a,p,c,st);
+  IF v->>'state' IS DISTINCT FROM 'stale' THEN RAISE EXCEPTION 'QA_ATTENDANCE_COUNCIL_STALE';END IF;
+  r:=public.schoolnet_bulletin_v2_pilot_professional_readiness(a,p,c,st);
+  IF r->>'state' IS DISTINCT FROM 'council_pending' OR r->>'digest' IS NOT NULL THEN RAISE EXCEPTION 'QA_ATTENDANCE_PROFESSIONAL_STALE';END IF;
+  PERFORM set_config('request.jwt.claim.sub',u::text,true);PERFORM set_config('request.jwt.claims',uc::text,true);
+  r:=public.schoolnet_bulletin_v2_pilot_pdf_controls(cid,7);
+  IF r->'sourceReady' IS DISTINCT FROM 'false'::jsonb OR r->'canPrepare' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'QA_ATTENDANCE_PDF_GATE';END IF;
+  RAISE EXCEPTION USING ERRCODE='P8471',MESSAGE='QA_ROLLBACK_ATTENDANCE_ONLY';
+ EXCEPTION WHEN SQLSTATE 'P8471' THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claim.sub',u::text,true);PERFORM set_config('request.jwt.claims',uc::text,true);
+ r:=public.schoolnet_bulletin_v2_pilot_pdf_controls(cid,7);
+ IF r->'sourceReady' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'QA_ATTENDANCE_SUBROLLBACK';END IF;
  -- Next revision: source correction after submit must invalidate approval even if marks unchanged.
  PERFORM public.schoolnet_bulletin_v2_pilot_pedagogical_decide(cid,'correction_requested',7,'qa-correction-v2','QA corriger les informations');
  v:=public.schoolnet_bulletin_v2_pilot_identity_save(a,p,c,st,identity_id,d||jsonb_build_object('birthPlace','QA CORRIGE','correctionReason','QA correction de la fiche'),'keep',NULL);identity_id:=(v->>'eventId')::uuid;
