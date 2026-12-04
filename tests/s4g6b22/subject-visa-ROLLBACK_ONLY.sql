@@ -36,7 +36,7 @@ BEGIN
  denied:=false;BEGIN PERFORM public.schoolnet_bulletin_v2_pilot_subject_visa_action(a,p,c,st,f,'signed',fr->>'expectedDigest',NULL);EXCEPTION WHEN SQLSTATE 'PT409' THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'QA_STALE_EVENT';END IF;
  -- A new appreciation in French invalidates ONLY its visa.
- r:=public.schoolnet_bulletin_read_draft(a,p,c,st,f);
+ r:=public.schoolnet_bulletin_draft_current(a,p,c,st,f);
  draft_id:=(r->'draft'->>'id')::uuid;
  PERFORM public.schoolnet_bulletin_save_draft(a,p,c,st,f,draft_id,'QA rollback nouvelle appreciation');
  fr:=public.schoolnet_bulletin_v2_pilot_subject_visas(a,p,c,st,f)->'subjects'->0;
