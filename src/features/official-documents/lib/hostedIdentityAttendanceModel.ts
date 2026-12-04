@@ -45,7 +45,7 @@ function validDate(v:unknown):v is string{
  const date=new Date(v+"T00:00:00Z");
  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===v;
 }
-function bounded(v:unknown,min:number,max:number):v is string{return typeof v==="string"&&v.trim()===v&&v.length>=min&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v)}
+function bounded(v:unknown,min:number,max:number):v is string{return typeof v==="string"&&v.trim()===v&&v.length>=min&&v.length<=max&&Array.from(v).every(c=>{const n=c.charCodeAt(0);return n>=32&&n!==127;})}
 export function isIdentityForm(v:unknown,editing:boolean):v is IdentityForm{
  if(!isRecord(v)||!exact(v,["officialName","nationalMatricule","birthDate","birthPlace","schoolGender","repeatingStatus","sourceReference","correctionReason"]))return false;
  return bounded(v.officialName,1,150)&&bounded(v.sourceReference,3,120)
