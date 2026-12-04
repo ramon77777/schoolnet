@@ -19,7 +19,7 @@ assert.equal(status.API_URL,API);assert.ok(status.ANON_KEY&&status.SERVICE_ROLE_
 assert.ok(run("docker",["ps","--format","{{.Names}}"]).split(/\r?\n/).includes(container));
 const service=createClient(API,status.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const anon=createClient(API,status.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-const db=sql=>run("docker",["exec","-i",container,"psql","-X","-qAt","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1"],{input:sql});
+const db=sql=>{const r=spawnSync("docker",["exec","-i",container,"psql","-X","-qAt","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1"],{input:sql,encoding:"utf8",timeout:25000});assert.equal(r.status,0,"Synthetic SQL failed: "+r.stderr.slice(0,1600));return r.stdout.trim();};
 const id=x=>"00000000-0000-4000-8000-"+String(x).padStart(12,"0");
 const professionalScope={schoolId:"815e981c-b28a-4007-8f1a-7c5d53b7923e",schoolYearId:"9583e1c8-528e-42f8-ac43-197da5a988d0",classId:"87c9efab-0a3d-4926-b713-cea0e35c0e32",periodId:"1908827c-7349-442c-9ff8-8ff33835636e",studentId:"3610b265-040c-48b8-8a52-15da7d2185be"};
 function professionalFixture(){
@@ -53,11 +53,11 @@ async function user(){
  return {id:created.data.user.id,jwt:signed.data.session.access_token,client:c};
 }
 async function untilReady(){
- for(let i=0;i<50;i++){try{const r=await fetch(EDGE,{method:"OPTIONS",headers:{Origin:origin},signal:AbortSignal.timeout(1000)});if(r.status===204)return;}catch{}await new Promise(r=>setTimeout(r,500));}
+ for(let i=0;i<120;i++){try{const r=await fetch(EDGE,{method:"OPTIONS",headers:{Origin:origin},signal:AbortSignal.timeout(1000)});if(r.status===204)return;}catch{}await new Promise(r=>setTimeout(r,500));}
  throw Error("Disposable Edge handler not ready");
 }
 test("B2.5 professional handler transport: genuine JWT, private Storage, exact worker reserve/register/preview/visa",async t=>{
- const temp=mkdtempSync(join(tmpdir(),"schoolnet-edge-qa-"));let child;let exited=false;
+ const temp=mkdtempSync(join(tmpdir(),"schoolnet-edge-qa-"));let child;let exited=false;let diagnostic="";
  t.after(()=>{if(child&&!exited)child.kill();rmSync(temp,{recursive:true,force:true});});
  const [admin,other]=await Promise.all([user(),user()]);
  const source=professionalFixture(),rendered=renderProfessionalPilotBulletin(source);
@@ -107,9 +107,10 @@ test("B2.5 professional handler transport: genuine JWT, private Storage, exact w
  assert.ok(!src.includes("anttmbhaphkhmkoqsofd.supabase.co"));
  writeFileSync(join(temp,"index.ts"),src);
  for(const file of ["schoolnetPrivatePdf.mjs","schoolnetProfessionalPdf.mjs"])copyFileSync(join(edgeDir,file),join(temp,file));
- child=spawn("deno",["run","--no-check","--allow-net=127.0.0.1:55421,127.0.0.1:55825","--allow-env","--allow-read="+temp,join(temp,"index.ts")],{cwd:temp,env:{PATH:process.env.PATH,HOME:process.env.HOME,DENO_DIR:join(temp,"cache"),SUPABASE_URL:API,SUPABASE_SERVICE_ROLE_KEY:status.SERVICE_ROLE_KEY},stdio:["ignore","ignore","ignore"]});
+ child=spawn("deno",["run","--no-check","--allow-net=127.0.0.1:55421,127.0.0.1:55825","--allow-env","--allow-read="+temp,join(temp,"index.ts")],{cwd:temp,env:{PATH:process.env.PATH,HOME:process.env.HOME,DENO_DIR:join(temp,"cache"),SUPABASE_URL:API,SUPABASE_SERVICE_ROLE_KEY:status.SERVICE_ROLE_KEY},stdio:["ignore","ignore","pipe"]});
  child.once("exit",()=>{exited=true;});
- await untilReady();
+ child.stderr.on("data",b=>{diagnostic=(diagnostic+String(b)).slice(-3000);});
+ try{await untilReady();}catch{throw Error("Disposable Edge startup failed: "+diagnostic.replaceAll(status.ANON_KEY,"[redacted]").replaceAll(status.SERVICE_ROLE_KEY,"[redacted]").replaceAll(admin.jwt,"[redacted]").replaceAll(other.jwt,"[redacted]"));}
  const req=(action,u,extra={},o=origin)=>fetch(EDGE,{method:"POST",headers:{Origin:o,"Content-Type":"application/json",...(u?{Authorization:"Bearer "+u.jwt}:{})},body:JSON.stringify({action,caseId,version,format,...extra}),signal:AbortSignal.timeout(25000)});
  const check=async(r,expected)=>{assert.equal(r.status,expected,"Edge response status");return r.json();};
  const pdfArgs={sha256:rendered.sha256,bytes:rendered.bytes.length};
