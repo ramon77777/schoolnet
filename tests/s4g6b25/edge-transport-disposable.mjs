@@ -81,6 +81,13 @@ test("B2.5 professional handler transport: genuine JWT, private Storage, exact w
  assert.ok(worker.includes(admin.id)&&!worker.includes(originalAdmin));
  const intent=candidate.slice(candidate.indexOf("CREATE TABLE schoolnet_private.school_bulletin_v2_pdf_intents("),candidate.indexOf("CREATE FUNCTION schoolnet_private.s4g6b25_approved_source("));
  assert.ok(intent.includes("CREATE TRIGGER")&&intent.includes("ENABLE ROW LEVEL SECURITY"));
+ // Do not alter the Storage-managed table: local Supabase postgres need not own it.
+ // Use the unmodified fingerprint if both hosted columns are present; otherwise
+ // adapt only the read predicate in this disposable fixture (absent = NULL/false).
+ const cols=new Set(db("SELECT column_name FROM information_schema.columns WHERE table_schema='storage' AND table_name='objects';").split(/\r?\n/));
+ let fingerprint=extract(oldSql,"schoolnet_private.s4g6b_object_fingerprint");
+ if(!cols.has("archived_at"))fingerprint=fingerprint.replace("o.archived_at IS NULL","(to_jsonb(o)->>'archived_at') IS NULL");
+ if(!cols.has("is_delete_marker"))fingerprint=fingerprint.replace("COALESCE(o.is_delete_marker,false)=false","COALESCE((to_jsonb(o)->>'is_delete_marker')::boolean,false)=false");
  const sql=[
  "CREATE SCHEMA schoolnet_private; CREATE SCHEMA schoolnet_pdf_worker_private;",
  "REVOKE ALL ON SCHEMA schoolnet_private FROM PUBLIC,anon,authenticated,service_role; GRANT USAGE ON SCHEMA schoolnet_pdf_worker_private TO service_role;",
@@ -91,10 +98,7 @@ test("B2.5 professional handler transport: genuine JWT, private Storage, exact w
  "CREATE FUNCTION schoolnet_private.s4d3k_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'IMMUTABLE'; END $$;",
  "CREATE FUNCTION schoolnet_private.s4g6a_scope(uuid,uuid,uuid,uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF auth.uid() IS DISTINCT FROM "+q(admin.id)+"::uuid THEN RAISE EXCEPTION 'DENIED' USING ERRCODE='42501'; END IF; END $$;",
  "CREATE FUNCTION schoolnet_private.s4g6b25_approved_source(uuid) RETURNS jsonb LANGUAGE plpgsql STABLE AS $$ BEGIN IF auth.uid() IS DISTINCT FROM "+q(admin.id)+"::uuid OR $1 IS DISTINCT FROM "+q(caseId)+"::uuid THEN RAISE EXCEPTION 'DENIED' USING ERRCODE='42501'; END IF; RETURN "+q(JSON.stringify(source))+"::jsonb; END $$;",
- // Older local Storage schema may not have these hosted metadata columns. Add
- // nullable compatibility columns in the disposable database only.
- "ALTER TABLE storage.objects ADD COLUMN IF NOT EXISTS archived_at timestamptz; ALTER TABLE storage.objects ADD COLUMN IF NOT EXISTS is_delete_marker boolean;",
- helper,intent,extract(oldSql,"schoolnet_private.s4g6b_object_fingerprint"),
+ helper,intent,fingerprint,
  worker,grant(candidate,workerName),extract(candidate,wrapperName),grant(candidate,wrapperName),
  "NOTIFY pgrst,'reload schema';"
  ].join("\n");
@@ -112,7 +116,7 @@ test("B2.5 professional handler transport: genuine JWT, private Storage, exact w
  child.stderr.on("data",b=>{diagnostic=(diagnostic+String(b)).slice(-3000);});
  try{await untilReady();}catch{throw Error("Disposable Edge startup failed: "+diagnostic.replaceAll(status.ANON_KEY,"[redacted]").replaceAll(status.SERVICE_ROLE_KEY,"[redacted]").replaceAll(admin.jwt,"[redacted]").replaceAll(other.jwt,"[redacted]"));}
  const req=(action,u,extra={},o=origin)=>fetch(EDGE,{method:"POST",headers:{Origin:o,"Content-Type":"application/json",...(u?{Authorization:"Bearer "+u.jwt}:{})},body:JSON.stringify({action,caseId,version,format,...extra}),signal:AbortSignal.timeout(25000)});
- const check=async(r,expected)=>{assert.equal(r.status,expected,"Edge response status");return r.json();};
+ const check=async(r,expected,step)=>{assert.equal(r.status,expected,"Edge response status: "+(step??"negative access test"));return r.json();};
  const pdfArgs={sha256:rendered.sha256,bytes:rendered.bytes.length};
  await check(await req("prepare",null),401);
  await check(await req("prepare",other),403);
@@ -120,7 +124,7 @@ test("B2.5 professional handler transport: genuine JWT, private Storage, exact w
  await check(await req("prepare",admin,{format:"INVALID"}),400);
  await check(await req("visa",admin,pdfArgs),403);
  const before=await service.storage.getBucket(bucket);assert.ok(before.error,"fixture starts without bucket");
- const prepared=await check(await req("prepare",admin),200);assert.equal(prepared.pdfPrepared,true);
+ const prepared=await check(await req("prepare",admin),200,"prepare");assert.equal(prepared.pdfPrepared,true);
  const b=await service.storage.getBucket(bucket);assert.ok(!b.error&&!b.data.public);assert.equal(Number(b.data.file_size_limit),1048576);
  const direct=await anon.storage.from(bucket).download(path);assert.ok(direct.error,"anonymous Storage download must be denied");
  const directOther=await other.client.storage.from(bucket).download(path);assert.ok(directOther.error,"authenticated outsider Storage download must be denied");
@@ -129,8 +133,8 @@ test("B2.5 professional handler transport: genuine JWT, private Storage, exact w
  const bytes=Buffer.from(await preview.arrayBuffer());assert.equal(createHash("sha256").update(bytes).digest("hex"),rendered.sha256);assert.deepEqual(bytes,rendered.bytes);
  await check(await req("preview",other,pdfArgs),403);
  await check(await req("preview",admin,{...pdfArgs,sha256:"b".repeat(64)}),403);
- const visa=await check(await req("visa",admin,pdfArgs),200);assert.ok(Number.isFinite(Date.parse(visa.visaAt)));
- const repeat=await check(await req("visa",admin,pdfArgs),200);assert.equal(repeat.visaAt,visa.visaAt);
+ const visa=await check(await req("visa",admin,pdfArgs),200,"visa");assert.ok(Number.isFinite(Date.parse(visa.visaAt)));
+ const repeat=await check(await req("visa",admin,pdfArgs),200,"visa replay");assert.equal(repeat.visaAt,visa.visaAt);
  await check(await req("prepare",admin),409);
  assert.equal(db("SELECT (SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_intents)||':'||(SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts)||':'||(SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pilot_visas);"),"1:1:1");
  // Tampering in the disposable bucket must not be accepted. No production object is touched.
