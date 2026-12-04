@@ -13,6 +13,52 @@ DO $guard$ BEGIN
 END $guard$;
 -- Internal STABLE projection: all source reads use a common statement snapshot.
 -- No client/service execution. Do not return the private evidence to the browser.
+-- Pilot-only source barrier; short-lived SHARE locks on audited source relations.
+-- Called only after the exact pilot scope, class/case and actor are verified.
+-- NOWAIT fails closed if a source writer is in flight. No lock spans HTTP or upload.
+-- Do not generalize this coarse barrier to all schools without a scoped design.
+CREATE FUNCTION schoolnet_private.s4g6b25_lock_sources()
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $f$
+BEGIN
+ IF current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN
+  RAISE EXCEPTION 'S4G6B25_ISOLATION_REQUIRED' USING ERRCODE='PT409';
+ END IF;
+ BEGIN
+  LOCK TABLE public.academic_subjects,
+   public.assessment_submissions,
+   public.assessments,
+   public.attendance_justifications,
+   public.attendance_records,
+   public.attendance_sessions,
+   public.classes,
+   public.courses,
+   public.profiles,
+   public.school_years,
+   public.schoolnet_school_memberships,
+   public.schoolnet_school_student_class_assignments,
+   public.schoolnet_school_teacher_subject_assignments,
+   public.schoolnet_schools,
+   public.student_enrollments,
+   schoolnet_private.school_assessment_links,
+   schoolnet_private.school_bulletin_pedagogical_draft_events,
+   schoolnet_private.school_bulletin_v2_council_events,
+   schoolnet_private.school_bulletin_v2_grants,
+   schoolnet_private.school_bulletin_v2_policy_versions,
+   schoolnet_private.school_bulletin_v2_subject_visa_events,
+   schoolnet_private.school_class_principal_mandates,
+   schoolnet_private.school_course_links,
+   schoolnet_private.school_grading_periods,
+   schoolnet_private.school_official_assessment_coefficients,
+   schoolnet_private.school_official_curricula,
+   schoolnet_private.school_official_curriculum_subjects,
+   schoolnet_private.school_period_subject_coefficients,
+   schoolnet_private.school_student_identity_events IN SHARE MODE NOWAIT;
+ EXCEPTION WHEN lock_not_available THEN
+  RAISE EXCEPTION 'S4G6B25_SOURCE_BUSY_RETRY' USING ERRCODE='PT409';
+ END;
+END $f$;
+REVOKE ALL ON FUNCTION schoolnet_private.s4g6b25_lock_sources() FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION schoolnet_private.s4g6b25_attendance_evidence(p_school uuid,p_year uuid,p_period uuid,p_class uuid,p_student uuid)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' AS $f$
 DECLARE start_day date; end_day date; cutoff date; attendance_rows jsonb; course_rows jsonb; enrollment_rows jsonb;
@@ -166,7 +212,7 @@ GRANT EXECUTE ON FUNCTION public.schoolnet_bulletin_v2_pilot_professional_readin
 REVOKE EXECUTE ON FUNCTION schoolnet_private.s4g4b_resubmit(uuid,integer,text) FROM authenticated;
 REVOKE EXECUTE ON FUNCTION public.schoolnet_bulletin_v2_pilot_principal_resubmit(uuid,integer,text) FROM authenticated;
 CREATE FUNCTION schoolnet_private.s4g6b25_resubmit(p_case uuid,p_version integer,p_key text,p_expected_digest text,p_ack_unknown boolean)
-RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' AS $f$
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' SET lock_timeout='2s' AS $f$
 DECLARE c schoolnet_private.school_bulletin_v2_cases%ROWTYPE; s schoolnet_private.school_bulletin_v2_snapshots%ROWTYPE;
  actor uuid:=auth.uid(); prior schoolnet_private.school_bulletin_v2_events%ROWTYPE; live jsonb; digest text;
  new_snapshot uuid; k text; event_time timestamptz; package jsonb;
@@ -198,6 +244,8 @@ BEGIN
  IF c.row_version<>p_version THEN RAISE EXCEPTION 'S4G4B2_STALE_VERSION' USING ERRCODE='PT409'; END IF;
  IF c.state NOT IN ('correction_requested','refused') OR c.document_revision>=50
  THEN RAISE EXCEPTION 'S4G4B2_INVALID_STATE' USING ERRCODE='42501'; END IF;
+ PERFORM schoolnet_private.s4g6a_scope(c.school_id,c.period_id,c.class_id,c.student_id);
+ PERFORM schoolnet_private.s4g6b25_lock_sources();
  package:=schoolnet_private.s4g6b25_package(c.school_id,c.period_id,c.class_id,c.student_id);
  IF package->>'state' IS DISTINCT FROM 'ready' OR package->>'digest' IS DISTINCT FROM p_expected_digest THEN RAISE EXCEPTION 'S4G6B25_SOURCE_CHANGED_OR_INCOMPLETE' USING ERRCODE='PT409';END IF;
  IF (package->'source'->'professional'->'attendance'->>'state'='no_sessions') IS DISTINCT FROM p_ack_unknown THEN RAISE EXCEPTION 'S4G6B25_ATTENDANCE_ACK_REQUIRED' USING ERRCODE='22023';END IF;
@@ -222,7 +270,7 @@ $f$;
 REVOKE ALL ON FUNCTION public.schoolnet_bulletin_v2_pilot_professional_resubmit(uuid,integer,text,text,boolean) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.schoolnet_bulletin_v2_pilot_professional_resubmit(uuid,integer,text,text,boolean) TO authenticated;
 CREATE OR REPLACE FUNCTION schoolnet_private.s4g4b_decide(p_case uuid,p_action text,p_version integer,p_key text,p_reason text)
-RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' AS $f$
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' SET lock_timeout='2s' AS $f$
 DECLARE c schoolnet_private.school_bulletin_v2_cases%ROWTYPE; s schoolnet_private.school_bulletin_v2_snapshots%ROWTYPE;
  actor uuid:=auth.uid(); prior schoolnet_private.school_bulletin_v2_events%ROWTYPE; live jsonb; next_state text; reason text; k text;
 BEGIN
@@ -248,7 +296,7 @@ BEGIN
  k:='pedagogical-decision:'||p_key;
  SELECT * INTO prior FROM schoolnet_private.school_bulletin_v2_events WHERE case_id=c.id AND idempotency_key=k;
  IF FOUND THEN
-  IF prior.actor_id<>actor OR prior.action<>p_action OR prior.from_version<>p_version OR prior.reason IS DISTINCT FROM reason
+  IF prior.actor_id<>actor OR prior.action<>p_action OR prior.from_version<>p_version OR prior.reason IS DISTINCT FROM reason OR (s.source_projection ? 'professional' AND prior.to_version<>c.row_version)
   THEN RAISE EXCEPTION 'S4G4B2_IDEMPOTENCY_CONFLICT' USING ERRCODE='42501'; END IF;
   RETURN jsonb_build_object('caseId',c.id,'state',prior.to_state,'version',prior.to_version,'replayed',true);
  END IF;
@@ -263,6 +311,8 @@ BEGIN
    OR NOT schoolnet_private.s4g4b_has_grant(c.school_id,c.requester_id,'submit')
   THEN RAISE EXCEPTION 'S4G4B2_REQUESTER_REVOKED' USING ERRCODE='42501'; END IF;
   IF s.source_projection ? 'professional' THEN
+   PERFORM schoolnet_private.s4g6a_scope(c.school_id,c.period_id,c.class_id,c.student_id);
+   PERFORM schoolnet_private.s4g6b25_lock_sources();
    live:=schoolnet_private.s4g6b25_package(c.school_id,c.period_id,c.class_id,c.student_id)->'source';
   ELSE
    live:=schoolnet_private.s4g4b_live_source(c.school_id,c.period_id,c.class_id,c.student_id);
@@ -388,7 +438,7 @@ BEGIN
 END $f$;
 REVOKE ALL ON FUNCTION schoolnet_private.s4g6b25_approved_source(uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION schoolnet_pdf_worker_private.s4g6b25_worker(p_actor uuid,p_session uuid,p_exp bigint,p_case uuid,p_version integer,p_action text,p_sha text,p_bytes integer,p_fp text,p_format text)
-RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' AS $f$
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET timezone='UTC' SET lock_timeout='2s' AS $f$
 DECLARE c schoolnet_private.school_bulletin_v2_cases%ROWTYPE; a schoolnet_private.school_bulletin_v2_pdf_artifacts%ROWTYPE;
  v schoolnet_private.school_bulletin_v2_pilot_visas%ROWTYPE; src jsonb; path text; fp text; digest text; before_sub text:=current_setting('request.jwt.claim.sub',true); before_claims text:=current_setting('request.jwt.claims',true); result jsonb; intent schoolnet_private.school_bulletin_v2_pdf_intents%ROWTYPE; photo bytea; photo_id uuid;
 BEGIN
@@ -413,7 +463,12 @@ BEGIN
   AND (s.not_after IS NULL OR s.not_after>clock_timestamp()) AND (u.banned_until IS NULL OR u.banned_until<clock_timestamp()) AND u.deleted_at IS NULL FOR SHARE OF s,u;
   IF NOT FOUND OR p_exp<=extract(epoch FROM clock_timestamp()) THEN RAISE EXCEPTION 'S4G6B_SESSION_DENIED' USING ERRCODE='42501';END IF;
  END IF;
+ IF p_action IN ('reserve','register','visa') THEN
+  PERFORM schoolnet_private.s4g6a_scope(c.school_id,c.period_id,c.class_id,c.student_id);
+  PERFORM schoolnet_private.s4g6b25_lock_sources();
+ END IF;
  src:=schoolnet_private.s4g6b25_approved_source(c.id);
+ IF src->>'snapshotId' IS DISTINCT FROM c.snapshot_id::text OR src->>'documentRevision' IS DISTINCT FROM c.document_revision::text OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_cases x WHERE x.id=c.id AND x.row_version=p_version AND x.snapshot_id=c.snapshot_id AND x.state='approved') THEN RAISE EXCEPTION 'S4G6B25_SOURCE_VERSION_CHANGED' USING ERRCODE='PT409';END IF;
  digest:=src->>'sourceDigest';
  SELECT * INTO a FROM schoolnet_private.school_bulletin_v2_pdf_artifacts x
  WHERE x.school_id=c.school_id AND x.case_id=c.id AND x.document_revision=c.document_revision;
