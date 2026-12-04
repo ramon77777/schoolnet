@@ -69,6 +69,15 @@ BEGIN
  PERFORM set_config('request.jwt.claims',tc::text,true);
  r:=public.schoolnet_bulletin_v2_pilot_professional_readiness(a,p,c,st);
  IF r->'frozenProfessional' IS DISTINCT FROM 'true'::jsonb OR r->>'frozenDigest' IS DISTINCT FROM ready_digest OR r->>'documentRevision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'QA_FROZEN';END IF;
+ IF r->'frozenDetails'->>'format' IS DISTINCT FROM 'SCHOOLNET_PROFESSIONAL_A4_V1'
+ OR r->'frozenDetails'->'identity'->>'officialName' IS DISTINCT FROM 'QA ELEVE FICTIF'
+ OR r->'frozenDetails'->'identity' ? 'sourceReference'
+ OR r->'frozenDetails'->'identity' ? 'canEdit'
+ OR r->'frozenDetails' ? 'cohortDigest' OR r->'frozenDetails' ? 'attendanceDigest'
+ OR jsonb_array_length(r->'frozenDetails'->'subjectVisas')<>2
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(r->'frozenDetails'->'subjectVisas') AS visa_row(item) WHERE visa_row.item ? 'sourceDigest' OR visa_row.item ? 'teacherId' OR visa_row.item ? 'draftId')
+ OR r->'frozenDetails'->'attendance'->'late' IS DISTINCT FROM 'null'::jsonb
+ THEN RAISE EXCEPTION 'QA_FROZEN_REDACTION';END IF;
  EXECUTE 'RESET ROLE';
  SELECT snapshot_id INTO STRICT new_id FROM schoolnet_private.school_bulletin_v2_cases WHERE id=cid;
  IF new_id=original_snapshot OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_snapshots s WHERE s.id=new_id AND s.source_digest=ready_digest AND s.source_projection->'professional'->'identity'->>'officialName'='QA ELEVE FICTIF' AND s.source_projection->'professional'->'attendance'->'late'='null'::jsonb AND s.source_projection->'professional'->'ranking'->>'rank'='1' AND jsonb_array_length(s.source_projection->'professional'->'subjectVisas')=2) THEN RAISE EXCEPTION 'QA_SNAPSHOT_CONTENT';END IF;
@@ -135,5 +144,6 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'QA_FAMILY';END IF;
  EXECUTE 'RESET ROLE';
  IF NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_snapshots WHERE id=original_snapshot AND source_digest=original_digest AND document_revision=1 AND NOT(source_projection ? 'professional')) OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_v2_pdf_artifacts WHERE case_id=cid AND document_revision=1 AND pdf_sha256=old_pdf) THEN RAISE EXCEPTION 'QA_HISTORY_PRESERVED';END IF;
+ IF (SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts)<>1 OR (SELECT count(*) FROM schoolnet_private.school_bulletin_v2_pilot_visas)<>1 THEN RAISE EXCEPTION 'QA_NO_ARTIFACT_WRITE';END IF;
  RAISE NOTICE 'B2.5-B integrated source, council binding, session, reservation and historical integrity PASS';
 END $qa$;
