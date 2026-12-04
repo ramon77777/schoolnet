@@ -26,7 +26,7 @@ export default function HostedBulletinPdfPanel({scope,studentId,row}:{scope:Draf
   try{
    const blob=await performHostedPdf(scope,studentId,row,controls,action);
    if(!mounted.current)return;
-   if(blob){setPreview(URL.createObjectURL(blob));setMessage("PDF vérifié. Ouvrez le spécimen.");}
+   if(blob){setPreview(URL.createObjectURL(blob));setMessage("PDF vérifié. Ouvrez ou téléchargez le spécimen depuis cet écran.");}
    else{setMessage(action==="prepare"?"PDF privé préparé.":"Visa de contrôle enregistré. Aucune publication.");reload();}
   }catch{if(mounted.current){setMessage("Opération non confirmée : vérifiez la version, la session et les sources. Actualisez avant de réessayer.");reload();}}
   finally{if(mounted.current)setBusy(false);}
@@ -42,7 +42,10 @@ export default function HostedBulletinPdfPanel({scope,studentId,row}:{scope:Draf
     {controls.canVisa&&<button className="sn-btn-primary" type="button" disabled={busy||!preview} onClick={()=>void run("visa")}>Enregistrer le visa de contrôle</button>}
    </div>
    {controls.canVisa&&!preview&&<p className="text-xs text-slate-600">Vérifiez le PDF avant d’enregistrer le visa.</p>}
-   {preview&&<div className="flex flex-wrap gap-2"><a className="sn-btn-ghost" href={preview} target="_blank" rel="noopener noreferrer">Ouvrir le spécimen PDF</a><button className="sn-btn-ghost" type="button" onClick={()=>setPreview(null)}>Fermer l’aperçu</button></div>}
+   {preview&&controls.canPreview&&!busy&&<div className="space-y-2">
+    <div className="flex flex-wrap gap-2"><a className="sn-btn-ghost" href={preview} target="_blank" rel="noopener noreferrer">Ouvrir le spécimen PDF</a><a className="sn-btn-primary" href={preview} download={"SCHOOLNET-bulletin-6eA-T1-revision-"+row.documentRevision+".pdf"}>Télécharger le PDF</a><button className="sn-btn-ghost" type="button" onClick={()=>setPreview(null)}>Fermer l’aperçu</button></div>
+    <p className="text-xs text-slate-600">Téléchargez le fichier depuis ce bouton avant de fermer l’aperçu ou d’enregistrer le visa. L’adresse temporaire utilisée dans le lecteur PDF peut expirer.</p>
+   </div>}
    {controls.visaAt&&<p className="font-semibold text-sm text-emerald-700">Visa de contrôle enregistré le {new Date(controls.visaAt).toLocaleString("fr-FR")} — non publié.</p>}
   </>}
   {message&&<p role="status" className="text-sm">{message}</p>}

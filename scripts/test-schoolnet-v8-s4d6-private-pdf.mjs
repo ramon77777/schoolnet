@@ -154,3 +154,14 @@ test("S4-G.6-B hosted specimen retains exact scope, contributions and nonpublica
  const raw=result.bytes.toString("latin1");assert.match(raw,/PILOTE DE TEST/);assert.match(raw,/College Test Code Auto/);assert.match(raw,/NE PAS PUBLIER/);assert.match(raw,/NON SIGNE/);
  assert.throws(()=>renderHostedPilotBulletin({...v,studentId:id(999),projection:{...v.projection,studentId:id(999)}}));
 });
+
+test("S4-G.6-B downloads verified PDF from the owning panel with a stable filename",()=>{
+ const panel=read("src/features/official-documents/components/HostedBulletinPdfPanel.tsx");
+ const api=read("src/features/official-documents/lib/hostedBulletinPdfApi.ts");
+ assert.match(panel,/\{preview&&controls\.canPreview&&!busy&&<div/);
+ assert.ok(panel.includes('href={preview} download={"SCHOOLNET-bulletin-6eA-T1-revision-"+row.documentRevision+".pdf"}'));
+ assert.match(panel,/if\(blob\)\{setPreview\(URL\.createObjectURL\(blob\)\)/);
+ assert.match(panel,/if\(preview\)URL\.revokeObjectURL\(preview\)/);
+ assert.match(api,/crypto\.subtle\.digest\("SHA-256",bytes\)/);
+ assert.doesNotMatch(panel,/createSignedUrl|getPublicUrl|service_role/);
+});
