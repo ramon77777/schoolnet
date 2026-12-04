@@ -1,4 +1,5 @@
 import test from "node:test";
+import {renderProfessionalPilotBulletin} from "../supabase/functions/schoolnet-pilot-bulletin-pdf/schoolnetProfessionalPdf.mjs";
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
 import {renderPrivateLabBulletin,assertApprovedLabSnapshot,renderHostedPilotBulletin} from "./lib/schoolnetPrivatePdf.mjs";
@@ -164,4 +165,36 @@ test("S4-G.6-B downloads verified PDF from the owning panel with a stable filena
  assert.match(panel,/if\(preview\)URL\.revokeObjectURL\(preview\)/);
  assert.match(api,/crypto\.subtle\.digest\("SHA-256",bytes\)/);
  assert.doesNotMatch(panel,/createSignedUrl|getPublicUrl|service_role/);
+});
+
+// All values are fictitious. The pilot identifiers only exercise the strict scope gate.
+const professionalScope={schoolId:"815e981c-b28a-4007-8f1a-7c5d53b7923e",schoolYearId:"9583e1c8-528e-42f8-ac43-197da5a988d0",classId:"87c9efab-0a3d-4926-b713-cea0e35c0e32",periodId:"1908827c-7349-442c-9ff8-8ff33835636e",studentId:"3610b265-040c-48b8-8a52-15da7d2185be"};
+function professionalFixture(){
+ const sha="a".repeat(64),subjects=[{subjectId:id(21),subjectName:"Français",coefficient:2,averageOn20:20,state:"ready"},{subjectId:id(22),subjectName:"Mathématiques",coefficient:4,averageOn20:20,state:"ready"}];
+ const comments=subjects.map((r,n)=>({id:id(30+n),subjectId:r.subjectId,body:n?"Excellent travail, poursuivez vos efforts.":"Très bon travail. Participation régulière.",authorName:"Enseignant fictif",createdAt:"2026-12-04T10:00:00Z"})).concat([{id:id(32),subjectId:null,body:"Un trimestre très satisfaisant. Continuez sur cette lancée.",authorName:"Professeur fictif",createdAt:"2026-12-04T10:00:00Z"}]);
+ const identity={officialName:"KOUADIO EXEMPLE (élève fictif)",schoolName:"Collège Test Code Auto",className:"6e A",schoolYearName:"2026-2027",periodName:"T1 - Premier trimestre",nationalMatricule:"SPECIMEN-001",birthDate:"2014-01-02",birthPlace:"Ville fictive",schoolGender:"male",repeatingStatus:"no",recordId:id(40),recordVersion:1,photoState:"not_provided",photoSha256:null,internalEnrollmentNumber:null};
+ const ranking={...professionalScope,state:"ready",rule:"COMPETITION_ROUNDED_2_V1",studentCount:1,readyCount:1,rank:1,tied:false,classMin:20,classAverage:20,classMax:20,subjects:subjects.map(r=>({subjectId:r.subjectId,rank:1,tied:false}))};
+ const attendance={state:"no_sessions",closedSessions:0,observedSessions:0,unfinishedSessions:0,cancelledSessions:0,unusableClosedSessions:0,unlinkedSessions:0,overlap:false,present:null,justifiedAbsences:null,unjustifiedAbsences:null,pendingAbsences:null,late:null,pendingLateJustifications:null,justifiedMinutes:null,unjustifiedMinutes:null,pendingMinutes:null,lateMinutes:null};
+ return {...professionalScope,caseId:id(1),snapshotId:id(2),documentRevision:2,sourceDigest:sha,caseState:"approved",projection:{...professionalScope,projection:"schoolnet_v2_pedagogical_draft_v1",state:"ready",previewOnly:true,pedagogicalScoped:true,documentState:"provisional",principalMandateId:id(3),sourceEvidenceDigest:sha,expectedSubjects:2,readySubjects:2,averageOn20:20,subjects,comments,professional:{format:"SCHOOLNET_PROFESSIONAL_A4_V1",pilotOnly:true,identity,ranking,cohortDigest:sha,subjectVisas:subjects.map((r,n)=>({subjectId:r.subjectId,eventId:id(50+n),teacherName:"Enseignant fictif",teacherId:id(60),draftId:comments[n].id,sourceDigest:sha,visaAt:"2026-12-04T10:00:00Z"})),council:{eventId:id(70),sourceDigest:sha,decision:{councilDate:"2026-12-04",reference:"QA-PV-001",appreciation:"Excellent trimestre. Encouragements du conseil.",distinction:"honor_encouragement",workSanction:"none",attendanceSanction:"none"}},attendance,attendanceDigest:sha,attendancePolicy:"OBSERVED_ONLY_NOT_CERTIFIED",periodStartsOn:"2026-09-15",periodEndsOn:"2026-12-18",principalName:"Professeur fictif"}}};
+}
+const professionalText=bytes=>Array.from(bytes.toString("latin1").matchAll(/<([0-9a-f]*)> Tj ET/g),m=>Buffer.from(m[1],"hex").toString("latin1")).join(" ");
+test("B2.5 A4 renderer: deterministic single-page specimen with exact columns and unknown attendance",()=>{
+ const v=professionalFixture(),a=renderProfessionalPilotBulletin(v);
+ assert.equal(a.pages,1);
+ assert.equal(a.sha256,renderProfessionalPilotBulletin(v).sha256);
+ assert.equal(a.sha256,"0a09ebdb79496bb782fc29fda43741cc61821fd1c592075f66e1a0297f9d01ac");
+ const t=professionalText(a.bytes);
+ for(const s of ["M*Coeff","20,00","1er","NON PUBLI","QA-PV-001","Matricule : SPECIMEN-001","Validé"])assert.ok(t.includes(s),s);
+ assert.match(a.bytes.toString("latin1"),/\/MediaBox \[0 0 595 842\]/);
+ const observed=professionalFixture();Object.assign(observed.projection.professional.attendance,{state:"observed",closedSessions:5,observedSessions:5,present:2,justifiedAbsences:1,unjustifiedAbsences:1,pendingAbsences:0,late:1,pendingLateJustifications:0,justifiedMinutes:60,unjustifiedMinutes:90,pendingMinutes:0,lateMinutes:12});
+ assert.match(professionalText(renderProfessionalPilotBulletin(observed).bytes),/1 h 30 min/);
+});
+test("B2.5 A4 renderer: appendices preserve long comments and reject incomplete or inconsistent sources",()=>{
+ const v=professionalFixture();v.projection.comments[0].body="Appréciation longue. ".repeat(40)+"FIN UNIQUE";
+ const a=renderProfessionalPilotBulletin(v);assert.equal(a.pages,2);assert.ok(professionalText(a.bytes).includes("FIN UNIQUE"));
+ for(const mutate of [x=>x.caseState="submitted",x=>x.projection.professional.subjectVisas.pop(),x=>x.projection.professional.attendance.late=0,x=>x.projection.comments[0].body="unsupported \u{1f642}",x=>x.projection.professional.ranking.studentId=id(999),x=>{x.projection.professional.identity.photoState="recorded";x.projection.professional.identity.photoSha256="a".repeat(64);x.photoBase64="YWJj";}]){
+  const x=professionalFixture();mutate(x);assert.throws(()=>renderProfessionalPilotBulletin(x));
+ }
+ const tie=professionalFixture();Object.assign(tie.projection.professional.ranking,{studentCount:250,readyCount:250,rank:250,tied:true});tie.projection.professional.ranking.subjects.forEach(r=>{r.rank=250;r.tied=true});
+ assert.equal(renderProfessionalPilotBulletin(tie).pages,1);
 });
