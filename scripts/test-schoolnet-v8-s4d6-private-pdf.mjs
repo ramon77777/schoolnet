@@ -198,3 +198,16 @@ test("B2.5 A4 renderer: appendices preserve long comments and reject incomplete 
  const tie=professionalFixture();Object.assign(tie.projection.professional.ranking,{studentCount:250,readyCount:250,rank:250,tied:true});tie.projection.professional.ranking.subjects.forEach(r=>{r.rank=250;r.tied=true});
  assert.equal(renderProfessionalPilotBulletin(tie).pages,1);
 });
+
+test("B2.5 renderer uses the installed council sanction codes, including explicit blâme",()=>{
+ const v=professionalFixture();v.projection.professional.council.decision.workSanction="reprimand";v.projection.professional.council.decision.attendanceSanction="warning";
+ const t=professionalText(renderProfessionalPilotBulletin(v).bytes);assert.ok(t.includes("Blâme"));assert.ok(t.includes("Avertissement"));
+ v.projection.professional.council.decision.workSanction="blame";assert.throws(()=>renderProfessionalPilotBulletin(v));
+});
+test("B2.5 Edge version contract reserves before immutable upload; legacy route retained",()=>{
+ const edge=read("supabase/functions/schoolnet-pilot-bulletin-pdf/index.ts"),api=read("src/features/official-documents/lib/hostedBulletinPdfApi.ts");
+ assert.ok(edge.includes('professional?"schoolnet_bulletin_v2_pilot_professional_pdf_worker":"schoolnet_bulletin_v2_pilot_pdf_worker"'));
+ assert.ok(edge.indexOf('await worker("reserve"')<edge.indexOf('.upload(path'));
+ assert.ok(edge.includes("upsert:false"));assert.ok(edge.includes("service.auth.getUser(token)"));assert.ok(api.includes('row.documentRevision>=2?{format:"SCHOOLNET_PROFESSIONAL_A4_V1"}'));
+ assert.doesNotMatch(edge,/getPublicUrl|createSignedUrl|\.remove\(/);
+});

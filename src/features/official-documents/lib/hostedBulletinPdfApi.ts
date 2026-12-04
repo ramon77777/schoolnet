@@ -16,7 +16,7 @@ export async function performHostedPdf(scope:DraftScope,studentId:string,row:Ped
  if(!allowed||action!=="prepare"&&!controls.pdf)throw Error("Action non autorisée.");
  const {data:before,error:be}=await supabase.auth.getUser();
  if(be||!before.user||before.user.id!=="616cd60a-5d06-4451-8e85-9fcc583f2774")throw Error("Session non autorisée.");
- const {data,error}=await supabase.functions.invoke("schoolnet-pilot-bulletin-pdf",{body:{action,caseId:row.caseId,version:row.version,...(action==="prepare"?{}:{sha256:controls.pdf!.sha256,bytes:controls.pdf!.bytes})}});
+ const {data,error}=await supabase.functions.invoke("schoolnet-pilot-bulletin-pdf",{body:{action,caseId:row.caseId,version:row.version,...(row.documentRevision>=2?{format:"SCHOOLNET_PROFESSIONAL_A4_V1"}:{}),...(action==="prepare"?{}:{sha256:controls.pdf!.sha256,bytes:controls.pdf!.bytes})}});
  if(error)throw error;
  const {data:after,error:ae}=await supabase.auth.getUser();
  if(ae||after.user?.id!==before.user.id)throw Error("Session modifiée.");

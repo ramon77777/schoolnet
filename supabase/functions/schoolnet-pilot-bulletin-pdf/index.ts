@@ -2,6 +2,8 @@ import {createClient} from "npm:@supabase/supabase-js@2.90.1";
 import {createHash} from "node:crypto";
 import {Buffer} from "node:buffer";
 import {renderHostedPilotBulletin} from "./schoolnetPrivatePdf.mjs";
+import {renderProfessionalPilotBulletin} from "./schoolnetProfessionalPdf.mjs";
+const PROFESSIONAL="SCHOOLNET_PROFESSIONAL_A4_V1";
 
 const PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";
 const ADMIN="616cd60a-5d06-4451-8e85-9fcc583f2774";
@@ -58,12 +60,13 @@ Deno.serve(async(req:Request)=>{
   assert(input&&typeof input==="object"&&!Array.isArray(input)&&["prepare","preview","visa"].includes(input.action)
    &&typeof input.caseId==="string"&&UUID.test(input.caseId)&&Number.isSafeInteger(input.version)&&input.version>=1&&input.version<=200,400);
   const preparing=input.action==="prepare",keys=Object.keys(input).sort().join(",");
-  assert(keys===(preparing?"action,caseId,version":"action,bytes,caseId,sha256,version"),400);
+  const professional=input.format===PROFESSIONAL;
+  assert(keys===(professional?(preparing?"action,caseId,format,version":"action,bytes,caseId,format,sha256,version"):(preparing?"action,caseId,version":"action,bytes,caseId,sha256,version")),400);
   if(!preparing)assert(typeof input.sha256==="string"&&SHA.test(input.sha256)&&Number.isSafeInteger(input.bytes)&&input.bytes>=500&&input.bytes<=1048576,400);
   const worker=async(action:string,sha:string|null=null,bytes:number|null=null,fp:string|null=null)=>{
-   const {data,error}=await service.rpc("schoolnet_bulletin_v2_pilot_pdf_worker",{
+   const {data,error}=await service.rpc(professional?"schoolnet_bulletin_v2_pilot_professional_pdf_worker":"schoolnet_bulletin_v2_pilot_pdf_worker",{
     p_actor:actor,p_session:claims.session_id,p_exp:claims.exp,p_case_id:input.caseId,p_expected_version:input.version,
-    p_action:action,p_pdf_sha256:sha,p_bytes:bytes,p_fingerprint:fp});
+    p_action:action,p_pdf_sha256:sha,p_bytes:bytes,p_fingerprint:fp,...(professional?{p_format:PROFESSIONAL}:{})});
    assert(!error&&data&&typeof data==="object",error?.code==="42501"?403:409);
    return data;
   };
@@ -91,11 +94,16 @@ Deno.serve(async(req:Request)=>{
    const src=await worker("source");
    // A retry after a committed manifest is handled by refreshing controls.
    assert(src.exists===false&&src.source?.caseId===input.caseId);
-   const {bytes,sha256,info}=renderHostedPilotBulletin(src.source);
+   const {bytes,sha256,info}=professional?renderProfessionalPilotBulletin(src.source):renderHostedPilotBulletin(src.source);
    assert(SHA.test(sha256)&&bytes.length>=500&&bytes.length<=1048576);
    const path=checkPath([info.schoolId,info.schoolYearId,info.classId,info.periodId,info.caseId,
     "revision-"+info.documentRevision+"-"+info.sourceDigest+"-"+sha256+".pdf"].join("/"));
    await bucket(true);
+   if(professional){
+    await verify();
+    const reserved=await worker("reserve",sha256,bytes.length);
+    assert(reserved.reserved===true&&reserved.path===path&&reserved.sha256===sha256&&reserved.bytes===bytes.length);
+   }
    // Never upsert or replace an immutable object. Concurrent/retry uploads
    // may encounter an existing object; only exact verified bytes are accepted.
    await service.storage.from(BUCKET).upload(path,new Uint8Array(bytes),{contentType:"application/pdf",cacheControl:"0",upsert:false});

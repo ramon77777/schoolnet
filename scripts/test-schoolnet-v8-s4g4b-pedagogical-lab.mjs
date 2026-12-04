@@ -173,3 +173,10 @@ test("B2.4 administrative identity validates version, absence and photo binding"
  const panel=readFileSync("src/features/official-documents/components/HostedAdministrativeIdentity.tsx","utf8");
  assert.ok(panel.includes("URL.revokeObjectURL"));assert.ok(panel.includes("i.canEdit"));assert.ok(panel.includes("window.confirm"));
 });
+
+test("B2.5 professional submission uses the digest and explicit unknown attendance acknowledgement",()=>{
+ const api=readFileSync("src/features/official-documents/lib/hostedProfessionalApi.ts","utf8");
+ const panel=readFileSync("src/features/official-documents/components/HostedBulletinPilotPanel.tsx","utf8");
+ assert.ok(api.includes("p_expected_digest:current.digest"));assert.ok(api.includes("p_ack_unknown:ackUnknown"));assert.ok(panel.includes("proof.digest===proof.frozenDigest"));assert.ok(panel.includes("submitHostedProfessional"));
+ assert.doesNotMatch(readFileSync("src/features/official-documents/lib/pedagogicalBulletinPilotApi.ts","utf8"),/schoolnet_bulletin_v2_pilot_principal_resubmit/);
+});

@@ -25,7 +25,7 @@ export async function activatePilot(s:DraftScope,student:string){
  if(error)throw error;
  if(!data||data.activated!==true||!isUuid(data.mandateId))throw new Error("Activation non confirmée.");
 }
-export async function actPilot(s:DraftScope,student:string,row:PedagogicalCase|null,action:"submit"|"resubmit"|PedagogicalDecision,reason:string|null,key:string){
+export async function actPilot(s:DraftScope,student:string,row:PedagogicalCase|null,action:"submit"|PedagogicalDecision,reason:string|null,key:string){
  const scope=args(s,student);
  if(!isUuid(key))throw new Error("Clé invalide.");
  if(action==="submit"){
@@ -36,7 +36,7 @@ export async function actPilot(s:DraftScope,student:string,row:PedagogicalCase|n
  }else{
   if(!row||!isUuid(row.caseId)||!Number.isSafeInteger(row.version)||!pilotStates.includes(row.state))throw new Error("Version invalide.");
   const params={p_case_id:row.caseId,p_expected_version:row.version,p_idempotency_key:key};
-  const result=action==="resubmit"?await supabase.rpc("schoolnet_bulletin_v2_pilot_principal_resubmit",params):await supabase.rpc("schoolnet_bulletin_v2_pilot_pedagogical_decide",{...params,p_action:action,p_reason:reason});
+  const result=await supabase.rpc("schoolnet_bulletin_v2_pilot_pedagogical_decide",{...params,p_action:action,p_reason:reason});
   if(result.error)throw result.error;
   if(!isPedagogicalTransition(result.data)||result.data.caseId!==row.caseId||!pilotStates.includes(result.data.state))throw new Error("Action non confirmée.");
  }
