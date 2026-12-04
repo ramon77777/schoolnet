@@ -1,0 +1,41 @@
+name: SCHOOLNET V8 S4-G.6-B2.5 source concurrency
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'supabase/proposals/s4g6b25b_integrated_professional_pdf_CANDIDATE_ONLY.sql'
+      - 'tests/s4g6b25/**'
+      - '.github/workflows/schoolnet-v8-s4g6b25-concurrency-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4g6b25-concurrency
+  cancel-in-progress: true
+jobs:
+  source-barrier:
+    name: B2.5 exact lock helper, real PostgreSQL two-session contention
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: disposable-test-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exact helper and independent transactions (synthetic tables)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node --test tests/s4g6b25/source-barrier-disposable.mjs
