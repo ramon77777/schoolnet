@@ -189,7 +189,7 @@ BEGIN
  k:='professional-resubmit:'||p_key;
  SELECT * INTO prior FROM schoolnet_private.school_bulletin_v2_events WHERE case_id=c.id AND idempotency_key=k;
  IF FOUND THEN
-  IF prior.actor_id<>actor OR prior.action<>'review_submitted' OR prior.from_version<>p_version+1 OR s.source_digest IS DISTINCT FROM p_expected_digest OR prior.to_version<>c.row_version
+  IF prior.actor_id<>actor OR prior.action<>'review_submitted' OR prior.from_version<>p_version+1 OR s.source_digest IS DISTINCT FROM p_expected_digest OR prior.to_version<>c.row_version OR ((s.source_projection->'professional'->'attendance'->>'state'='no_sessions') IS DISTINCT FROM p_ack_unknown)
   OR NOT EXISTS(SELECT 1 FROM schoolnet_private.school_class_principal_mandates d
    WHERE d.id::text=s.source_projection->>'principalMandateId' AND d.teacher_id=actor AND schoolnet_private.s4g1_principal_effective(d.id))
   THEN RAISE EXCEPTION 'S4G4B2_IDEMPOTENCY_CONFLICT' USING ERRCODE='42501'; END IF;
