@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {isCouncilDecision,isHostedCouncilRead} from "../src/features/official-documents/lib/hostedCouncilModel.ts";
 import {isHostedSubjectVisas} from "../src/features/official-documents/lib/hostedSubjectVisaModel.ts";
 import {isHostedBulletinRanking,formatBulletinRank} from "../src/features/official-documents/lib/hostedBulletinRankingModel.ts";
 import {isPedagogicalCaseRead,isPedagogicalTransition,isVisaControls,isEmissionControls} from "../src/features/official-documents/lib/pedagogicalBulletinLabModel.ts";
@@ -104,4 +105,37 @@ test("G6-B2.2 subject visa read contract and independent write gates",()=>{
  assert.ok(panel.includes('subjectId!==null'));
  assert.ok(panel.includes('row.appreciation===savedBody'));
  assert.ok(panel.includes('subjectVisaLabels'));
+});
+
+test("G6-B2.3 council requires explicit decisions, exact scope and distinct control actions",()=>{
+ const decision={councilDate:"2026-12-04",reference:"PV-TEST",appreciation:"Excellent",distinction:"honor_congratulations",workSanction:"none",attendanceSanction:"none"};
+ assert.equal(isCouncilDecision(decision),true);
+ assert.equal(isCouncilDecision({...decision,councilDate:"2026-02-30"}),false);
+ assert.equal(isCouncilDecision({...decision,distinction:""}),false);
+ assert.equal(isCouncilDecision({...decision,workSanction:"automatic"}),false);
+ assert.equal(isCouncilDecision({...decision,attendanceSanction:null}),false);
+ assert.equal(isCouncilDecision({...decision,averageOn20:20}),false);
+ const base={...scope,studentId:student,previewOnly:true,sourceState:"ready",state:"none",expectedDigest:"a".repeat(64),eventId:null,decision:null,canPropose:true,canConfirm:false,canReturn:false,history:[]};
+ const check=x=>isHostedCouncilRead(x,scope,student);
+ assert.equal(check(base),true);
+ assert.equal(check({...base,studentId:id(9)}),false);
+ assert.equal(check({...base,sourceState:"subject_visas_pending",expectedDigest:null}),false);
+ assert.equal(check({...base,sourceState:"subject_visas_pending",expectedDigest:null,canPropose:false}),true);
+ const e={eventId:id(20),sequence:1,action:"proposed",actorName:"Principal fictif",createdAt:"2026-12-04T14:00:00Z",reason:null};
+ const proposal={...base,state:"proposed",eventId:e.eventId,decision,canPropose:false,canConfirm:true,canReturn:true,history:[e]};
+ assert.equal(check(proposal),true);
+ assert.equal(check({...proposal,canPropose:true}),false);
+ assert.equal(check({...proposal,decision:{...decision,workSanction:"unknown"}}),false);
+ const confirm={eventId:id(21),sequence:2,action:"confirmed",actorName:"Responsable fictif",createdAt:"2026-12-04T14:01:00Z",reason:null};
+ const confirmed={...proposal,state:"confirmed",eventId:confirm.eventId,canConfirm:false,history:[e,confirm]};
+ assert.equal(check(confirmed),true);
+ assert.equal(check({...confirmed,state:"stale",sourceState:"subject_visas_pending",expectedDigest:null}),true);
+ assert.equal(check({...confirmed,history:[confirm]}),false);
+ assert.equal(check({...confirmed,state:"returned"}),false);
+ const panel=readFileSync("src/features/official-documents/components/HostedCouncilPanel.tsx","utf8");
+ const parent=readFileSync("src/features/official-documents/components/HostedBulletinPilotPanel.tsx","utf8");
+ assert.ok(panel.includes("teacher&&data.canPropose"));
+ assert.ok(panel.includes("!teacher&&(data.canConfirm||data.canReturn)"));
+ assert.ok(panel.includes('distinction:"",workSanction:"",attendanceSanction:""'));
+ assert.ok(parent.includes("<HostedCouncilPanel"));
 });
