@@ -330,3 +330,31 @@ test("B2.6-C.3 submission only for authorized correction, no auto creation or ap
  const out=await executeProductionBatch([row],"submit",{stopped:()=>stop,read:async()=>{stop=true;return proof;},write:async()=>{writes++;},result:()=>{}});
  assert.equal(writes,0);assert.equal(out.remaining,1);
 });
+
+test("B2.6-D editable suggestion bands and distinct optional awards never infer sanctions",async()=>{
+ const {defaultSuggestionRules,isSuggestionRules,appreciationFromRules,distinctionFromRules}=await import("../src/features/official-documents/lib/hostedSuggestionRulesModel.ts");
+ const rule=defaultSuggestionRules();assert.equal(isSuggestionRules(rule),true);
+ assert.equal(distinctionFromRules(20,rule),null);
+ assert.equal(appreciationFromRules(null,rule),null);
+ rule.bands[5].text="Excellent trimestre personnalisé";rule.distinctions.enabled=true;
+ assert.equal(appreciationFromRules(16,rule),"Excellent trimestre personnalisé");
+ assert.equal(distinctionFromRules(11.99,rule),null);
+ assert.equal(distinctionFromRules(12,rule),"honor_roll");
+ assert.equal(distinctionFromRules(14,rule),"honor_encouragement");
+ assert.equal(distinctionFromRules(16,rule),"honor_congratulations");
+ assert.equal(distinctionFromRules(NaN,rule),null);
+ assert.equal(distinctionFromRules(21,rule),null);
+ const bad=structuredClone(rule);bad.bands[2].min=8;assert.equal(isSuggestionRules(bad),false);
+ bad.bands[2].min=10.001;assert.equal(isSuggestionRules(bad),false);
+ assert.equal(isSuggestionRules({...rule,workSanction:"warning"}),false);
+ assert.equal(isSuggestionRules({...rule,distinctions:{...rule.distinctions,congratulations:14}}),false);
+ const {makeBatchDraftRow}=await import("../src/features/official-documents/lib/hostedBatchDraftModel.ts");
+ const s={studentId:"00000000-0000-4000-8000-000000000001",studentName:"QA",averageOn20:17,state:"ready"};
+ assert.equal(makeBatchDraftRow(s,null,false,rule).body,"Excellent trimestre personnalisé");
+ assert.equal(makeBatchDraftRow(s,null,false,null).body,"");
+ assert.equal(makeBatchDraftRow(s,{id:s.studentId,body:"Texte conservé",createdAt:"2026-12-07"},false,rule).body,"Texte conservé");
+ const sql=readFileSync("supabase/proposals/s4g6b26d_suggestion_rules_CANDIDATE_ONLY.sql","utf8");
+ assert.ok(sql.includes("ENABLE ROW LEVEL SECURITY")&&sql.includes("s4g6a_scope")&&sql.includes("auth.sessions")&&sql.includes("s4g4b_has_grant"));
+ assert.ok(sql.includes("p_expected IS DISTINCT FROM")&&sql.includes("SECURITY INVOKER"));
+ assert.doesNotMatch(sql,/UPDATE schoolnet_private\.school_bulletin_v2_(cases|snapshots|policy_versions)|DELETE FROM|publication_executed/i);
+});

@@ -73,7 +73,7 @@ export default function HostedBulletinPilotPanel({scope,studentId,teacher,live}:
    <HostedBulletinRankingPanel key={[schoolId,schoolYearId,classId,periodId,studentId,revision].join("|")} scope={scope} studentId={studentId} subjects={live.subjects}/>
    <HostedSubjectVisaPanel key={schoolId+"|"+classId+"|"+periodId+"|"+studentId+"|"+revision} scope={scope} studentId={studentId} subjectId={null}/>
    <HostedIdentityAttendancePanel key={[schoolId,schoolYearId,classId,periodId,studentId,revision].join("|")} scope={scope} studentId={studentId}/>
-   <HostedCouncilPanel key={schoolId+"|"+classId+"|"+periodId+"|"+studentId+"|"+revision} scope={scope} studentId={studentId} teacher={teacher}/>
+   <HostedCouncilPanel key={schoolId+"|"+classId+"|"+periodId+"|"+studentId+"|"+revision} scope={scope} studentId={studentId} teacher={teacher} average={live.state==="ready"&&live.expectedSubjects>0&&live.readySubjects===live.expectedSubjects?live.averageOn20:null}/>
    {row&&<HostedProfessionalPanel current={proof} row={row} error={professionalError} teacher={teacher} ack={ackUnknown} onAck={setAckUnknown} onRefresh={refreshProof} busy={busy}/>}
    {row?<div className="rounded-lg bg-white border p-4 space-y-3">
     <p className="font-semibold">Révision {row.documentRevision} · {labels[row.state]}</p><p className="text-xs text-slate-600 break-all">Référence interne : {bulletinReference(row.caseId,row.documentRevision)}</p>

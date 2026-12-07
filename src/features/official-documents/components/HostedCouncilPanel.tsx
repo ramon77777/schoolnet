@@ -1,12 +1,14 @@
 import {useEffect,useState} from "react";
 import {AUTO_REFERENCE} from "../lib/hostedBulletinAutomation";
+import {useSuggestionRules} from "../lib/hostedSuggestionRulesApi";
+import {appreciationFromRules,distinctionFromRules} from "../lib/hostedSuggestionRulesModel";
 import {type DraftScope} from "../lib/pedagogicalBulletinDraftModel";
 import {type HostedCouncilRead,type CouncilAction,type CouncilDecision,type Distinction,type Sanction,isCouncilDecision,distinctionLabels,workSanctionLabels,attendanceSanctionLabels,councilLabels,sourceLabels} from "../lib/hostedCouncilModel";
 import {readHostedCouncil,actHostedCouncil} from "../lib/hostedCouncilApi";
 type Form=Omit<CouncilDecision,"distinction"|"workSanction"|"attendanceSanction">&{distinction:Distinction|"";workSanction:Sanction|"";attendanceSanction:Sanction|""};
 const empty=():Form=>({councilDate:"",reference:"",appreciation:"",distinction:"",workSanction:"",attendanceSanction:""});
 function dateLabel(s:string){return s.split("-").reverse().join("/");}
-export default function HostedCouncilPanel({scope,studentId,teacher}:{scope:DraftScope;studentId:string;teacher:boolean}){
+export default function HostedCouncilPanel({scope,studentId,teacher,average=null}:{scope:DraftScope;studentId:string;teacher:boolean;average?:number|null}){
  const [data,setData]=useState<HostedCouncilRead|null>(null),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[refresh,setRefresh]=useState(0);
  const [form,setForm]=useState<Form>(empty),[reason,setReason]=useState("");
  const {schoolId,schoolYearId,classId,periodId}=scope;
@@ -19,6 +21,9 @@ export default function HostedCouncilPanel({scope,studentId,teacher}:{scope:Draf
  },[schoolId,schoolYearId,classId,periodId,studentId,refresh]);
  const reload=()=>{setData(null);setError("");setRefresh(n=>n+1);};
  const decision={...form,reference:AUTO_REFERENCE,appreciation:form.appreciation.trim()};
+ const rules=useSuggestionRules(scope,teacher?studentId:null);
+ const suggestedText=data?.sourceState==="ready"?appreciationFromRules(average,rules.policy):null;
+ const suggestedDistinction=data?.sourceState==="ready"?distinctionFromRules(average,rules.policy):null;
  const ready=isCouncilDecision(decision);
  const today=new Date().toISOString().slice(0,10);
  const dateValid=form.councilDate!==""&&form.councilDate<=today;
@@ -46,6 +51,7 @@ export default function HostedCouncilPanel({scope,studentId,teacher}:{scope:Draf
      <div className="text-sm font-semibold">Référence interne du conseil<p className="sn-input mt-1 bg-slate-50 text-sm font-normal">Attribuée automatiquement par classe, période et date</p><p className="text-xs font-normal text-slate-500">Distincte d’un PV officiel signé.</p></div>
     </div>
     <label className="block text-sm font-semibold">Appréciation du conseil de classe<textarea className="sn-input mt-1 w-full" rows={3} maxLength={1000} value={form.appreciation} disabled={busy} onChange={e=>setForm(f=>({...f,appreciation:e.target.value}))}/></label>
+    {(!form.appreciation.trim()&&suggestedText||!form.distinction&&suggestedDistinction)&&<div className="rounded border bg-slate-50 p-3 text-sm space-y-2"><p>Suggestions facultatives{rules.version?" · modèle v"+rules.version:""}.</p>{!form.appreciation.trim()&&suggestedText&&<p>{suggestedText}</p>}{!form.distinction&&suggestedDistinction&&<p>{distinctionLabels[suggestedDistinction]}</p>}<button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>setForm(f=>({...f,appreciation:f.appreciation||suggestedText||"",distinction:f.distinction||suggestedDistinction||""}))}>Insérer dans les champs vides</button></div>}
     <div className="grid gap-3 md:grid-cols-3">
      <label className="block text-sm font-semibold">Distinction<select className="sn-input mt-1 w-full" value={form.distinction} disabled={busy} onChange={e=>setForm(f=>({...f,distinction:e.target.value as Form["distinction"]}))}><option value="">Choisir explicitement</option>{Object.entries(distinctionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
      <label className="block text-sm font-semibold">Sanction de travail<select className="sn-input mt-1 w-full" value={form.workSanction} disabled={busy} onChange={e=>setForm(f=>({...f,workSanction:e.target.value as Form["workSanction"]}))}><option value="">Choisir explicitement</option>{Object.entries(workSanctionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>

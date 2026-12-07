@@ -5,7 +5,9 @@ import HostedBatchProductionPanel from "./HostedBatchProductionPanel";
 import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
-import {suggestedAppreciation} from "../lib/hostedBulletinAutomation";
+import HostedSuggestionRulesPanel from "./HostedSuggestionRulesPanel";
+import {useSuggestionRules} from "../lib/hostedSuggestionRulesApi";
+import {appreciationFromRules} from "../lib/hostedSuggestionRulesModel";
 import {readOwnDraft,saveOwnDraft,readSubjectRoster,readCoordinationRoster,readCoordinationPreview} from "../lib/pedagogicalBulletinDraftApi";
 import {formatDraftScore,type DraftScope,type DraftText,type CoordinationPreview,type DraftRoster} from "../lib/pedagogicalBulletinDraftModel";
 import type {TeacherOfficialSubjectAverages} from "@/features/teacher/lib/teacherOfficialAveragesModel";
@@ -25,7 +27,8 @@ export function DraftEditor({scope,studentId,subjectId,onSaved,suggestionScore=n
  const [saving,setSaving]=useState(false);
  const [message,setMessage]=useState("");
  const [error,setError]=useState(false);
- const suggestion=suggestedAppreciation(suggestionScore);
+ const rules=useSuggestionRules(scope,studentId);
+ const suggestion=appreciationFromRules(suggestionScore,rules.policy);
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
@@ -52,6 +55,7 @@ export function DraftEditor({scope,studentId,subjectId,onSaved,suggestionScore=n
    <label className="block text-sm font-semibold">Appréciation
     <textarea className="sn-input mt-1 min-h-24 w-full" maxLength={1000} rows={4} value={body} disabled={saving} onChange={e=>setBody(e.target.value)} placeholder="Renseigner une appréciation pédagogique…"/>
    </label>
+   {rules.unavailable&&<p className="text-xs text-amber-800">Modèles partagés indisponibles : la saisie manuelle reste possible.</p>}
    {suggestion&&!body.trim()&&!current&&<div className="rounded border bg-white p-3 text-sm"><p className="text-slate-600">Suggestion modifiable selon la moyenne : {suggestion}</p><button type="button" className="sn-btn-ghost" disabled={saving} onClick={()=>setBody(suggestion)}>Utiliser la suggestion</button></div>}
    <div className="flex flex-wrap items-center gap-3">
     <button type="button" className="sn-btn-primary" disabled={saving||!body.trim()||body.trim()===(current?.body??"")} onClick={()=>void save()}>{saving?"Enregistrement…":"Enregistrer le brouillon"}</button>
@@ -118,7 +122,7 @@ function ScopedCoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:
  const [error,setError]=useState("");
  const [choice,setChoice]=useState("");
  const [revision,setRevision]=useState(0);
- const [mode,setMode]=useState<"individual"|"council"|"production">("individual"),[batchBusy,setBatchBusy]=useState(false);
+ const [mode,setMode]=useState<"individual"|"council"|"production"|"rules">("individual"),[batchBusy,setBatchBusy]=useState(false);
  const classMode=mode==="council";
  function switchMode(next:typeof mode){if(!batchBusy&&mode!==next&&window.confirm("Changer de vue ? Les saisies non enregistrées seront abandonnées."))setMode(next); }
  const {schoolId,schoolYearId,classId,periodId}=scope;
@@ -127,13 +131,14 @@ function ScopedCoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:
   void readCoordinationRoster({schoolId,schoolYearId,classId,periodId}).then(r=>{if(active){if(teacher&&!r.canEditGeneral){setError("Mandat de professeur principal indisponible.");return;}setData(r);}}).catch(e=>{if(active)setError(errorText(e));});
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,revision,teacher]);
- const batchAvailable=!!data?.students.some(s=>isHostedPilot(scope,s.studentId));
+ const pilot=data?.students.find(s=>isHostedPilot(scope,s.studentId));
+ const batchAvailable=!!pilot;
  const selected=data?.students.find(r=>r.studentId===choice)??(data?.students.length===1?data.students[0]:undefined);
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Dossier pédagogique individuel</h3><button type="button" className="sn-btn-ghost" disabled={batchBusy} onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement des élèves…</p>:<>
-   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" className={mode==="individual"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("individual")}>Dossier individuel</button><button type="button" className={classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("council")}>Conseil par classe</button><button type="button" className={mode==="production"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("production")}>Bulletins par classe</button></div>}
-   {mode==="production"&&batchAvailable?<HostedBatchProductionPanel key={"production|"+revision} scope={scope} students={data.students} teacher={teacher} onBusy={setBatchBusy}/>:classMode&&batchAvailable?<HostedBatchReviewPanel key={"council|"+revision} scope={scope} students={data.students} kind={teacher?"council-propose":"council-confirm"} onBusy={setBatchBusy}/>:<>
+   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" className={mode==="individual"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("individual")}>Dossier individuel</button><button type="button" className={classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("council")}>Conseil par classe</button><button type="button" className={mode==="production"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("production")}>Bulletins par classe</button>{!teacher&&<button type="button" className={mode==="rules"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("rules")}>Modèles et critères</button>}</div>}
+   {mode==="rules"&&!teacher&&pilot?<HostedSuggestionRulesPanel key={"rules|"+revision} scope={scope} studentId={pilot.studentId} onBusy={setBatchBusy}/>:mode==="production"&&batchAvailable?<HostedBatchProductionPanel key={"production|"+revision} scope={scope} students={data.students} teacher={teacher} onBusy={setBatchBusy}/>:classMode&&batchAvailable?<HostedBatchReviewPanel key={"council|"+revision} scope={scope} students={data.students} kind={teacher?"council-propose":"council-confirm"} onBusy={setBatchBusy}/>:<>
    <label className="block space-y-1 text-sm font-semibold">Élève
     <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
      <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}

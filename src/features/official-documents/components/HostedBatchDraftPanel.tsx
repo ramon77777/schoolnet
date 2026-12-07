@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from "react";
+import {useSuggestionRules} from "../lib/hostedSuggestionRulesApi";
+import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {readOwnDraft,readSubjectRoster,saveOwnDraft} from "../lib/pedagogicalBulletinDraftApi";
 import {formatDraftScore,type DraftScope} from "../lib/pedagogicalBulletinDraftModel";
 import {type TeacherOfficialSubjectAverages} from "@/features/teacher/lib/teacherOfficialAveragesModel";
@@ -9,11 +11,12 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved,on
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[page,setPage]=useState(0);
  const active=useRef(true),running=useRef(false),stop=useRef(false);
  useEffect(()=>{active.current=true;return()=>{active.current=false;stop.current=true;};},[]);
+ const rules=useSuggestionRules(scope,roster.students.find(s=>isHostedPilot(scope,s.studentId))?.studentId??null);
  const eligible=rows.filter(r=>r.status==="eligible");
  const planned=planBatchDrafts(rows);
  const update=(id:string,patch:Partial<BatchDraftRow>)=>{if(active.current)setRows(old=>old.map(r=>r.studentId===id?{...r,...patch}:r));};
  async function load(nextPage:number){
-  if(running.current)return;
+  if(running.current||rules.loading)return;
   if(rows.some(r=>r.selected)&&!window.confirm("Abandonner la sélection non enregistrée ?"))return;
   running.current=true;stop.current=false;setBusy(true);onBusy(true);setMessage("");setRows([]);setPage(nextPage);
   const chunk=roster.students.slice(nextPage*BATCH_DRAFT_LIMIT,(nextPage+1)*BATCH_DRAFT_LIMIT);
@@ -22,7 +25,7 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved,on
    for(const student of chunk){
     if(!active.current||stop.current)break;
     if(student.state!=="ready"){result.push(makeBatchDraftRow(student,null));continue;}
-    try{const draft=await readOwnDraft(scope,student.studentId,subjectId);result.push(makeBatchDraftRow(student,draft.draft));}
+    try{const draft=await readOwnDraft(scope,student.studentId,subjectId);result.push(makeBatchDraftRow(student,draft.draft,false,rules.policy));}
     catch{result.push(makeBatchDraftRow(student,null,true));}
    }
    if(active.current){setRows(result);setMessage(stop.current?"Lecture interrompue. Actualisez avant de continuer.":"Vérifiez les suggestions, sélectionnez les lignes à enregistrer.");}
@@ -57,9 +60,9 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved,on
  }
  const pages=Math.ceil(roster.students.length/BATCH_DRAFT_LIMIT);
  return <section className="rounded-xl border border-indigo-200 bg-white p-4 space-y-3">
-  <header><h4 className="font-semibold">Préparer les appréciations par matière</h4><p className="text-xs text-slate-600">Un tableau pour les brouillons manquants. Chaque texte est vérifié et sélectionné par l’enseignant. Les appréciations existantes ne sont jamais remplacées.</p></header>
+  <header><h4 className="font-semibold">Préparer les appréciations par matière</h4><p className="text-xs text-slate-600">{rules.unavailable?"Modèles indisponibles : saisie manuelle. ":rules.version?"Modèles partagés v"+rules.version+". ":"Modèles rédactionnels proposés. "}Un tableau pour les brouillons manquants. Chaque texte est vérifié et sélectionné par l’enseignant. Les appréciations existantes ne sont jamais remplacées.</p></header>
   <div className="flex flex-wrap gap-2 items-center">
-   <button type="button" className="sn-btn-ghost" disabled={busy||!pages} onClick={()=>void load(page)}>{rows.length?"Actualiser le tableau":"Charger le tableau"}</button>
+   <button type="button" className="sn-btn-ghost" disabled={busy||!pages||rules.loading} onClick={()=>void load(page)}>{rows.length?"Actualiser le tableau":"Charger le tableau"}</button>
    {pages>1&&<><button type="button" className="sn-btn-ghost" disabled={busy||page===0} onClick={()=>void load(page-1)}>Précédent</button><span className="text-xs">Page {page+1}/{pages}</span><button type="button" className="sn-btn-ghost" disabled={busy||page+1>=pages} onClick={()=>void load(page+1)}>Suivant</button></>}
    {busy&&<button type="button" className="sn-btn-ghost" onClick={()=>{stop.current=true;}}>Arrêter après l’opération en cours</button>}
   </div>

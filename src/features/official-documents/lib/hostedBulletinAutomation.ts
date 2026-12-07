@@ -1,4 +1,5 @@
 // B2.6 presentation helpers: suggestions never persist automatically.
+import {appreciationFromRules,defaultSuggestionRules} from "./hostedSuggestionRulesModel.ts";
 export const AUTO_REFERENCE="AUTO";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function bulletinReference(caseId:string,revision:number):string|null{
@@ -6,13 +7,7 @@ export function bulletinReference(caseId:string,revision:number):string|null{
  return "SN-BLT-"+caseId.toLowerCase()+"-R"+String(revision).padStart(2,"0");
 }
 export function suggestedAppreciation(score:number|null|undefined):string|null{
- if(typeof score!=="number"||!Number.isFinite(score)||score<0||score>20)return null;
- if(score>=16)return "Excellent résultat. Poursuivez vos efforts.";
- if(score>=14)return "Très bon résultat. Continuez sur cette lancée.";
- if(score>=12)return "Bon résultat. Des progrès restent possibles.";
- if(score>=10)return "Résultat satisfaisant. Consolidez vos acquis.";
- if(score>=8)return "Résultat fragile. Renforcez les acquis.";
- return "Résultat insuffisant. Un accompagnement et des efforts réguliers sont nécessaires.";
+ return appreciationFromRules(score,defaultSuggestionRules());
 }
 export function pilotBirthDateWarning(birthDate:string,today:string):boolean{
  const read=(value:string)=>{

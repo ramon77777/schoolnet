@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from "react";
+import {useSuggestionRules} from "../lib/hostedSuggestionRulesApi";
+import {appreciationFromRules,distinctionFromRules} from "../lib/hostedSuggestionRulesModel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {type DraftScope,type StudentRef,formatDraftScore} from "../lib/pedagogicalBulletinDraftModel";
 import {readHostedSubjectVisas,actHostedSubjectVisa} from "../lib/hostedSubjectVisaApi";
@@ -14,6 +16,7 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
  const active=useRef(true),running=useRef(false),stop=useRef(false);
  useEffect(()=>{active.current=true;return()=>{active.current=false;stop.current=true;};},[]);
  const allowed=students.filter(s=>isHostedPilot(scope,s.studentId));
+ const rules=useSuggestionRules(scope,kind==="council-propose"?allowed[0]?.studentId??null:null);
  const pages=Math.ceil(allowed.length/REVIEW_BATCH_LIMIT);
  const planned=reviewPlan(rows,kind,day);
  const selectedCount=rows.filter(r=>r.selected).length;
@@ -29,7 +32,7 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
   }
   const v=await readHostedCouncil(scope,studentId);
   const preview=await readCoordinationPreview(scope,studentId);
-  return {kind:"council",view:v,average:preview.averageOn20};
+  return {kind:"council",view:v,average:preview.state==="ready"&&preview.expectedSubjects>0&&preview.readySubjects===preview.expectedSubjects?preview.averageOn20:null};
  }
  async function load(next:number){
   if(running.current)return;
@@ -67,6 +70,12 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
   }catch{if(active.current)setMessage("Traitement non confirmé. Actualisez les preuves.");}
   finally{running.current=false;if(active.current){setBusy(false);onBusy(false);}}
  }
+ function fillSuggestions(){
+  if(busy||kind!=="council-propose"||!rules.policy||!window.confirm("Insérer les suggestions dans les seuls champs vides ? Elles devront être vérifiées par le conseil. Les sanctions ne sont jamais proposées."))return;
+  setRows(old=>old.map(r=>{if(r.outcome!=="review"||r.proof?.kind!=="council"||!r.proof.view.canPropose||r.proof.view.sourceState!=="ready")return r;
+   return {...r,selected:false,form:{...r.form,appreciation:r.form.appreciation||appreciationFromRules(r.proof.average,rules.policy)||"",distinction:r.form.distinction||distinctionFromRules(r.proof.average,rules.policy)||""}};
+  }));
+ }
  const select=(checked:boolean)=>setRows(old=>old.map(r=>({...r,selected:checked&&canReview(r,kind,day)})));
  return <section className="rounded-xl border border-indigo-200 bg-white p-4 space-y-3">
   <header><h4 className="font-bold">{titles[kind]}</h4><p className="text-xs text-slate-600">Dossiers habilités : {allowed.length}/{students.length}. Le pilote ne permet pas encore de viser ou valider toute une classe réelle.</p></header>
@@ -77,6 +86,7 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
    {busy&&<button type="button" className="sn-btn-ghost" onClick={()=>{stop.current=true;}}>Arrêter après l’action en cours</button>}
   </div>
   {rows.length>0&&<>
+   {kind==="council-propose"&&<div className="rounded border bg-slate-50 p-2 text-sm space-y-2"><p>{rules.unavailable?"Modèles partagés indisponibles.":rules.version?"Suggestions selon les modèles v"+rules.version:"Suggestions rédactionnelles proposées, distinctions désactivées."}</p><button type="button" className="sn-btn-ghost" disabled={busy||!rules.policy} onClick={fillSuggestions}>Insérer les suggestions dans les champs vides</button></div>}
    <div className="flex gap-2 flex-wrap"><button type="button" className="sn-btn-ghost" disabled={busy||!rows.some(r=>canReview(r,kind,day))} onClick={()=>select(true)}>Sélectionner les dossiers prêts</button><button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>select(false)}>Désélectionner</button></div>
    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm text-left"><thead className="bg-slate-50"><tr><th className="p-2">Élève</th><th className="p-2">Éléments à vérifier</th><th className="p-2">État</th></tr></thead><tbody>
    {rows.map(r=><tr key={r.studentId} className="border-t align-top"><th className="p-2"><label className="flex gap-2 items-start"><input type="checkbox" checked={r.selected} disabled={busy||!canReview(r,kind,day)} onChange={e=>patch(r.studentId,{selected:e.target.checked})}/>{r.studentName}</label></th><td className="p-2 space-y-2">
