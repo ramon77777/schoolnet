@@ -54,6 +54,11 @@ function denied(sql,expected) {
  assert.notEqual(r.status,0,"unexpected success");assert.match(r.stderr,expected);
 }
 assert.equal(installed(),0);
+// Fixture extraction omits source migration ACLs. First prove the package
+// refuses that exact mismatch, then mirror the inspected hosted ACLs.
+denied(pack.install,/S4G6C_HELPER_MISMATCH/);
+assert.equal(installed(),0);
+exec(db,"REVOKE ALL ON FUNCTION schoolnet_private.s4d3k_immutable(),schoolnet_private.s4g1_principal_effective(uuid),schoolnet_private.s4g4_student_current(uuid,uuid,uuid,uuid),schoolnet_private.s4g4b_has_grant(uuid,uuid,text),schoolnet_private.s4g6a_scope(uuid,uuid,uuid,uuid),schoolnet_private.s4g6b_object_fingerprint(text,integer),schoolnet_private.s4g6b25_approved_source(uuid),schoolnet_private.s4g6b25_lock_sources(),schoolnet_private.s4g6b25_session(boolean) FROM PUBLIC,anon,authenticated,service_role;");
 denied(pack.install.replace(/\nCOMMIT;\s*$/,"\nDO $failure$ BEGIN RAISE EXCEPTION 'QA_ATOMIC_ABORT'; END $failure$;\nCOMMIT;"),/QA_ATOMIC_ABORT/);
 assert.equal(installed(),0);
 exec(db,pack.install);assert.equal(installed(),7);
