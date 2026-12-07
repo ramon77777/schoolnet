@@ -1,0 +1,36 @@
+name: SCHOOLNET V8 S4-G.6-C - Dormant installation and suspension candidate
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'scripts/schoolnet-v8-s4g6c-release-package.mjs'
+      - 'tests/s4g6c3/release-package-disposable.mjs'
+      - 'supabase/proposals/s4g6c*_CANDIDATE_ONLY.sql'
+      - '.github/workflows/schoolnet-v8-s4g6c-release-package-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run package lifecycle on disconnected disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          SCHOOLNET_LOCK_QA_CONTAINER="$id" node tests/s4g6c3/release-package-disposable.mjs
