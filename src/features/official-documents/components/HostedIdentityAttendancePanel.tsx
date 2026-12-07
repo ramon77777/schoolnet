@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import HostedAdministrativeIdentity from "./HostedAdministrativeIdentity";
+import HostedEnrollmentBridge from "./HostedEnrollmentBridge";
 import {type DraftScope} from "../lib/pedagogicalBulletinDraftModel";
 import {type HostedIdentityAttendance} from "../lib/hostedIdentityAttendanceModel";
 import {readHostedIdentityAttendance} from "../lib/hostedIdentityAttendanceApi";
@@ -21,6 +22,7 @@ export default function HostedIdentityAttendancePanel({scope,studentId}:{scope:D
   <header className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-bold">Identification et assiduité de l’élève</h4><p className="text-xs text-slate-600">Aperçu des sources du bulletin pilote · aucune publication.</p></div><button type="button" className="sn-btn-ghost" onClick={reload}>Actualiser</button></header>
   {error?<p role="alert" className="text-sm text-red-700">Service indisponible ou accès non autorisé. Aucune donnée fictive affichée.</p>:!data||!i||!a?<p role="status" className="text-sm">Vérification des données…</p>:<>
    <HostedAdministrativeIdentity key={studentId+"|"+(i.recordId??"empty")+"|"+revision} scope={scope} studentId={studentId} data={data} onSaved={reload}/>
+   {i.canEdit&&<HostedEnrollmentBridge key={studentId+"|"+revision} scope={scope} studentId={studentId} onCreated={reload}/>}
    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
     {[
      ["Nom et prénoms officiels",show(i.officialName)],["Établissement",i.schoolName],["Classe",i.className],["Année scolaire",i.schoolYearName],["Période",i.periodName],

@@ -358,3 +358,26 @@ test("B2.6-D editable suggestion bands and distinct optional awards never infer 
  assert.ok(sql.includes("p_expected IS DISTINCT FROM")&&sql.includes("SECURITY INVOKER"));
  assert.doesNotMatch(sql,/UPDATE schoolnet_private\.school_bulletin_v2_(cases|snapshots|policy_versions)|DELETE FROM|publication_executed/i);
 });
+
+test("B2.6-B canonical enrollment bridge blocks conflicting years and never invents a number",async()=>{
+ const {isEnrollmentRead,validEnrollmentInput}=await import("../src/features/official-documents/lib/hostedEnrollmentBridgeModel.ts");
+ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+ const scope={schoolId:id(1),schoolYearId:id(2),classId:id(3),periodId:id(4)},studentId=id(5);
+ const base={...scope,studentId,state:"missing",blocker:null,enrollmentNumber:null,yearStart:"2026-09-15",yearEnd:"2027-06-15",today:"2026-12-07",enrolledOn:null,admissionType:null,canCreate:true};
+ assert.equal(isEnrollmentRead(base,scope,studentId),true);
+ assert.equal(validEnrollmentInput(base,"2026-11-01","new"),true);
+ assert.equal(validEnrollmentInput(base,"2026-12-08","new"),false);
+ assert.equal(validEnrollmentInput(base,"2026-02-30","new"),false);
+ assert.equal(validEnrollmentInput(base,"2026-11-01",""),false);
+ const blocked={...base,state:"blocked",blocker:"year_alignment_required",canCreate:false};
+ assert.equal(isEnrollmentRead(blocked,scope,studentId),true);
+ assert.equal(validEnrollmentInput(blocked,"2026-11-01","new"),false);
+ assert.equal(isEnrollmentRead({...blocked,canCreate:true},scope,studentId),false);
+ assert.equal(isEnrollmentRead({...base,enrollmentNumber:"FAKE"},scope,studentId),false);
+ assert.equal(isEnrollmentRead({...base,studentId:id(6)},scope,studentId),false);
+ assert.equal(isEnrollmentRead({...base,state:"registered",enrollmentNumber:"INS-2026-000001",enrolledOn:"2026-11-01",admissionType:"new",canCreate:false},scope,studentId),true);
+ const sql=readFileSync("supabase/proposals/s4g6b26b_enrollment_bridge_CANDIDATE_ONLY.sql","utf8");
+ assert.ok(sql.includes("s4g6a_scope")&&sql.includes("auth.sessions")&&sql.includes("s4g6b24_read")&&sql.includes("year_alignment_required"));
+ assert.match(sql,/INSERT INTO public\.student_enrollments\(student_id,school_year_id,class_id,status,enrolled_on,admission_type,created_by,updated_by\)/);
+ assert.doesNotMatch(sql,/CREATE SEQUENCE|nextval\(|UPDATE public\.(school_years|student_enrollments|profiles)|INSERT INTO public\.class_students|DELETE FROM/i);
+});
