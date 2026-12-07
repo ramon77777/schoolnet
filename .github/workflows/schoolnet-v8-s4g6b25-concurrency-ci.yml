@@ -10,6 +10,8 @@ on:
       - 'tests/s4g6c2/**'
       - 'tests/s4g6c3/**'
       - 'supabase/proposals/s4g6c3a_specimen_publication_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6c3b_family_download_CANDIDATE_ONLY.sql'
+      - 'supabase/functions/schoolnet-pilot-family-download/**'
       - 'supabase/proposals/s4g6c2a_publication_authorization_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6c2b_publication_final_check_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
@@ -83,3 +85,10 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6c3/publication-disposable.mjs
+
+      - name: C3B family access, current parent link and withdrawal (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c3/family-download-disposable.mjs
+      - name: C3B bounded private download and revalidation transport contract
+        run: node --test tests/s4g6c3/family-download-transport.test.mjs

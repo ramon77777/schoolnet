@@ -116,7 +116,9 @@ jobs:
       - run: npm ci
       - name: Start isolated Supabase
         working-directory: tests/s4c3c35-supabase-ci
-        run: supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: |
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,inbucket
       - name: Install mutually exclusive pedagogical lab
         run: node scripts/schoolnet-s4d3l-local-setup.mjs --pedagogical
       - name: Genuine JWT pedagogical lifecycle
