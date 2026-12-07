@@ -1,0 +1,45 @@
+name: SCHOOLNET V8 B2.6 hosted contract on disposable Auth
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'tests/s4g6b26/**'
+      - 'supabase/proposals/s4g6b26*'
+      - 'supabase/migrations/**'
+      - 'tests/s4c3c35-supabase-ci/**'
+      - '.github/workflows/schoolnet-v8-s4g6b26-hosted-contract-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-b26-hosted-contract
+  cancel-in-progress: true
+jobs:
+  auth:
+    name: Genuine local sessions and original identity/council SQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: npm ci
+      - name: Start clean disposable stack
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Validate B2.6 RPCs over HTTP
+        run: node --test tests/s4g6b26/hosted-contract-http-disposable.mjs
+      - name: Destroy disposable stack
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true
