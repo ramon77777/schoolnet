@@ -8,6 +8,7 @@ on:
       - 'tests/s4g6b25/**'
       - 'tests/s4g6b26/**'
       - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6b26d_suggestion_rules_CANDIDATE_ONLY.sql'
       - '.github/workflows/schoolnet-v8-s4g6b25-concurrency-ci.yml'
   workflow_dispatch:
 permissions:
@@ -46,3 +47,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6b26/auto-reference-disposable.mjs
+
+      - name: Versioned suggestion models and role boundaries (synthetic sessions)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/suggestion-rules-disposable.mjs

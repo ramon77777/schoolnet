@@ -14,7 +14,7 @@ export const readSuggestionRules=(scope:DraftScope,studentId:string)=>call(scope
 export async function saveSuggestionRules(scope:DraftScope,studentId:string,previous:SuggestionRuleRead,policy:SuggestionRules){
  if(!isSuggestionRuleRead(previous,scope)||!previous.canEdit||!isSuggestionRules(policy))throw Error("Paramètres non autorisés");
  const next=await call(scope,studentId,"save",previous.version,policy);
- if(next.version!==previous.version+1||!next.policy||JSON.stringify(next.policy.bands)!==JSON.stringify(policy.bands)||next.policy.distinctions.enabled!==policy.distinctions.enabled||next.policy.distinctions.honorRoll!==policy.distinctions.honorRoll||next.policy.distinctions.encouragement!==policy.distinctions.encouragement||next.policy.distinctions.congratulations!==policy.distinctions.congratulations)throw Error("Enregistrement à revérifier");
+ if(next.version!==previous.version+1||!next.policy||next.policy.bands.some((b,i)=>b.min!==policy.bands[i].min||b.text!==policy.bands[i].text)||next.policy.distinctions.enabled!==policy.distinctions.enabled||next.policy.distinctions.honorRoll!==policy.distinctions.honorRoll||next.policy.distinctions.encouragement!==policy.distinctions.encouragement||next.policy.distinctions.congratulations!==policy.distinctions.congratulations)throw Error("Enregistrement à revérifier");
  return next;
 }
 export function useSuggestionRules(scope:DraftScope,studentId:string|null){
