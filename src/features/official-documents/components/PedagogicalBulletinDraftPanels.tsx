@@ -1,6 +1,7 @@
 import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
 import HostedBatchDraftPanel from "./HostedBatchDraftPanel";
 import HostedBatchReviewPanel from "./HostedBatchReviewPanel";
+import HostedBatchProductionPanel from "./HostedBatchProductionPanel";
 import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
@@ -117,7 +118,9 @@ function ScopedCoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:
  const [error,setError]=useState("");
  const [choice,setChoice]=useState("");
  const [revision,setRevision]=useState(0);
- const [classMode,setClassMode]=useState(false),[batchBusy,setBatchBusy]=useState(false);
+ const [mode,setMode]=useState<"individual"|"council"|"production">("individual"),[batchBusy,setBatchBusy]=useState(false);
+ const classMode=mode==="council";
+ function switchMode(next:typeof mode){if(!batchBusy&&mode!==next&&window.confirm("Changer de vue ? Les saisies non enregistrées seront abandonnées."))setMode(next); }
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
@@ -129,8 +132,8 @@ function ScopedCoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Dossier pédagogique individuel</h3><button type="button" className="sn-btn-ghost" disabled={batchBusy} onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement des élèves…</p>:<>
-   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" className={!classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>{if(classMode&&window.confirm("Abandonner les saisies non enregistrées ?"))setClassMode(false);}}>Dossier individuel</button><button type="button" className={classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>{if(!classMode&&window.confirm("Abandonner les saisies individuelles non enregistrées ?"))setClassMode(true);}}>Conseil par classe</button></div>}
-   {classMode&&batchAvailable?<HostedBatchReviewPanel key={"council|"+revision} scope={scope} students={data.students} kind={teacher?"council-propose":"council-confirm"} onBusy={setBatchBusy}/>:<>
+   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" className={mode==="individual"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("individual")}>Dossier individuel</button><button type="button" className={classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("council")}>Conseil par classe</button><button type="button" className={mode==="production"?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>switchMode("production")}>Bulletins par classe</button></div>}
+   {mode==="production"&&batchAvailable?<HostedBatchProductionPanel key={"production|"+revision} scope={scope} students={data.students} teacher={teacher} onBusy={setBatchBusy}/>:classMode&&batchAvailable?<HostedBatchReviewPanel key={"council|"+revision} scope={scope} students={data.students} kind={teacher?"council-propose":"council-confirm"} onBusy={setBatchBusy}/>:<>
    <label className="block space-y-1 text-sm font-semibold">Élève
     <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
      <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}

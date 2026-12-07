@@ -274,3 +274,41 @@ test("B2.6 council batches require individual explicit decisions and identical p
  assert.ok(ui.includes('actHostedCouncil(scope,row.studentId,proof.view,"confirmed",null,null)'));
  assert.doesNotMatch(ui,/submitHostedProfessional|actPilot\(|\.publish\(/);
 });
+
+test("B2.6-C.3 production requires reviewed exact frozen revision and separates PDF from approval",async()=>{
+ const {productionEligible,productionPlan,sameProductionProof,executeProductionBatch}=await import("../src/features/official-documents/lib/hostedBatchProductionModel.ts");
+ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+ const digest="a".repeat(64);
+ const fixture=(n,state="submitted")=>{const studentId=id(n),caseId=id(n+100);return {studentId,studentName:"QA "+n,selected:true,reviewed:true,ackUnknown:false,previewSha:null,outcome:"review",proof:{caseRead:{studentId,canDecide:true,canSubmit:false,case:{caseId,version:7,documentRevision:2,state}},professional:{studentId,caseId,version:7,documentRevision:2,caseState:state,state:"ready",digest,frozenDigest:digest,frozenProfessional:true,frozenDetails:{format:"SCHOOLNET_PROFESSIONAL_A4_V1"},attendanceState:"observed"},pdf:null,live:null}};};
+ const a=fixture(1),b=fixture(2);
+ assert.equal(productionEligible(a,"approve"),true);
+ assert.equal(productionEligible({...a,reviewed:false},"approve"),false);
+ assert.equal(productionEligible({...a,proof:{...a.proof,professional:{...a.proof.professional,attendanceState:"no_sessions"}}},"approve"),false);
+ assert.equal(productionEligible({...a,ackUnknown:true,proof:{...a.proof,professional:{...a.proof.professional,attendanceState:"no_sessions"}}},"approve"),true);
+ assert.equal(productionEligible(a,"prepare"),false);
+ assert.deepEqual(productionPlan([a,{...b,reviewed:false}],"approve"),[]);
+ assert.deepEqual(productionPlan([a,a],"approve"),[]);
+ assert.equal(sameProductionProof(a.proof,{...a.proof,professional:{...a.proof.professional,digest:"b".repeat(64)}}),false);
+ const seen=[];
+ const out=await executeProductionBatch([a,b],"approve",{stopped:()=>false,read:async row=>row.studentId===a.studentId?row.proof:{...row.proof,professional:{...row.proof.professional,digest:"b".repeat(64)}},write:async row=>seen.push(row.studentId),result:()=>{}});
+ assert.deepEqual(seen,[a.studentId]);assert.deepEqual(out,{saved:1,changed:1,unconfirmed:0,remaining:0});
+ const c=fixture(3,"approved"),row=c.proof.caseRead.case;
+ c.proof.pdf={caseId:row.caseId,version:row.version,documentRevision:2,sourceReady:true,canPrepare:true,canPreview:false,canVisa:false,pdf:null};
+ assert.equal(productionEligible(c,"prepare"),true);
+ assert.equal(productionEligible(c,"approve"),false);
+ c.proof.pdf={...c.proof.pdf,canPrepare:false,canPreview:true,canVisa:true,pdf:{sha256:digest,bytes:1000,objectValid:true}};
+ assert.equal(productionEligible(c,"visa"),false);
+ assert.equal(productionEligible({...c,previewSha:digest},"visa"),true);
+ assert.equal(productionEligible({...c,previewSha:"b".repeat(64)},"visa"),false);
+ assert.equal(productionEligible({...c,previewSha:digest,reviewed:false},"visa"),false);
+ const errors=await executeProductionBatch([a,b],"approve",{stopped:()=>false,read:async row=>row.proof,write:async()=>{throw Error("lost response");},result:()=>{}});
+ assert.deepEqual(errors,{saved:0,changed:0,unconfirmed:2,remaining:0});
+});
+test("B2.6-C.3 transport keeps pilot gates, original RPCs, explicit private PDF review",()=>{
+ const api=readFileSync("src/features/official-documents/lib/hostedBatchProductionApi.ts","utf8");
+ const ui=readFileSync("src/features/official-documents/components/HostedBatchProductionPanel.tsx","utf8");
+ assert.ok(api.includes("submitHostedProfessional(")&&api.includes('"approval_granted"')&&api.includes("performHostedPdf(")&&api.includes("isHostedPilot("));
+ assert.ok(ui.includes("students.filter(s=>isHostedPilot(scope,s.studentId))")&&ui.includes("URL.revokeObjectURL")&&ui.includes("window.confirm"));
+ assert.ok(ui.includes("J’ai ouvert et contrôlé le PDF exact"));
+ assert.doesNotMatch(api,/activatePilot|publication_executed|\.publish\(|principal_submit/);
+});

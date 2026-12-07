@@ -6,10 +6,10 @@ import {distinctionLabels,workSanctionLabels,attendanceSanctionLabels} from "../
 const display=(v:string|number|null)=>v??"—";
 const duration=(n:number|null)=>n===null?"Indéterminé":Math.floor(n/60)+" h "+String(n%60).padStart(2,"0")+" min";
 const date=(v:string|null)=>v?v.split("-").reverse().join("/"):"—";
-export default function HostedProfessionalPanel({current,row,error,teacher,ack,onAck,onRefresh,busy}:{current:ProfessionalReadiness|null;row:PedagogicalCase;error:string;teacher:boolean;ack:boolean;onAck:(v:boolean)=>void;onRefresh:()=>void;busy:boolean}){
+export default function HostedProfessionalPanel({current,row,error,teacher,ack,onAck,onRefresh,busy}:{current:ProfessionalReadiness|null;row:PedagogicalCase;error:string;teacher:boolean;ack:boolean;onAck:(v:boolean)=>void;onRefresh?:()=>void;busy:boolean}){
  const f=current?.frozenDetails;
  return <section className="rounded-lg bg-white border border-indigo-200 p-4 space-y-3">
-  <header className="flex flex-wrap justify-between gap-2"><div><h4 className="font-bold">Bulletin professionnel A4</h4><p className="text-xs text-slate-600">Constitution et contrôle des preuves · aucun accès famille.</p></div><button type="button" className="sn-btn-ghost" onClick={onRefresh} disabled={busy}>Actualiser les preuves</button></header>
+  <header className="flex flex-wrap justify-between gap-2"><div><h4 className="font-bold">Bulletin professionnel A4</h4><p className="text-xs text-slate-600">Constitution et contrôle des preuves · aucun accès famille.</p></div>{onRefresh&&<button type="button" className="sn-btn-ghost" onClick={onRefresh} disabled={busy}>Actualiser les preuves</button>}</header>
   {error?<p role="alert" className="text-sm text-red-700">{error}</p>:!current?<p role="status" className="text-sm">Contrôle des sources…</p>:<>
    <p className={current.state==="ready"?"text-sm font-semibold text-emerald-700":"text-sm font-semibold text-amber-800"}>{professionalLabels[current.state]}</p>
    {current.state==="council_pending"&&<p className="text-xs">La décision doit être confirmée après toute modification de l’identité, des présences ou des données pédagogiques.</p>}
