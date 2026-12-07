@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {refreshCommittedRows} from "../lib/refreshCommittedRows";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {type DraftScope,type StudentRef,type CoordinationPreview,formatDraftScore} from "../lib/pedagogicalBulletinDraftModel";
 import {professionalLabels} from "../lib/hostedProfessionalModel";
@@ -71,12 +72,21 @@ function ProductionStep({scope,students,action,onBusy}:Props&{action:ProductionA
   if(running.current||!plan.length||!window.confirm(titles[action]+" pour les "+plan.length+" dossier(s) sélectionné(s) ? Les révisions et les preuves seront recontrôlées individuellement. Aucune publication."))return;
   begin();
   try{
+   const savedRows:ProductionRow[]=[];
    const summary=await executeProductionBatch(plan,action,{
     stopped:()=>!active.current||stop.current,read:r=>readProductionProof(scope,r.studentId,action),
     write:(r,p)=>actProduction(scope,r,p,action),
-    result:(r,outcome)=>patch(r.studentId,{outcome,selected:false,reviewed:false,ackUnknown:false})
+    result:(r,outcome)=>{
+     if(outcome==="saved"){
+      savedRows.push(r);
+      patch(r.studentId,{outcome,selected:false,reviewed:false,ackUnknown:false,proof:null,previewSha:null});
+      const url=urls.current.get(r.studentId);if(url)URL.revokeObjectURL(url);urls.current.delete(r.studentId);
+      if(active.current)setLinks(old=>{const next={...old};delete next[r.studentId];return next;});
+     }else patch(r.studentId,{outcome,selected:false,reviewed:false,ackUnknown:false});
+    }
    });
-   if(active.current)setMessage(summary.saved+" enregistré(s), "+summary.changed+" modifié(s), "+summary.unconfirmed+" à revérifier, "+summary.remaining+" non traité(s). Aucun rejeu automatique.");
+   const unavailable=await refreshCommittedRows(savedRows,{stopped:()=>!active.current||stop.current,read:r=>readProductionProof(scope,r.studentId,action),update:(r,proof)=>patch(r.studentId,{proof})});
+   if(active.current)setMessage(summary.saved+" enregistré(s), "+summary.changed+" modifié(s), "+summary.unconfirmed+" à revérifier, "+summary.remaining+" non traité(s). Aucun rejeu automatique."+(unavailable?" "+unavailable+" enregistrement(s) confirmé(s) : actualisez les dossiers pour afficher le nouvel état.":""));
   }catch{if(active.current)setMessage("Traitement non confirmé. Actualisez avant de réessayer.");}
   finally{finish();}
  }
@@ -87,8 +97,8 @@ function ProductionStep({scope,students,action,onBusy}:Props&{action:ProductionA
    <p className="text-sm">{rows.length} dossiers · {selected} sélectionnés · {rows.filter(r=>productionEligible(r,action)).length} prêts</p>
    <div className="flex gap-2 flex-wrap"><button type="button" className="sn-btn-ghost" disabled={busy||!rows.some(r=>productionEligible(r,action))} onClick={()=>setRows(old=>old.map(r=>({...r,selected:productionEligible(r,action)})))}>Sélectionner les dossiers prêts</button><button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>setRows(old=>old.map(r=>({...r,selected:false})))}>Désélectionner</button></div>
    {rows.map(r=>{const p=r.proof,c=p?.caseRead.case;const pdf=p?.pdf;
-    return <article key={r.studentId} className="rounded border p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><label className="font-semibold flex gap-2 items-start"><input type="checkbox" checked={r.selected} disabled={busy||!productionEligible(r,action)} onChange={e=>patch(r.studentId,{selected:e.target.checked})}/>{r.studentName}</label><span className="text-sm">{outcomes[r.outcome]}</span></div>
-     {!p||!c?<p className="text-sm text-amber-800">Dossier ou preuve indisponible. La première constitution reste dans le dossier individuel.</p>:<>
+    return <article key={r.studentId} className="rounded border p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><label className="font-semibold flex gap-2 items-start"><input type="checkbox" checked={r.selected} disabled={busy||!productionEligible(r,action)} onChange={e=>patch(r.studentId,{selected:e.target.checked})}/>{r.studentName}</label><span className="text-sm">{outcomes[r.outcome]}{r.outcome==="review"&&!productionEligible(r,action)&&<span className="block text-xs text-slate-600">{!p||!c?"Preuve indisponible":action==="visa"&&pdf?.visaAt?"Visa déjà enregistré":action==="visa"&&!r.previewSha?"Vérification du PDF requise":(action==="submit"||action==="approve"||action==="visa")&&!r.reviewed?"Contrôle explicite requis":"Dossier non éligible à cette action"}</span>}</span></div>
+     {!p||!c?<p className="text-sm text-amber-800">{r.outcome==="saved"?"Enregistrement confirmé. Actualisation du dossier nécessaire.":"Dossier ou preuve indisponible. La première constitution reste dans le dossier individuel."}</p>:<>
       <p className="text-sm">Révision {c.documentRevision} · {stateLabels[c.state]??c.state} · {professionalLabels[p.professional.state]}</p><p className="text-xs break-all">{bulletinReference(c.caseId,c.documentRevision)}</p>
       {action==="submit"&&p.live&&<details className="border rounded p-2 text-sm"><summary className="cursor-pointer font-semibold">Contrôler les sources actuelles</summary><LiveDetails data={p.live}/></details>}
       {action==="approve"&&p.professional.frozenDetails&&<details className="border rounded p-2 text-sm"><summary className="cursor-pointer font-semibold">Relire le contenu figé</summary><Pedagogy data={c.snapshot}/><HostedProfessionalPanel current={p.professional} row={c} error="" teacher={false} ack={false} onAck={()=>{}} busy={busy}/></details>}
@@ -101,7 +111,7 @@ function ProductionStep({scope,students,action,onBusy}:Props&{action:ProductionA
      </>}
     </article>;
    })}
-   <button type="button" className="sn-btn-primary" disabled={busy||!plan.length} onClick={()=>void run()}>{titles[action]} ({plan.length})</button><p className="text-xs text-slate-600">10 dossiers par page. Les écritures sont indépendantes ; un résultat non confirmé doit être relu. Actualisez après chaque étape.</p>
+   <button type="button" className="sn-btn-primary" disabled={busy||!plan.length} onClick={()=>void run()}>{titles[action]} ({plan.length})</button><p className="text-xs text-slate-600">10 dossiers par page. Les écritures sont indépendantes ; un résultat non confirmé doit être relu. Les résultats confirmés sont relus après chaque traitement.</p>
   </>}
   {message&&<p role="status" className="text-sm">{message}</p>}
  </section>;

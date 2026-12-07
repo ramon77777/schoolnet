@@ -21,7 +21,8 @@ export function ProtectedRoute() {
     return <Navigate to="/auth/login" replace state={{ from: loc.pathname + loc.search }} />;
   }
 
-  return <Outlet />;
+  // Account or role changes intentionally destroy all prior workspace state.
+  return <Outlet key={JSON.stringify([user.id,user.role,!!user.isDemo])} />;
 }
 
 export function RoleGate({ allowed }: { allowed: UserRole[] }) {

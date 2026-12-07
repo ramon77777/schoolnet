@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {refreshCommittedRows} from "../lib/refreshCommittedRows";
 import {useSuggestionRules} from "../lib/hostedSuggestionRulesApi";
 import {appreciationFromRules,distinctionFromRules} from "../lib/hostedSuggestionRulesModel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
@@ -54,6 +55,7 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
   if(!window.confirm(verb+" pour les "+planned.length+" élèves sélectionnés ? Chaque action conserve sa propre preuve. Aucun bulletin ne sera publié."))return;
   running.current=true;stop.current=false;setBusy(true);onBusy(true);setMessage("");
   try{
+   const savedRows:ReviewRow[]=[];
    const summary=await executeReviewedBatch(planned,kind,day,{
     stopped:()=>!active.current||stop.current,
     read:row=>read(row.studentId),
@@ -64,9 +66,13 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
      if(proof.kind==="council"&&kind==="council-confirm"){await actHostedCouncil(scope,row.studentId,proof.view,"confirmed",null,null);return;}
      throw Error("Action non conforme");
     },
-    result:(row,outcome)=>patch(row.studentId,{outcome,selected:false}),
+    result:(row,outcome)=>{
+     if(outcome==="saved"){savedRows.push(row);patch(row.studentId,{outcome,selected:false,proof:null,form:emptyDecision()});}
+     else patch(row.studentId,{outcome,selected:false});
+    },
    });
-   if(active.current)setMessage(summary.saved+" enregistré(s), "+summary.changed+" modifié(s), "+summary.unconfirmed+" à revérifier, "+summary.remaining+" non traité(s). Aucun rejeu automatique.");
+   const unavailable=await refreshCommittedRows(savedRows,{stopped:()=>!active.current||stop.current,read:r=>read(r.studentId),update:(r,proof)=>patch(r.studentId,{proof})});
+   if(active.current)setMessage(summary.saved+" enregistré(s), "+summary.changed+" modifié(s), "+summary.unconfirmed+" à revérifier, "+summary.remaining+" non traité(s). Aucun rejeu automatique."+(unavailable?" "+unavailable+" enregistrement(s) confirmé(s) : actualisez les preuves pour afficher le nouvel état.":""));
   }catch{if(active.current)setMessage("Traitement non confirmé. Actualisez les preuves.");}
   finally{running.current=false;if(active.current){setBusy(false);onBusy(false);}}
  }
@@ -90,7 +96,7 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
    <div className="flex gap-2 flex-wrap"><button type="button" className="sn-btn-ghost" disabled={busy||!rows.some(r=>canReview(r,kind,day))} onClick={()=>select(true)}>Sélectionner les dossiers prêts</button><button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>select(false)}>Désélectionner</button></div>
    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm text-left"><thead className="bg-slate-50"><tr><th className="p-2">Élève</th><th className="p-2">Éléments à vérifier</th><th className="p-2">État</th></tr></thead><tbody>
    {rows.map(r=><tr key={r.studentId} className="border-t align-top"><th className="p-2"><label className="flex gap-2 items-start"><input type="checkbox" checked={r.selected} disabled={busy||!canReview(r,kind,day)} onChange={e=>patch(r.studentId,{selected:e.target.checked})}/>{r.studentName}</label></th><td className="p-2 space-y-2">
-    {!r.proof?<p>Preuves indisponibles. Aucune action.</p>:r.proof.kind==="visa"?<><p>{r.proof.row.subjectName} · {r.proof.row.teachers.join(" / ")}</p><p>Moyenne : {formatDraftScore(r.proof.row.averageOn20)} / 20 · Coef. {r.proof.row.coefficient??"—"}</p><p className="whitespace-pre-wrap break-words">{r.proof.row.appreciation??"Appréciation manquante"}</p><p className="text-xs">{subjectSourceLabels[r.proof.row.state]} · {subjectVisaLabels[r.proof.row.visaState]}</p></>:<>
+    {!r.proof?<p>{r.outcome==="saved"?"Enregistrement confirmé. Actualisation des preuves nécessaire.":"Preuves indisponibles. Aucune action."}</p>:r.proof.kind==="visa"?<><p>{r.proof.row.subjectName} · {r.proof.row.teachers.join(" / ")}</p><p>Moyenne : {formatDraftScore(r.proof.row.averageOn20)} / 20 · Coef. {r.proof.row.coefficient??"—"}</p><p className="whitespace-pre-wrap break-words">{r.proof.row.appreciation??"Appréciation manquante"}</p><p className="text-xs">{subjectSourceLabels[r.proof.row.state]} · {subjectVisaLabels[r.proof.row.visaState]}</p></>:<>
      <p>Moyenne générale : {formatDraftScore(r.proof.average)} / 20 · {sourceLabels[r.proof.view.sourceState]}</p><p className="text-xs">{councilLabels[r.proof.view.state]}</p>
      {r.proof.view.decision&&<div className="rounded border p-2 space-y-1"><p>{r.proof.view.decision.councilDate} · <span className="break-all">{r.proof.view.decision.reference}</span></p><p className="whitespace-pre-wrap break-words">{r.proof.view.decision.appreciation}</p><p>{distinctionLabels[r.proof.view.decision.distinction]} · {workSanctionLabels[r.proof.view.decision.workSanction]} · {attendanceSanctionLabels[r.proof.view.decision.attendanceSanction]}</p></div>}
      {kind==="council-propose"&&r.proof.view.canPropose&&r.outcome==="review"&&<div className="space-y-2">
@@ -98,7 +104,7 @@ export default function HostedBatchReviewPanel({scope,students,kind,subjectId=nu
       {([{key:"distinction",label:"Distinction",labels:distinctionLabels},{key:"workSanction",label:"Sanction de travail",labels:workSanctionLabels},{key:"attendanceSanction",label:"Sanction d’assiduité",labels:attendanceSanctionLabels}] as const).map(x=><label key={x.key} className="block text-xs">{x.label}<select className="sn-input w-full" value={r.form[x.key]} disabled={busy} onChange={e=>setForm(r.studentId,x.key,e.target.value)}><option value="">Choisir explicitement</option>{Object.entries(x.labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>)}
      </div>}
     </>}
-   </td><td className="p-2">{outcomes[r.outcome]}</td></tr>)}
+   </td><td className="p-2">{outcomes[r.outcome]}{r.outcome==="review"&&!canReview(r,kind,day)&&<p className="text-xs text-slate-600">{!r.proof?"Preuves indisponibles":r.proof.kind==="visa"&&r.proof.row.visaState==="valid"?"Visa déjà enregistré":r.proof.kind==="council"&&kind==="council-propose"&&r.proof.view.canPropose?"Date et choix explicites requis":"Dossier non éligible à cette action"}</p>}</td></tr>)}
    </tbody></table></div>
    <button type="button" className="sn-btn-primary" disabled={busy||!planned.length||kind==="council-propose"&&day>today} onClick={()=>void run()}>{kind==="visa"?"Viser":kind==="council-propose"?"Transmettre":"Confirmer"} {planned.length} dossier(s)</button>
    <p className="text-xs text-slate-600">{selectedCount} sélectionné(s) · traitement séquentiel, preuve contrôlée avant chaque action. Aucun acte implicite.</p>
