@@ -66,7 +66,7 @@ const endC2B="  -- Restore original C2A actor for its independent cancellation c
 const c2b=read("tests/s4g6c2/final-check-qa.sql");
 assert.equal(c2b.split(endC2B).length,2);
 const combined=baseQA.replace(anchor,()=>c2b.replace(endC2B,()=>read("tests/s4g6c3/publication-qa.sql")+"\n"+read("tests/s4g6c3/family-download-qa.sql")+"\n"+endC2B)+"\n"+anchor)
- .replace(endAnchor,()=>read("tests/s4g6c2/final-check-after-cancel-qa.sql")+"\n"+read("tests/s4g6c3/withdrawal-qa.sql")+"\n"+endAnchor);
+ .replace(endAnchor,()=>read("tests/s4g6c2/final-check-after-cancel-qa.sql")+"\n"+read("tests/s4g6c3/withdrawal-qa.sql")+"\n"+read("tests/s4g6c3/family-download-after-withdrawal-qa.sql")+"\n"+endAnchor);
 const result=exec(db,combined+"\nSELECT 'C3B FAMILY DOWNLOAD AUTHORIZATION PASS';");assert.match(result,/C3B FAMILY DOWNLOAD AUTHORIZATION PASS/);
 assert.match(result,/S4-G6-C2A AUTHORIZATION CONTRACT PASS/);
 console.log("C3B: exact candidates, original guards, parent links and test access with synthetic sessions and Storage metadata; no hosted calls.");

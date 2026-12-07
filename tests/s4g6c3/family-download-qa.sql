@@ -56,6 +56,14 @@
    INSERT INTO schoolnet_private.school_bulletin_v2_family_test_access(school_id,case_id,recipient_id,recipient_role,parent_link_id,decision_reference,valid_from,valid_until)
    VALUES(sc,case_id_value,parent,'parent',new_link,'QA newly authorized parent',stamp-interval '1 day',stamp+interval '1 day');
    IF public.schoolnet_bulletin_v2_pilot_family_download_proof(case_id_value,publication) IS DISTINCT FROM manifest THEN RAISE EXCEPTION 'C3B_RELINK';END IF;
+   -- Explicit revocation of the historical publication mandate freezes access.
+   BEGIN
+    UPDATE schoolnet_private.school_bulletin_v2_publication_mandates SET revoked_at=clock_timestamp(),revoke_reason='QA freeze publication' WHERE id=renewed_mandate;
+    PERFORM pg_temp.qa_expect(cmd,'42501');
+    RAISE EXCEPTION 'QA deliberate rollback' USING ERRCODE='Q0001';
+   EXCEPTION WHEN SQLSTATE 'Q0001' THEN NULL;
+   END;
+   IF public.schoolnet_bulletin_v2_pilot_family_download_proof(case_id_value,publication) IS DISTINCT FROM manifest THEN RAISE EXCEPTION 'C3B_REVOKE_ROLLBACK';END IF;
    -- Independently exercise withdrawal while case/authorization/file are still
    -- valid, then roll back ONLY this synthetic scenario for C3A's later test.
    BEGIN
