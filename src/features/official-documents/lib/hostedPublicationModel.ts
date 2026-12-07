@@ -86,11 +86,11 @@ export function planPublication(c:Controls,action:PublicationAction,reason:strin
 export function validateCommandResult(v:unknown,cmd:Command){
  if(!obj(v)||v.caseId!==cmd.caseId||v.status!==cmd.expectedStatus||typeof v.replayed!=="boolean")throw Error("ACTION_UNCONFIRMED");
  if(cmd.action==="request"){
-  if(!isUuid(v.requestId)||v.version!==cmd.body.p_version||v.revision!==cmd.revision||v.publicationEnabled!==false||v.authorizationEventId!==cmd.body.p_event||!when(v.expiresAt))throw Error("ACTION_UNCONFIRMED");
+  if(!keys(v,"requestId,caseId,authorizationEventId,version,revision,expiresAt,status,replayed,publicationEnabled")||!isUuid(v.requestId)||v.version!==cmd.body.p_version||v.revision!==cmd.revision||v.publicationEnabled!==false||v.authorizationEventId!==cmd.body.p_event||!when(v.expiresAt))throw Error("ACTION_UNCONFIRMED");
  }else{
   if(!isUuid(v.eventId))throw Error("ACTION_UNCONFIRMED");
   if(cmd.action==="authorize"||cmd.action==="cancel"){
-   if(v.caseVersion!==cmd.body.p_version||v.documentRevision!==cmd.revision||v.sha256!==cmd.body.p_sha||v.publicationEnabled!==false)throw Error("ACTION_UNCONFIRMED");
-  }else if(v.revision!==cmd.revision||cmd.action==="finalize"&&v.recipientAccessRequiresVerification!==true||cmd.action==="withdraw"&&v.familyAccessEnabled!==false)throw Error("ACTION_UNCONFIRMED");
+   if(!keys(v,"eventId,caseId,caseVersion,documentRevision,status,sha256,replayed,publicationEnabled")||v.caseVersion!==cmd.body.p_version||v.documentRevision!==cmd.revision||v.sha256!==cmd.body.p_sha||v.publicationEnabled!==false)throw Error("ACTION_UNCONFIRMED");
+  }else if(v.revision!==cmd.revision||cmd.action==="finalize"&&(!keys(v,"caseId,eventId,revision,status,replayed,recipientAccessRequiresVerification")||v.recipientAccessRequiresVerification!==true)||cmd.action==="withdraw"&&(!keys(v,"eventId,caseId,revision,status,replayed,familyAccessEnabled")||v.familyAccessEnabled!==false))throw Error("ACTION_UNCONFIRMED");
  }
 }

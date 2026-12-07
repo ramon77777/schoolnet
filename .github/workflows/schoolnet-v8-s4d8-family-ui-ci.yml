@@ -14,6 +14,8 @@ on:
       - 'scripts/schoolnet-v8-s4d7-private-gateway.mjs'
       - 'scripts/schoolnet-s4d3l-local-setup.mjs'
       - 'scripts/test-schoolnet-v8-s4d8-family-ui.mjs'
+      - 'scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs'
+      - 'src/layouts/DashboardLayout.tsx'
       - 'tests/s4d3p/**'
       - 'package.json'
       - 'vercel.json'
@@ -58,6 +60,8 @@ jobs:
         run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4g4b-pedagogical-lab.mjs
       - name: Session continuity and read-only post-commit refresh contracts
         run: node --experimental-strip-types --test scripts/test-schoolnet-session-continuity.mjs
+      - name: C4 hosted publication and family UI contracts
+        run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs
       - run: npm run qa:v8-s4d8-family-ui
       - run: npm run qa:v8-s4d7-publication
       - run: npm run qa:v8-s4d6-private-pdf
