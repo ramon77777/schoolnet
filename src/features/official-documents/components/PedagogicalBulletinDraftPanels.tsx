@@ -1,4 +1,5 @@
 import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
+import HostedBatchDraftPanel from "./HostedBatchDraftPanel";
 import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
@@ -67,6 +68,7 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
  const [error,setError]=useState("");
  const [choice,setChoice]=useState("");
  const [revision,setRevision]=useState(0);
+ const [draftRevision,setDraftRevision]=useState(0);
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
@@ -77,6 +79,7 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Élèves de ma matière</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser les résultats</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement…</p>:<>
+   {data.students.some(s=>isHostedPilot(scope,s.studentId))&&<HostedBatchDraftPanel key={[schoolId,schoolYearId,classId,periodId,subjectId,revision].join("|")} scope={scope} subjectId={subjectId} roster={data} onSaved={()=>setDraftRevision(n=>n+1)}/>}
    <label className="block space-y-1 text-sm font-semibold">Élève
     <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
      <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
@@ -84,7 +87,7 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
    </label>
    {selected&&<>
     <p className="rounded-lg bg-slate-50 p-3 text-sm">Moyenne de mes évaluations : <strong>{formatDraftScore(selected.averageOn20)} / 20</strong> · {selected.publishedAssessments}/{selected.includedAssessments} évaluations renseignées.</p>
-    <DraftEditor key={selected.studentId+"|"+revision} scope={scope} studentId={selected.studentId} subjectId={subjectId} suggestionScore={selected.includedAssessments>0&&selected.publishedAssessments===selected.includedAssessments?selected.averageOn20:null}/>
+    <DraftEditor key={selected.studentId+"|"+revision+"|"+draftRevision} scope={scope} studentId={selected.studentId} subjectId={subjectId} suggestionScore={selected.includedAssessments>0&&selected.publishedAssessments===selected.includedAssessments?selected.averageOn20:null}/>
    </>}
   </>}
  </div>;

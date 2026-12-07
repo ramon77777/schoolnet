@@ -212,3 +212,25 @@ test("B2.6 reference, score suggestions and unusual birth-year warning",async()=
  const panel=readFileSync("src/features/official-documents/components/PedagogicalBulletinDraftPanels.tsx","utf8");
  assert.ok(panel.includes("setBody(suggestion)"));assert.ok(panel.includes("!body.trim()&&!current"));
 });
+
+test("B2.6 batch drafts: existing comments protected, source drift and bounded explicit selection",async()=>{
+ const {makeBatchDraftRow,planBatchDrafts,sameBatchSource}=await import("../src/features/official-documents/lib/hostedBatchDraftModel.ts");
+ const student={studentId:"00000000-0000-4000-8000-000000000001",studentName:"Élève fictif",state:"ready",averageOn20:14};
+ const row=makeBatchDraftRow(student,null);
+ assert.equal(row.selected,false);assert.equal(row.status,"eligible");
+ assert.deepEqual(planBatchDrafts([row]),[]);
+ assert.equal(planBatchDrafts([{...row,selected:true}]).length,1);
+ const prior=makeBatchDraftRow(student,{id:student.studentId,body:"Appréciation existante",createdAt:"2026-12-07"});
+ assert.equal(prior.status,"existing");assert.equal(prior.body,"Appréciation existante");
+ assert.deepEqual(planBatchDrafts([{...prior,selected:true}]),[]);
+ assert.equal(makeBatchDraftRow({...student,state:"incomplete",averageOn20:null},null).status,"incomplete");
+ assert.equal(makeBatchDraftRow(student,null,true).status,"unavailable");
+ assert.equal(sameBatchSource(student,{...student,averageOn20:13}),false);
+ assert.equal(sameBatchSource(student,student),true);
+ assert.deepEqual(planBatchDrafts([{...row,selected:true},{...row,selected:true}]),[]);
+ assert.deepEqual(planBatchDrafts(Array.from({length:26},(_,i)=>({...row,studentId:"00000000-0000-4000-8000-"+String(i+1).padStart(12,"0"),selected:true}))),[]);
+ const ui=readFileSync("src/features/official-documents/components/HostedBatchDraftPanel.tsx","utf8");
+ assert.ok(ui.includes("saveOwnDraft(scope,row.studentId,subjectId,null,row.body)"));
+ assert.ok(ui.includes("if(current.draft)"));assert.ok(ui.includes("window.confirm"));
+ assert.doesNotMatch(ui,/actPilot\(|submitHostedProfessional\(|visa_action|\.publish\(/);
+});
