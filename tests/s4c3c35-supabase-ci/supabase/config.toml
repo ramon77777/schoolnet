@@ -22,3 +22,8 @@ site_url = "http://localhost:55421"
 [auth.email]
 enable_signup = true
 enable_confirmations = false
+
+# Use the same isolated high-port range for local mail, not the default 54324.
+[local_smtp]
+enabled = true
+port = 55424

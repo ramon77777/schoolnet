@@ -12,8 +12,8 @@ export function canSaveBatchDraft(row:BatchDraftRow){
  return isUuid(row.studentId)&&row.status==="eligible"&&row.selected&&row.body.trim().length>0&&row.body.trim().length<=1000;
 }
 export function planBatchDrafts(rows:BatchDraftRow[]){
- const planned=rows.filter(canSaveBatchDraft);
- if(planned.length===0||planned.length>BATCH_DRAFT_LIMIT||new Set(planned.map(r=>r.studentId)).size!==planned.length)return [];
+ const planned=rows.filter(r=>r.selected);
+ if(planned.length===0||planned.length>BATCH_DRAFT_LIMIT||new Set(planned.map(r=>r.studentId)).size!==planned.length||planned.some(r=>!canSaveBatchDraft(r)))return [];
  return planned.map(r=>({...r,body:r.body.trim()}));
 }
 export function sameBatchSource(row:BatchDraftStudent,fresh:BatchDraftStudent|undefined){

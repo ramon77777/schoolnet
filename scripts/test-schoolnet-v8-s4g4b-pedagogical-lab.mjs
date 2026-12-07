@@ -381,3 +381,11 @@ test("B2.6-B canonical enrollment bridge blocks conflicting years and never inve
  assert.match(sql,/INSERT INTO public\.student_enrollments\(student_id,school_year_id,class_id,status,enrolled_on,admission_type,created_by,updated_by\)/);
  assert.doesNotMatch(sql,/CREATE SEQUENCE|nextval\(|UPDATE public\.(school_years|student_enrollments|profiles)|INSERT INTO public\.class_students|DELETE FROM/i);
 });
+
+test("B2.6 class draft plan refuses a partially invalid explicit selection",async()=>{
+ const {makeBatchDraftRow,planBatchDrafts}=await import("../src/features/official-documents/lib/hostedBatchDraftModel.ts");
+ const row=(n)=>({...makeBatchDraftRow({studentId:"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),studentName:"QA "+n,averageOn20:14,state:"ready"},null),selected:true});
+ assert.equal(planBatchDrafts([row(1),row(2)]).length,2);
+ assert.deepEqual(planBatchDrafts([row(1),{...row(2),body:" "}]),[]);
+ assert.deepEqual(planBatchDrafts([row(1),{...row(2),status:"existing"}]),[]);
+});

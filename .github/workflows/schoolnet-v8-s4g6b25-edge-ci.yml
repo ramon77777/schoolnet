@@ -7,6 +7,7 @@ on:
       - 'supabase/functions/schoolnet-pilot-bulletin-pdf/**'
       - 'supabase/proposals/s4g6b25b_integrated_professional_pdf_CANDIDATE_ONLY.sql'
       - 'tests/s4g6b25/edge-transport-disposable.mjs'
+      - 'tests/s4c3c35-supabase-ci/supabase/config.toml'
       - '.github/workflows/schoolnet-v8-s4g6b25-edge-ci.yml'
   workflow_dispatch:
 permissions:
@@ -36,7 +37,9 @@ jobs:
       - run: npm ci
       - name: Start clean disposable stack
         working-directory: tests/s4c3c35-supabase-ci
-        run: supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: |
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Test Edge transport using real local Auth and Storage
         run: node --test tests/s4g6b25/edge-transport-disposable.mjs
       - name: Destroy only the disposable stack

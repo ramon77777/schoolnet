@@ -58,3 +58,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6b26/enrollment-bridge-disposable.mjs
+
+      - name: B2.6 integrated reference, enrollment and suggestion rules (multi-student fixtures)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/integrated-disposable.mjs
