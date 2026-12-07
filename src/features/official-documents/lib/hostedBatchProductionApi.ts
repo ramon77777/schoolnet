@@ -30,10 +30,22 @@ export async function readProductionProof(scope:DraftScope,studentId:string,acti
 export async function actProduction(scope:DraftScope,student:ProductionRow,p:ProductionProof,action:ProductionAction){
  if(!isHostedPilot(scope,student.studentId)||!productionEligible({...student,proof:p},action)||!p.caseRead.case)throw Error("Action non autorisée");
  const row=p.caseRead.case;
- if(action==="submit"){await submitHostedProfessional(scope,student.studentId,row,p.professional,p.professional.attendanceState==="no_sessions"&&student.ackUnknown,crypto.randomUUID());return;}
- if(action==="approve"){await actPilot(scope,student.studentId,row,"approval_granted",null,crypto.randomUUID());return;}
+ if(action==="submit"){
+  await submitHostedProfessional(scope,student.studentId,row,p.professional,p.professional.attendanceState==="no_sessions"&&student.ackUnknown,crypto.randomUUID());
+  const next=(await readPilotCase(scope,student.studentId)).case;
+  if(!next||next.caseId!==row.caseId||next.state!=="submitted"||next.version!==row.version+2||next.documentRevision!==row.documentRevision+1)throw Error("Soumission à revérifier");
+  return;
+ }
+ if(action==="approve"){
+  await actPilot(scope,student.studentId,row,"approval_granted",null,crypto.randomUUID());
+  const next=(await readPilotCase(scope,student.studentId)).case;
+  if(!next||next.caseId!==row.caseId||next.state!=="approved"||next.version!==row.version+1||next.documentRevision!==row.documentRevision)throw Error("Approbation à revérifier");
+  return;
+ }
  if(!p.pdf)throw Error("Contrôles PDF absents");
  await performHostedPdf(scope,student.studentId,row,p.pdf,action);
+ const next=await readHostedPdfControls(scope,student.studentId,row);
+ if(!next.pdf?.objectValid||!next.sourceReady||(action==="visa"&&(!next.visaAt||next.pdf.sha256!==p.pdf.pdf?.sha256||next.pdf.bytes!==p.pdf.pdf?.bytes)))throw Error("Résultat PDF à revérifier");
 }
 export async function previewProductionPdf(scope:DraftScope,student:ProductionRow,p:ProductionProof){
  const row=p.caseRead.case;

@@ -312,3 +312,21 @@ test("B2.6-C.3 transport keeps pilot gates, original RPCs, explicit private PDF 
  assert.ok(ui.includes("J’ai ouvert et contrôlé le PDF exact"));
  assert.doesNotMatch(api,/activatePilot|publication_executed|\.publish\(|principal_submit/);
 });
+
+test("B2.6-C.3 submission only for authorized correction, no auto creation or approval",async()=>{
+ const {productionEligible,productionPlan,executeProductionBatch}=await import("../src/features/official-documents/lib/hostedBatchProductionModel.ts");
+ const studentId="00000000-0000-4000-8000-000000000001",caseId="00000000-0000-4000-8000-000000000002",subjectId="00000000-0000-4000-8000-000000000003";
+ const live={pedagogy:{state:"ready",readySubjects:1,expectedSubjects:1,subjects:[{subjectId}],comments:[{subjectId:null},{subjectId}]},identityAttendance:{identity:{recordId:caseId},attendance:{state:"no_sessions"}},ranking:{state:"ready"},council:{state:"confirmed"},visas:{subjects:[{visaState:"valid"}]}};
+ const proof={caseRead:{studentId,canSubmit:true,canDecide:false,case:{caseId,version:8,documentRevision:2,state:"correction_requested"}},professional:{studentId,caseId,version:8,documentRevision:2,caseState:"correction_requested",state:"ready",digest:"a".repeat(64),canSubmit:true,attendanceState:"no_sessions"},pdf:null,live};
+ const row={studentId,studentName:"QA",proof,selected:true,reviewed:true,ackUnknown:true,previewSha:null,outcome:"review"};
+ assert.equal(productionEligible(row,"submit"),true);
+ assert.equal(productionEligible({...row,ackUnknown:false},"submit"),false);
+ assert.equal(productionEligible({...row,proof:{...proof,live:{...live,visas:{subjects:[{visaState:"stale"}]}}}},"submit"),false);
+ assert.equal(productionEligible({...row,proof:{...proof,caseRead:{...proof.caseRead,case:null}}},"submit"),false);
+ assert.equal(productionEligible({...row,proof:{...proof,caseRead:{...proof.caseRead,canSubmit:false}}},"submit"),false);
+ assert.equal(productionEligible(row,"approve"),false);
+ assert.deepEqual(productionPlan([{...row,selected:false}],"submit"),[]);
+ let stop=false,writes=0;
+ const out=await executeProductionBatch([row],"submit",{stopped:()=>stop,read:async()=>{stop=true;return proof;},write:async()=>{writes++;},result:()=>{}});
+ assert.equal(writes,0);assert.equal(out.remaining,1);
+});
