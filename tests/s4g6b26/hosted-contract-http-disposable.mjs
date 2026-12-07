@@ -178,6 +178,12 @@ test("B2.6 hosted-contract HTTP on real local Auth, prior identity and council S
   ok(await act(admin,"confirmed",p.eventId,proposed.expectedDigest));
   const confirmed=ok(await readCouncil(admin));assert.equal(confirmed.state,"confirmed");assert.deepEqual(confirmed.decision,proposed.decision);
  });
+ await t.test("revoked authorization is rejected by the same HTTP endpoint",async()=>{
+  // Only change the local fictitious grant, not the Auth schema or JWT claims.
+  db("UPDATE schoolnet_private.school_bulletin_v2_grants SET revoked_at=clock_timestamp() WHERE capability='submit';");
+  deny(await rules(teacher),"42501");
+  deny(await readId(teacher),"42501");
+ });
  assert.equal(historical(),before,"No historical case, snapshot, enrollment or sequence change");
  assert.equal(db("SELECT count(*) FROM schoolnet_private.school_student_identity_events; SELECT count(*) FROM schoolnet_private.school_bulletin_v2_council_events; SELECT count(*) FROM schoolnet_private.school_bulletin_v2_suggestion_versions;"),"2\n2\n1");
  assert.equal(db("SELECT to_regclass('schoolnet_private.school_bulletin_v2_publications') IS NULL;"),"t");
