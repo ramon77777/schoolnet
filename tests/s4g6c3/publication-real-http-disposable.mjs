@@ -10,6 +10,7 @@ import {join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {randomUUID,randomBytes,createHash} from "node:crypto";
 import {createClient} from "@supabase/supabase-js";
+import {verifyDownload} from "../../supabase/functions/schoolnet-pilot-family-download/familyDownload.mjs";
 
 assert.equal(process.env.CI,"true");
 const API="http://127.0.0.1:55421",PUB="http://127.0.0.1:55826",DOWNLOAD="http://127.0.0.1:55827",ORIGIN="http://localhost:5173";
@@ -289,17 +290,25 @@ test("C3 integrated: genuine sessions, private rendered PDF, authorize/request/f
  await t.test("real withdrawal closes the remaining access and preserves proofs",async()=>{
   const body={p_case:caseId,p_expected:publication,p_key:randomUUID(),p_reason:"QA retrait motivé"};
   deny(await rpc(authorizer,"publication_withdraw",body),"no withdraw mandate");
-  // Alter the real private file in this disposable bucket only. No read may
-  // survive a changed object, and withdrawal must still remain possible.
-  const modified=await service.storage.from(BUCKET).upload(current.path,Buffer.alloc(current.rendered.bytes.length,65),{contentType:"application/pdf",upsert:true});assert.ok(!modified.error);
-  await rejected(DOWNLOAD,student,input(),"modified object");
+  // Exercise byte verification on a distinct actual Storage object so the
+  // withdrawal test remains independent and the current file stays intact.
+  const probe=[sc,yr,cl,pe,randomUUID(),"revision-3-"+current.src.sourceDigest+"-"+sha+".pdf"].join("/");
+  const bad=Buffer.from(current.rendered.bytes);bad[bad.length-20]^=1;
+  const modified=await service.storage.from(BUCKET).upload(probe,bad,{contentType:"application/pdf",upsert:false});assert.ok(!modified.error);
+  const raw=await fetch(API+"/storage/v1/object/authenticated/"+BUCKET+"/"+probe,{headers:{apikey:env.SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SERVICE_ROLE_KEY},redirect:"error",signal:AbortSignal.timeout(15000)});
+  assert.equal(raw.status,200);
+  await assert.rejects(()=>verifyDownload(raw,{bytes:current.rendered.bytes.length,sha256:sha}));
+  assert.ok(!(await service.storage.from(BUCKET).remove([probe])).error);
+  await exactDownload(student); // positive control immediately before withdrawal
   const withdrawn=ok(await rpc(publisher,"publication_withdraw",body),"withdraw");assert.equal(withdrawn.status,"withdrawn_specimen");
   assert.equal(ok(await rpc(publisher,"publication_withdraw",body)).replayed,true);
   assert.deepEqual(ok(await list(student)),[]);await rejected(DOWNLOAD,student,input(),"withdrawn bulletin");
   assert.equal(db("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publication_events;"),"2");
   assert.equal(history(),before,"approved case, historical snapshots, manifests, visas and events unchanged");
-  const oldFile=await service.storage.from(BUCKET).download(historical.path);assert.ok(!oldFile.error);
-  assert.deepEqual(Buffer.from(await oldFile.data.arrayBuffer()),Buffer.from(historical.rendered.bytes));
+  for(const obj of [historical,current]){
+   const file=await service.storage.from(BUCKET).download(obj.path);assert.ok(!file.error);
+   assert.deepEqual(Buffer.from(await file.data.arrayBuffer()),Buffer.from(obj.rendered.bytes));
+  }
   assert.equal((await service.storage.getBucket(BUCKET)).data.public,false);
  });
  console.log("C3 integrated local GoTrue/PostgREST/Storage/Deno + rendered PDF PASS; original bounded guards with fictitious identifiers; synthetic upstream academic package.");
