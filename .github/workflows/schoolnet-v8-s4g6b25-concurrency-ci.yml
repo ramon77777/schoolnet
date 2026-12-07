@@ -8,6 +8,8 @@ on:
       - 'tests/s4g6b25/**'
       - 'tests/s4g6b26/**'
       - 'tests/s4g6c2/**'
+      - 'tests/s4g6c3/**'
+      - 'supabase/proposals/s4g6c3a_specimen_publication_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6c2a_publication_authorization_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6c2b_publication_final_check_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
@@ -76,3 +78,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6c2/final-check-disposable.mjs
+
+      - name: C3A atomic specimen publication, binary digest and withdrawal (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c3/publication-disposable.mjs
