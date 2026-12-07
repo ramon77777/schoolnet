@@ -2,6 +2,7 @@ import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
 import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
+import {suggestedAppreciation} from "../lib/hostedBulletinAutomation";
 import {readOwnDraft,saveOwnDraft,readSubjectRoster,readCoordinationRoster,readCoordinationPreview} from "../lib/pedagogicalBulletinDraftApi";
 import {formatDraftScore,type DraftScope,type DraftText,type CoordinationPreview,type DraftRoster} from "../lib/pedagogicalBulletinDraftModel";
 import type {TeacherOfficialSubjectAverages} from "@/features/teacher/lib/teacherOfficialAveragesModel";
@@ -13,7 +14,7 @@ const errorText=(cause:unknown)=>{
  return "Données indisponibles : vérifiez le programme approuvé, l'affectation et les habilitations.";
 };
 
-export function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScope;studentId:string;subjectId:string|null;onSaved?:()=>void}){
+export function DraftEditor({scope,studentId,subjectId,onSaved,suggestionScore=null}:{scope:DraftScope;studentId:string;subjectId:string|null;onSaved?:()=>void;suggestionScore?:number|null}){
  const [current,setCurrent]=useState<DraftText|null>(null);
  const [body,setBody]=useState("");
  const [status,setStatus]=useState<"loading"|"ready"|"error">("loading");
@@ -21,6 +22,7 @@ export function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScop
  const [saving,setSaving]=useState(false);
  const [message,setMessage]=useState("");
  const [error,setError]=useState(false);
+ const suggestion=suggestedAppreciation(suggestionScore);
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
@@ -47,6 +49,7 @@ export function DraftEditor({scope,studentId,subjectId,onSaved}:{scope:DraftScop
    <label className="block text-sm font-semibold">Appréciation
     <textarea className="sn-input mt-1 min-h-24 w-full" maxLength={1000} rows={4} value={body} disabled={saving} onChange={e=>setBody(e.target.value)} placeholder="Renseigner une appréciation pédagogique…"/>
    </label>
+   {suggestion&&!body.trim()&&!current&&<div className="rounded border bg-white p-3 text-sm"><p className="text-slate-600">Suggestion modifiable selon la moyenne : {suggestion}</p><button type="button" className="sn-btn-ghost" disabled={saving} onClick={()=>setBody(suggestion)}>Utiliser la suggestion</button></div>}
    <div className="flex flex-wrap items-center gap-3">
     <button type="button" className="sn-btn-primary" disabled={saving||!body.trim()||body.trim()===(current?.body??"")} onClick={()=>void save()}>{saving?"Enregistrement…":"Enregistrer le brouillon"}</button>
     <span className="text-xs text-slate-500">{body.length}/1000 caractères · {current?"Version enregistrée":"Non renseignée"}</span>
@@ -70,7 +73,7 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
   void readSubjectRoster({schoolId,schoolYearId,classId,periodId},subjectId).then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(errorText(e));});
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,subjectId,revision]);
- const selected=data?.students.find(r=>r.studentId===choice);
+ const selected=data?.students.find(r=>r.studentId===choice)??(data?.students.length===1?data.students[0]:undefined);
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Élèves de ma matière</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser les résultats</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement…</p>:<>
@@ -81,7 +84,7 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
    </label>
    {selected&&<>
     <p className="rounded-lg bg-slate-50 p-3 text-sm">Moyenne de mes évaluations : <strong>{formatDraftScore(selected.averageOn20)} / 20</strong> · {selected.publishedAssessments}/{selected.includedAssessments} évaluations renseignées.</p>
-    <DraftEditor key={selected.studentId+"|"+revision} scope={scope} studentId={selected.studentId} subjectId={subjectId}/>
+    <DraftEditor key={selected.studentId+"|"+revision} scope={scope} studentId={selected.studentId} subjectId={subjectId} suggestionScore={selected.includedAssessments>0&&selected.publishedAssessments===selected.includedAssessments?selected.averageOn20:null}/>
    </>}
   </>}
  </div>;
@@ -98,7 +101,7 @@ export function CoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher
   void readCoordinationRoster({schoolId,schoolYearId,classId,periodId}).then(r=>{if(active){if(teacher&&!r.canEditGeneral){setError("Mandat de professeur principal indisponible.");return;}setData(r);}}).catch(e=>{if(active)setError(errorText(e));});
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,revision,teacher]);
- const selected=data?.students.find(r=>r.studentId===choice);
+ const selected=data?.students.find(r=>r.studentId===choice)??(data?.students.length===1?data.students[0]:undefined);
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Dossier pédagogique individuel</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement des élèves…</p>:<>
@@ -138,7 +141,7 @@ function CoordinationDetail({scope,studentId,teacher}:{scope:DraftScope;studentI
   <div className="rounded-xl border border-slate-200 p-4"><h3 className="font-semibold">Appréciation générale actuelle</h3>
    {data.comments.some(c=>c.subjectId===null)?data.comments.filter(c=>c.subjectId===null).map(c=><div key={c.id} className="mt-2"><p className="text-xs font-semibold text-slate-500">{c.authorName}</p><p className="whitespace-pre-wrap break-words">{c.body}</p></div>):<p className="text-sm text-slate-500">Non renseignée</p>}
   </div>
-  {teacher&&data.canEditGeneral&&<DraftEditor scope={scope} studentId={studentId} subjectId={null} onSaved={()=>setRevision(n=>n+1)}/>}
+  {teacher&&data.canEditGeneral&&<DraftEditor scope={scope} studentId={studentId} subjectId={null} suggestionScore={data.expectedSubjects>0&&data.readySubjects===data.expectedSubjects?data.averageOn20:null} onSaved={()=>setRevision(n=>n+1)}/>}
   {!teacher&&<p className="text-xs font-semibold text-slate-600">Aucune modification pédagogique par l’administration.</p>}
   {isHostedPilot(scope,studentId)&&<HostedBulletinPilotPanel key={[schoolId,schoolYearId,classId,periodId,studentId].join("|")} scope={scope} studentId={studentId} teacher={teacher} live={data}/>}
  </div>;

@@ -180,3 +180,35 @@ test("B2.5 professional submission uses the digest and explicit unknown attendan
  assert.ok(api.includes("p_expected_digest:current.digest"));assert.ok(api.includes("p_ack_unknown:ackUnknown"));assert.ok(panel.includes("proof.digest===proof.frozenDigest"));assert.ok(panel.includes("submitHostedProfessional"));
  assert.doesNotMatch(readFileSync("src/features/official-documents/lib/pedagogicalBulletinPilotApi.ts","utf8"),/schoolnet_bulletin_v2_pilot_principal_resubmit/);
 });
+
+test("B2.6 candidate keeps old RPCs and uses invoker auto-reference wrappers",()=>{
+ const sql=readFileSync("supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql","utf8");
+ assert.ok(sql.includes("schoolnet_bulletin_v2_pilot_identity_save_auto"));
+ assert.ok(sql.includes("schoolnet_bulletin_v2_pilot_council_action_auto"));
+ assert.ok(sql.includes("SECURITY INVOKER"));
+ assert.doesNotMatch(sql,/SECURITY DEFINER|CREATE TABLE|UPDATE schoolnet_private|DELETE FROM/i);
+ assert.ok(sql.includes("RETURN public.schoolnet_bulletin_v2_pilot_identity_save("));
+ assert.ok(sql.includes("RETURN public.schoolnet_bulletin_v2_pilot_council_action("));
+ assert.ok(sql.includes("SN-DOS-")&&sql.includes("SN-PV-"));
+ const id=readFileSync("src/features/official-documents/lib/hostedIdentityAttendanceApi.ts","utf8");
+ const council=readFileSync("src/features/official-documents/lib/hostedCouncilApi.ts","utf8");
+ assert.ok(id.includes('rpc("schoolnet_bulletin_v2_pilot_identity_save_auto"'));
+ assert.ok(council.includes('rpc("schoolnet_bulletin_v2_pilot_council_action_auto"'));
+});
+test("B2.6 reference, score suggestions and unusual birth-year warning",async()=>{
+ const {bulletinReference,suggestedAppreciation,pilotBirthDateWarning}=await import("../src/features/official-documents/lib/hostedBulletinAutomation.ts");
+ const caseId="00000000-0000-4000-8000-000000000001";
+ assert.equal(bulletinReference(caseId,2),"SN-BLT-"+caseId+"-R02");
+ assert.notEqual(bulletinReference(caseId,1),bulletinReference(caseId,2));
+ assert.equal(bulletinReference("bad",2),null);
+ assert.equal(suggestedAppreciation(null),null);
+ assert.equal(suggestedAppreciation(21),null);
+ assert.equal(suggestedAppreciation(NaN),null);
+ assert.match(suggestedAppreciation(20),/Excellent/);
+ assert.match(suggestedAppreciation(10),/satisfaisant/);
+ assert.equal(pilotBirthDateWarning("2026-01-02","2026-12-07"),true);
+ assert.equal(pilotBirthDateWarning("2014-01-02","2026-12-07"),false);
+ assert.equal(pilotBirthDateWarning("2014-02-30","2026-12-07"),false);
+ const panel=readFileSync("src/features/official-documents/components/PedagogicalBulletinDraftPanels.tsx","utf8");
+ assert.ok(panel.includes("setBody(suggestion)"));assert.ok(panel.includes("!body.trim()&&!current"));
+});

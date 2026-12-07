@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import HostedProfessionalPanel from "./HostedProfessionalPanel";
+import {bulletinReference} from "../lib/hostedBulletinAutomation";
 import {readHostedProfessional,submitHostedProfessional} from "../lib/hostedProfessionalApi";
 import {type ProfessionalReadiness} from "../lib/hostedProfessionalModel";
 import HostedBulletinPdfPanel from "./HostedBulletinPdfPanel";
@@ -75,7 +76,7 @@ export default function HostedBulletinPilotPanel({scope,studentId,teacher,live}:
    <HostedCouncilPanel key={schoolId+"|"+classId+"|"+periodId+"|"+studentId+"|"+revision} scope={scope} studentId={studentId} teacher={teacher}/>
    {row&&<HostedProfessionalPanel current={proof} row={row} error={professionalError} teacher={teacher} ack={ackUnknown} onAck={setAckUnknown} onRefresh={refreshProof} busy={busy}/>}
    {row?<div className="rounded-lg bg-white border p-4 space-y-3">
-    <p className="font-semibold">Révision {row.documentRevision} · {labels[row.state]}</p>
+    <p className="font-semibold">Révision {row.documentRevision} · {labels[row.state]}</p><p className="text-xs text-slate-600 break-all">Référence interne : {bulletinReference(row.caseId,row.documentRevision)}</p>
     <p className="text-sm">Moyenne générale figée : <strong>{formatDraftScore(row.snapshot.averageOn20)} / 20</strong></p>
     <p className="text-xs text-slate-600">La version soumise est distincte des données pédagogiques actuelles.</p>
     <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-sm text-left"><thead><tr><th className="p-2">Matière</th><th className="p-2">Coef.</th><th className="p-2">Moyenne</th><th className="p-2">M*Coeff</th><th className="p-2">Appréciations figées</th></tr></thead><tbody>

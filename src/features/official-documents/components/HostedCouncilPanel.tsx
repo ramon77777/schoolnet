@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import {AUTO_REFERENCE} from "../lib/hostedBulletinAutomation";
 import {type DraftScope} from "../lib/pedagogicalBulletinDraftModel";
 import {type HostedCouncilRead,type CouncilAction,type CouncilDecision,type Distinction,type Sanction,isCouncilDecision,distinctionLabels,workSanctionLabels,attendanceSanctionLabels,councilLabels,sourceLabels} from "../lib/hostedCouncilModel";
 import {readHostedCouncil,actHostedCouncil} from "../lib/hostedCouncilApi";
@@ -17,7 +18,7 @@ export default function HostedCouncilPanel({scope,studentId,teacher}:{scope:Draf
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,studentId,refresh]);
  const reload=()=>{setData(null);setError("");setRefresh(n=>n+1);};
- const decision={...form,reference:form.reference.trim(),appreciation:form.appreciation.trim()};
+ const decision={...form,reference:AUTO_REFERENCE,appreciation:form.appreciation.trim()};
  const ready=isCouncilDecision(decision);
  const today=new Date().toISOString().slice(0,10);
  const dateValid=form.councilDate!==""&&form.councilDate<=today;
@@ -42,7 +43,7 @@ export default function HostedCouncilPanel({scope,studentId,teacher}:{scope:Draf
    {teacher&&data.canPropose?<div className="space-y-3">
     <div className="grid gap-3 md:grid-cols-2">
      <label className="block text-sm font-semibold">Date du conseil<input className="sn-input mt-1 w-full" type="date" max={today} value={form.councilDate} disabled={busy} onChange={e=>setForm(f=>({...f,councilDate:e.target.value}))}/></label>
-     <label className="block text-sm font-semibold">Référence du procès-verbal<input className="sn-input mt-1 w-full" maxLength={120} value={form.reference} disabled={busy} onChange={e=>setForm(f=>({...f,reference:e.target.value}))} placeholder="Référence du relevé de décisions"/></label>
+     <div className="text-sm font-semibold">Référence interne du conseil<p className="sn-input mt-1 bg-slate-50 text-sm font-normal">Attribuée automatiquement par classe, période et date</p><p className="text-xs font-normal text-slate-500">Distincte d’un PV officiel signé.</p></div>
     </div>
     <label className="block text-sm font-semibold">Appréciation du conseil de classe<textarea className="sn-input mt-1 w-full" rows={3} maxLength={1000} value={form.appreciation} disabled={busy} onChange={e=>setForm(f=>({...f,appreciation:e.target.value}))}/></label>
     <div className="grid gap-3 md:grid-cols-3">

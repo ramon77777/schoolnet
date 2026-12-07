@@ -15,7 +15,7 @@ export async function readHostedIdentityAttendance(scope:DraftScope,studentId:st
 export async function saveHostedIdentity(scope:DraftScope,studentId:string,current:HostedIdentityAttendance,identity:IdentityForm,action:PhotoAction,photo:string|null){
  if(!isHostedIdentityAttendance(current,scope,studentId)||!current.identity.canEdit||!isIdentityForm(identity,current.identity.recordVersion>0)
  ||!["keep","remove","replace"].includes(action)||(action==="replace"?typeof photo!=="string"||photo.length>174764||!/^[A-Za-z0-9+/]+={0,2}$/.test(photo):photo!==null))throw Error("Données non conformes.");
- const {data,error}=await supabase.rpc("schoolnet_bulletin_v2_pilot_identity_save",{...args(scope,studentId),p_expected_event_id:current.identity.recordId,p_identity:identity,p_photo_action:action,p_photo_base64:photo});
+ const {data,error}=await supabase.rpc("schoolnet_bulletin_v2_pilot_identity_save_auto",{...args(scope,studentId),p_expected_event_id:current.identity.recordId,p_identity:identity,p_photo_action:action,p_photo_base64:photo});
  if(error)throw error;
  if(!data||!isUuid(data.eventId)||data.version!==current.identity.recordVersion+1)throw Error("Enregistrement non confirmé.");
 }

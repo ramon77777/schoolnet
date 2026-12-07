@@ -18,7 +18,7 @@ export async function actHostedCouncil(scope:DraftScope,studentId:string,view:Ho
  if(!allowed||(action==="proposed"?!isCouncilDecision(decision):decision!==null)
  ||(action==="returned"?typeof reason!=="string"||reason.trim().length<5||reason.trim().length>2000:reason!==null)
  ||action!=="returned"&&!view.expectedDigest)throw Error("Action non autorisée.");
- const {data,error}=await supabase.rpc("schoolnet_bulletin_v2_pilot_council_action",{...args(scope,studentId),p_action:action,p_expected_event_id:view.eventId,
+ const {data,error}=await supabase.rpc("schoolnet_bulletin_v2_pilot_council_action_auto",{...args(scope,studentId),p_action:action,p_expected_event_id:view.eventId,
  p_expected_digest:action==="returned"?null:view.expectedDigest,p_decision:decision,p_reason:reason});
  if(error)throw error;
  if(!data||data.action!==action||!isUuid(data.eventId))throw Error("Action non confirmée.");
