@@ -68,6 +68,7 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved,on
   </div>
   {rows.length>0&&<>
    <p className="text-sm">{rows.length} dossiers · {eligible.length} à compléter · {planned.length} sélectionnés</p>
+   {rows.some(r=>r.selected)&&!planned.length&&<p role="status" className="text-sm text-amber-800">La sélection contient un brouillon invalide. Corrigez-le ou désélectionnez-le avant d’enregistrer.</p>}
    <div className="flex flex-wrap gap-2">
     <button type="button" className="sn-btn-ghost" disabled={busy||!eligible.length} onClick={()=>setRows(old=>old.map(r=>({...r,selected:r.status==="eligible"})))}>Sélectionner les brouillons proposés</button>
     <button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>setRows(old=>old.map(r=>({...r,selected:false})))}>Désélectionner</button>

@@ -2,7 +2,7 @@ BEGIN;
 -- Phase 1: the present year inconsistency blocks enrollment but not reference/rule work.
 SET LOCAL ROLE authenticated;
 DO $qa$
-DECLARE s uuid:='00000000-0000-4000-8000-000000000001';p uuid:='00000000-0000-4000-8000-000000000002';c uuid:='00000000-0000-4000-8000-000000000003';st uuid; a uuid:='00000000-0000-4000-8000-000000000010';t uuid:='00000000-0000-4000-8000-000000000011';sa uuid:='00000000-0000-4000-8000-000000000020';ts uuid:='00000000-0000-4000-8000-000000000021';cl jsonb;policy jsonb;v jsonb;pv text;dossier text;refs text[]:=ARRAY[]::text[];ids uuid[]:=ARRAY['00000000-0000-4000-8000-000000000004'::uuid,'00000000-0000-4000-8000-000000000030'::uuid,'00000000-0000-4000-8000-000000000031'::uuid];ev uuid;denied boolean;
+DECLARE s uuid:='00000000-0000-4000-8000-000000000001';p uuid:='00000000-0000-4000-8000-000000000002';c uuid:='00000000-0000-4000-8000-000000000003';st uuid; a uuid:='00000000-0000-4000-8000-000000000010';t uuid:='00000000-0000-4000-8000-000000000011';sa uuid:='00000000-0000-4000-8000-000000000020';ts uuid:='00000000-0000-4000-8000-000000000021';cl jsonb;policy jsonb;v jsonb;pv text;dossier text;refs text[]:=ARRAY[]::text[];ids uuid[]:=ARRAY['00000000-0000-4000-8000-000000000004'::uuid,'00000000-0000-4000-8000-000000000030'::uuid,'00000000-0000-4000-8000-000000000031'::uuid];ev uuid;denied boolean;proposals jsonb:='{}'::jsonb;
 BEGIN
  cl:=jsonb_build_object('sub',a,'role','authenticated','session_id',sa,'exp',floor(extract(epoch FROM now()+interval '15 minutes'))::bigint);
  PERFORM set_config('qa.actor',a::text,true);PERFORM set_config('qa.role','school_admin',true);PERFORM set_config('qa.grant','yes',true);PERFORM set_config('qa.claims',cl::text,true);
@@ -26,11 +26,13 @@ BEGIN
   v:=public.schoolnet_bulletin_v2_pilot_suggestion_rules(s,p,c,st,'read',NULL,NULL);
   IF v->'canEdit' IS DISTINCT FROM 'false'::jsonb OR v->'policy' IS DISTINCT FROM policy THEN RAISE EXCEPTION 'TEACHER_POLICY';END IF;
   v:=public.schoolnet_bulletin_v2_pilot_council_action_auto(s,p,c,st,'proposed',NULL,'qa-digest',jsonb_build_object('reference','AUTO','councilDate',current_date,'appreciation','QA '||right(st::text,2),'distinction','none','workSanction','none','attendanceSanction','none'),NULL);
+  proposals:=proposals||jsonb_build_object(st::text,v);
   IF pv IS NULL THEN pv:=v->'decision'->>'reference';END IF;
   IF v->'decision'->>'reference' IS DISTINCT FROM pv OR pv !~ '^SN-PV-[0-9a-f]{32}-[0-9a-f]{32}-[0-9]{8}$' THEN RAISE EXCEPTION 'SHARED_PV';END IF;
  END LOOP;
  denied:=false;BEGIN PERFORM public.schoolnet_bulletin_v2_pilot_suggestion_rules(s,p,c,ids[1],'save',1,policy);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'TEACHER_EDIT';END IF;
  denied:=false;BEGIN PERFORM public.schoolnet_bulletin_v2_pilot_suggestion_rules(s,p,c,a,'read',NULL,NULL);EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'OUTSIDE_ROSTER';END IF;
+ PERFORM set_config('qa.proposals',proposals::text,true);
  PERFORM set_config('qa.actor',a::text,true);PERFORM set_config('qa.role','school_admin',true);PERFORM set_config('qa.claims',cl::text,true);
 END $qa$;
 RESET ROLE;
@@ -64,16 +66,18 @@ BEGIN
  IF v->>'state'<>'conflict' OR v->'canCreate' IS DISTINCT FROM 'false'::jsonb THEN RAISE EXCEPTION 'V1_CONFLICT';END IF;
  denied:=false;BEGIN PERFORM public.schoolnet_bulletin_v2_pilot_enrollment(s,p,c,x,'create',current_date,'new');EXCEPTION WHEN SQLSTATE 'PT409' THEN denied:=true;END;IF NOT denied THEN RAISE EXCEPTION 'V1_CONFLICT_WRITE';END IF;
 END $qa$;
-RESET ROLE;
 DO $qa$
 DECLARE rec record;v jsonb;expected jsonb;
 BEGIN
- -- Check each previously proposed council decision stays unchanged on confirmation.
- FOR rec IN SELECT * FROM schoolnet_private.qa_b26_council ORDER BY student_id LOOP
-  expected:=rec.decision;
-  v:=public.schoolnet_bulletin_v2_pilot_council_action_auto('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003',rec.student_id,'confirmed',rec.event_id,'qa-digest',NULL,NULL);
+ -- Confirm with the authenticated administrative role, not postgres.
+ FOR rec IN SELECT * FROM jsonb_each(current_setting('qa.proposals')::jsonb) LOOP
+  expected:=rec.value->'decision';
+  v:=public.schoolnet_bulletin_v2_pilot_council_action_auto('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003',rec.key::uuid,'confirmed',(rec.value->>'eventId')::uuid,'qa-digest',NULL,NULL);
   IF v->'decision' IS DISTINCT FROM expected THEN RAISE EXCEPTION 'COUNCIL_CONTENT';END IF;
  END LOOP;
+END $qa$;
+RESET ROLE;
+DO $qa$ BEGIN
  IF (SELECT count(*) FROM public.student_enrollments)<>3 OR (SELECT count(DISTINCT enrollment_number) FROM public.student_enrollments)<>3 OR (SELECT count(*) FROM public.student_enrollment_events WHERE event_type='created')<>3 OR (SELECT count(*) FROM public.class_students)<>1 OR (SELECT count(*) FROM schoolnet_private.qa_b26_council WHERE confirmed)<>3 OR (SELECT count(*) FROM schoolnet_private.school_bulletin_v2_suggestion_versions)<>1 OR (SELECT jsonb_agg(jsonb_build_array(id,revision,sha) ORDER BY id) FROM schoolnet_private.qa_b26_history) IS DISTINCT FROM jsonb_build_array(jsonb_build_array(1,1,repeat('a',64)),jsonb_build_array(2,2,repeat('b',64))) THEN RAISE EXCEPTION 'FINAL_STATE';END IF;
 END $qa$;
 ROLLBACK;

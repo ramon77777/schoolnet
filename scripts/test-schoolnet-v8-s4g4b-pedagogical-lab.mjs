@@ -389,3 +389,69 @@ test("B2.6 class draft plan refuses a partially invalid explicit selection",asyn
  assert.deepEqual(planBatchDrafts([row(1),{...row(2),body:" "}]),[]);
  assert.deepEqual(planBatchDrafts([row(1),{...row(2),status:"existing"}]),[]);
 });
+
+test("B2.6 integrated class orchestration: comments, visas, council, submission, approval, PDF, explicit visa",async()=>{
+ const {makeBatchDraftRow,planBatchDrafts}=await import("../src/features/official-documents/lib/hostedBatchDraftModel.ts");
+ const {defaultSuggestionRules,appreciationFromRules,distinctionFromRules}=await import("../src/features/official-documents/lib/hostedSuggestionRulesModel.ts");
+ const {reviewPlan,executeReviewedBatch,emptyDecision}=await import("../src/features/official-documents/lib/hostedBatchReviewModel.ts");
+ const {productionPlan,executeProductionBatch}=await import("../src/features/official-documents/lib/hostedBatchProductionModel.ts");
+ const {bulletinReference}=await import("../src/features/official-documents/lib/hostedBulletinAutomation.ts");
+ const {createHash}=await import("node:crypto");
+ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),hash=s=>createHash("sha256").update(s).digest("hex"),day="2026-12-07",subjectId=id(90);
+ const rules=defaultSuggestionRules();rules.distinctions.enabled=true;
+ const pupils=[18,14,12,null,16,11].map((score,i)=>({studentId:id(i+1),studentName:"QA "+(i+1),averageOn20:score,state:score===null?"incomplete":"ready",draft:i===4?{id:id(95),body:"Texte déjà enregistré",createdAt:day}:null,visas:false,council:null,councilEvent:null,confirmed:false,caseState:"correction_requested",version:8,revision:2,artifact:null,visa:false}));
+ const lookup=row=>pupils.find(p=>p.studentId===row.studentId);
+ const old=structuredClone(pupils);
+ const history=Object.freeze([{revision:1,hash:hash("R1")},{revision:2,hash:hash("R2")}]);
+ const drafts=pupils.map(p=>makeBatchDraftRow(p,p.draft,false,rules));
+ assert.equal(drafts.filter(r=>r.status==="eligible").length,4);
+ assert.equal(drafts[3].status,"incomplete");assert.equal(drafts[4].body,"Texte déjà enregistré");
+ for(const row of planBatchDrafts(drafts.map(r=>({...r,selected:r.status==="eligible"}))))lookup(row).draft={id:id(100+Number(row.studentId.slice(-2))),body:row.body,createdAt:day};
+ assert.equal(pupils[4].draft.body,old[4].draft.body);
+ const vp=p=>({kind:"visa",row:{subjectId,subjectName:"Français",teachers:["QA"],state:p.state,visaState:p.visas?"valid":"pending",visaAt:null,averageOn20:p.averageOn20,coefficient:2,appreciation:p.draft?.body??null,expectedDigest:hash(p.studentId+"|"+p.averageOn20+"|"+p.draft?.body),lastEventId:null,canSign:!!p.draft&&p.state==="ready",canRevoke:false}});
+ const rr=(p,proof,form=emptyDecision())=>({studentId:p.studentId,studentName:p.studentName,proof,form,selected:true,outcome:"review"});
+ const batch=async(rows,kind,read,write)=>executeReviewedBatch(reviewPlan(rows,kind,day),kind,day,{stopped:()=>false,read:async row=>read(lookup(row)),write:async(row,proof,decision)=>write(lookup(row),proof,decision),result:()=>{}});
+ const visaRows=pupils.filter(p=>p.draft).map(p=>rr(p,vp(p)));
+ // Third pupil's grades change after review. Sixth write's response is uncertain.
+ pupils[2].averageOn20=13;
+ const visaResult=await batch(visaRows,"visa",vp,p=>{if(p===pupils[5])throw Error("unconfirmed");p.visas=true;});
+ assert.deepEqual(visaResult,{saved:3,changed:1,unconfirmed:1,remaining:0});
+ assert.deepEqual(pupils.filter(p=>p.visas).map(p=>p.studentId),[id(1),id(2),id(5)]);
+ const cp=p=>({kind:"council",average:p.averageOn20,view:{canPropose:p.visas&&!p.council,canConfirm:p.visas&&!!p.council&&!p.confirmed,expectedDigest:hash(p.studentId+"|"+p.averageOn20+"|"+p.visas),eventId:p.councilEvent,state:p.confirmed?"confirmed":p.council?"proposed":"none",sourceState:p.visas?"ready":"incomplete",decision:p.council}});
+ const ready=pupils.filter(p=>p.visas);
+ const councilRows=ready.map(p=>rr(p,cp(p),{appreciation:appreciationFromRules(p.averageOn20,rules),distinction:distinctionFromRules(p.averageOn20,rules)??"none",workSanction:"none",attendanceSanction:"none"}));
+ assert.equal(reviewPlan([{...councilRows[0],form:{...councilRows[0].form,workSanction:""}}],"council-propose",day).length,0);
+ assert.equal((await batch(councilRows,"council-propose",cp,(p,_,decision)=>{p.council={...decision,reference:"QA-COMMON-PV"};p.councilEvent=id(200+Number(p.studentId.slice(-2)));})).saved,3);
+ const councilSnapshot=structuredClone(ready.map(p=>p.council));
+ assert.equal((await batch(ready.map(p=>rr(p,cp(p))),"council-confirm",cp,p=>{p.confirmed=true;})).saved,3);
+ assert.deepEqual(ready.map(p=>p.council),councilSnapshot);
+ const pp=p=>{
+  const caseId=id(300+Number(p.studentId.slice(-2))),state=p.caseState,digest=hash(p.studentId+"|"+p.averageOn20+"|"+p.draft?.body+"|"+JSON.stringify(p.council)),isReady=p.confirmed&&p.visas;
+  const attendanceState=p===pupils[1]?"no_sessions":"observed";
+  const live={pedagogy:{state:isReady?"ready":"incomplete",readySubjects:isReady?1:0,expectedSubjects:1,subjects:[{subjectId}],comments:[{subjectId:null},{subjectId}]},identityAttendance:{identity:{recordId:id(400+Number(p.studentId.slice(-2)))},attendance:{state:attendanceState}},ranking:{state:"ready"},council:{state:p.confirmed?"confirmed":"none"},visas:{subjects:[{visaState:p.visas?"valid":"stale"}]}};
+  return {caseRead:{studentId:p.studentId,canSubmit:state==="correction_requested",canDecide:state!=="correction_requested",case:{caseId,version:p.version,documentRevision:p.revision,state}},professional:{studentId:p.studentId,caseId,version:p.version,documentRevision:p.revision,caseState:state,state:isReady?"ready":"incomplete",digest,canSubmit:state==="correction_requested",attendanceState,frozenProfessional:state!=="correction_requested",frozenDigest:state!=="correction_requested"?digest:null,frozenDetails:state!=="correction_requested"?{format:"SCHOOLNET_PROFESSIONAL_A4_V1"}:null},live:state==="correction_requested"?live:null,pdf:state==="approved"?{caseId,version:p.version,documentRevision:p.revision,sourceReady:true,canPrepare:!p.artifact,canPreview:!!p.artifact,canVisa:!!p.artifact&&!p.visa,pdf:p.artifact}:null};
+ };
+ const pr=(p,ack=false,previewSha=null)=>({studentId:p.studentId,studentName:p.studentName,proof:pp(p),selected:true,reviewed:true,ackUnknown:ack,previewSha,outcome:"review"});
+ const produce=async(rows,action,write)=>executeProductionBatch(productionPlan(rows,action),action,{stopped:()=>false,read:async row=>pp(lookup(row)),write:async row=>write(lookup(row)),result:()=>{}});
+ assert.deepEqual(productionPlan(ready.map(p=>pr(p)),"submit"),[]); // Unknown attendance not silently accepted.
+ assert.deepEqual(productionPlan([pr(pupils[3])],"submit"),[]);
+ assert.equal((await produce(ready.map(p=>pr(p,true)),"submit",p=>{p.caseState="submitted";p.version+=2;p.revision++;})).saved,3);
+ assert.equal(pupils.filter(p=>p.artifact).length,0);
+ const approvals=ready.map(p=>pr(p,true));
+ // Do not approve a version that changes after selection.
+ pupils[4].version++;
+ const appr=await produce(approvals,"approve",p=>{p.caseState="approved";p.version++;});
+ assert.deepEqual(appr,{saved:2,changed:1,unconfirmed:0,remaining:0});
+ const approved=ready.filter(p=>p.caseState==="approved");
+ assert.equal((await produce(approved.map(p=>pr(p)),"prepare",p=>{p.artifact={sha256:hash(bulletinReference(pp(p).caseRead.case.caseId,p.revision)),bytes:1000,objectValid:true};})).saved,2);
+ assert.deepEqual(productionPlan(approved.map(p=>pr(p)),"visa"),[]);
+ assert.deepEqual(productionPlan([pr(approved[0],true,hash("wrong"))],"visa"),[]);
+ assert.equal((await produce(approved.map(p=>pr(p,true,p.artifact.sha256)),"visa",p=>{p.visa=true;})).saved,2);
+ assert.equal(pupils.filter(p=>p.visa).length,2);
+ assert.equal(pupils[4].caseState,"submitted");
+ assert.equal(pupils[2].caseState,"correction_requested");
+ assert.equal(pupils[3].caseState,"correction_requested");
+ assert.equal(pupils[5].caseState,"correction_requested");
+ assert.deepEqual(history,[{revision:1,hash:hash("R1")},{revision:2,hash:hash("R2")}]);
+ // This is an orchestration test with synthetic I/O and PDF manifests, not actual RPC/Storage traffic.
+});
