@@ -27,6 +27,14 @@ function manifest(raw,input){
  return {caseId:raw.caseId,publicationId:raw.publicationId,schoolId:raw.schoolId,schoolYearId:raw.schoolYearId,classId:raw.classId,periodId:raw.periodId,revision:raw.revision,sourceDigest:raw.sourceDigest,sha256:raw.sha256,bytes:raw.bytes,fingerprint:raw.fingerprint};
 }
 export function pathFor(m){return [m.schoolId,m.schoolYearId,m.classId,m.periodId,m.caseId,"revision-"+m.revision+"-"+m.sourceDigest+"-"+m.sha256+".pdf"].join("/");}
+export function isPilotObjectPath(path){
+ if(typeof path!=="string"||path.length>400)return false;
+ const parts=path.split("/");
+ if(parts.length!==6||!parts.slice(0,5).every(isUUID))return false;
+ const file=/^revision-([1-9][0-9]?)-([a-f0-9]{64})-([a-f0-9]{64})\.pdf$/.exec(parts[5]);
+ return !!file&&Number(file[1])>=2&&Number(file[1])<=50;
+}
+
 export async function verifyDownload(response,m){
  must(response instanceof Response&&response.status===200);
  must(response.headers.get("content-type")?.split(";")[0].trim().toLowerCase()==="application/pdf");

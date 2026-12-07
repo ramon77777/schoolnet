@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {createFamilyDownloadHandler,pathFor,BUCKET} from "../../supabase/functions/schoolnet-pilot-family-download/familyDownload.mjs";
+import {createFamilyDownloadHandler,pathFor,BUCKET,isPilotObjectPath} from "../../supabase/functions/schoolnet-pilot-family-download/familyDownload.mjs";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const content=new TextEncoder().encode("%PDF-1.4"+"X".repeat(987)+"%%EOF");
 const sha=createHash("sha256").update(content).digest("hex");
@@ -51,4 +51,9 @@ test("a manifest for a different case or revision identity is denied before file
  for(const raw of [{...proof,caseId:id(8)},{...proof,publicationId:id(8)},{...proof,sourceDigest:"../"},{...proof,bytes:1048577}]){
   const h=harness({readProof:async()=>raw});assert.ok([403,409].includes((await h.handler(req())).status));assert.ok(!h.calls.some(c=>c[0]==="download"));
  }
+});
+
+test("deterministic private Storage path allows the actual revision filename and nothing else",()=>{
+ const path=pathFor(proof);assert.equal(isPilotObjectPath(path),true);
+ for(const invalid of [path.replace("revision-3","revision-1"),path.replace("revision-3","revision-51"),path.replace("revision-3","revision-03"),path.replace(".pdf",".html"),path+"/file",path.replace(proof.caseId,".."),path.replace(proof.caseId,"a"),path.replace(".pdf","%2e%2epdf"),"/"+path,path+"?token=x",null])assert.equal(isPilotObjectPath(invalid),false);
 });

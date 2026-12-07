@@ -2,6 +2,7 @@
 import {createClient} from "npm:@supabase/supabase-js@2.90.1";
 import {Buffer} from "node:buffer";
 import {createPublicationHandler} from "./publicationTransport.mjs";
+import {isPilotObjectPath} from "../schoolnet-pilot-family-download/familyDownload.mjs";
 const PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co",BUCKET="schoolnet-v2-pilot-private-pdf";
 const url=Deno.env.get("SUPABASE_URL")?.replace(/\/$/,"");
 const anon=Deno.env.get("SUPABASE_ANON_KEY"),secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -28,7 +29,7 @@ Deno.serve(createPublicationHandler({
  },
  async download(bucket:string,path:string){
   const c=config();
-  if(bucket!==BUCKET||path.length>400||! /^[a-f0-9/.-]+$/.test(path)||path.includes(".."))throw Error("UNAVAILABLE");
+  if(bucket!==BUCKET||!isPilotObjectPath(path))throw Error("UNAVAILABLE");
   return fetch(c.url+"/storage/v1/object/authenticated/"+BUCKET+"/"+path.split("/").map(encodeURIComponent).join("/"),{method:"GET",headers:{apikey:c.secret,Authorization:"Bearer "+c.secret,"Cache-Control":"no-cache"},redirect:"error",signal:AbortSignal.timeout(15000)});
  },
  async issueReceipt(session:SessionProof,p:Input,raw:string){
