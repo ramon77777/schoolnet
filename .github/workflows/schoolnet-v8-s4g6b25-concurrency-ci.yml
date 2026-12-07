@@ -7,6 +7,8 @@ on:
       - 'supabase/proposals/s4g6b25b_integrated_professional_pdf_CANDIDATE_ONLY.sql'
       - 'tests/s4g6b25/**'
       - 'tests/s4g6b26/**'
+      - 'tests/s4g6c2/**'
+      - 'supabase/proposals/s4g6c2a_publication_authorization_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26d_suggestion_rules_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26b_enrollment_bridge_CANDIDATE_ONLY.sql'
@@ -63,3 +65,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6b26/integrated-disposable.mjs
+
+      - name: C2A conditional publication authorization and immutable history (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c2/authorization-disposable.mjs

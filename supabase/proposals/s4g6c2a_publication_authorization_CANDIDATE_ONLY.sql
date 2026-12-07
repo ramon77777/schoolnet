@@ -99,7 +99,7 @@ BEGIN
  AND c.class_id='87c9efab-0a3d-4926-b713-cea0e35c0e32'::uuid AND c.period_id='1908827c-7349-442c-9ff8-8ff33835636e'::uuid
  AND c.student_id='3610b265-040c-48b8-8a52-15da7d2185be'::uuid
  AND actor IS DISTINCT FROM c.requester_id AND actor IS DISTINCT FROM c.approver_id
- FOR SHARE OF g,m,p,s;
+;
  IF result IS NULL THEN RAISE EXCEPTION 'S4G6C_MANDATE_DENIED' USING ERRCODE='42501';END IF;
  RETURN result;
 END $f$;
@@ -134,6 +134,18 @@ BEGIN
  PERFORM 1 FROM public.classes WHERE id=c.class_id FOR UPDATE;
  SELECT * INTO STRICT c FROM schoolnet_private.school_bulletin_v2_cases WHERE id=p_case FOR UPDATE;
  PERFORM schoolnet_private.s4g6b25_session(true);
+ -- Same class/case/source lock order as the existing professional workflow.
+ -- Cancellation does not depend on the academic sources being available.
+ IF p_action='authorize' THEN
+  PERFORM schoolnet_private.s4g6b25_lock_sources();
+ ELSE
+  BEGIN
+   LOCK TABLE public.profiles,public.schoolnet_school_memberships,public.schoolnet_schools IN SHARE MODE NOWAIT;
+  EXCEPTION WHEN lock_not_available THEN RAISE EXCEPTION 'S4G6C_MANDATE_BUSY' USING ERRCODE='PT409';END;
+ END IF;
+ BEGIN
+  LOCK TABLE schoolnet_private.school_bulletin_v2_publication_mandates IN SHARE MODE NOWAIT;
+ EXCEPTION WHEN lock_not_available THEN RAISE EXCEPTION 'S4G6C_MANDATE_BUSY' USING ERRCODE='PT409';END;
  mandate:=schoolnet_private.s4g6c_publication_mandate(p_case,'authorize_publication');
  SELECT * INTO last_event FROM schoolnet_private.school_bulletin_v2_publication_authorization_events WHERE case_id=p_case ORDER BY sequence_no DESC LIMIT 1;
  SELECT * INTO previous_request FROM schoolnet_private.school_bulletin_v2_publication_authorization_events WHERE case_id=p_case AND idempotency_key=p_key;
@@ -141,7 +153,7 @@ BEGIN
   IF previous_request.actor_id IS DISTINCT FROM actor OR previous_request.mandate_id IS DISTINCT FROM mandate
   OR previous_request.id IS DISTINCT FROM last_event.id OR previous_request.case_version IS DISTINCT FROM p_version
   OR previous_request.pdf_sha256 IS DISTINCT FROM p_sha OR previous_request.previous_event_id IS DISTINCT FROM p_expected_event
-  OR previous_request.reason IS DISTINCT FROM reason OR previous_request.action IS DISTINCT FROM CASE WHEN p_action='authorize' THEN 'authorized_pending_checks' ELSE 'authorization_cancelled' END
+  OR previous_request.reason IS DISTINCT FROM reason OR previous_request.action IS DISTINCT FROM (CASE WHEN p_action='authorize' THEN 'authorized_pending_checks' ELSE 'authorization_cancelled' END)
   THEN RAISE EXCEPTION 'S4G6C_REPLAY_CONFLICT' USING ERRCODE='PT409';END IF;
   replay:=true;
  ELSIF last_event.id IS DISTINCT FROM p_expected_event THEN
@@ -152,7 +164,6 @@ BEGIN
   OR c.requester_id IS NULL OR c.approver_id IS NULL OR c.requester_id=c.approver_id
   OR (NOT replay AND last_event.action='authorized_pending_checks' AND last_event.case_version=c.row_version)
   THEN RAISE EXCEPTION 'S4G6C_VERSION_OR_STATE' USING ERRCODE='PT409';END IF;
-  PERFORM schoolnet_private.s4g6b25_lock_sources();
   IF NOT EXISTS(SELECT 1 FROM public.schoolnet_schools sc JOIN public.classes cl ON cl.school_id=sc.id
    JOIN schoolnet_private.school_grading_periods gp ON gp.school_id=sc.id AND gp.school_year_id=cl.school_year_id
    WHERE sc.id=c.school_id AND sc.code='SCH-000001' AND sc.name='Collège Test Code Auto' AND sc.status='active'
@@ -213,6 +224,8 @@ BEGIN
    RETURNING * INTO recorded;
   END IF;
  END IF;
+ PERFORM schoolnet_private.s4g6b25_session(false);
+ IF schoolnet_private.s4g6c_publication_mandate(p_case,'authorize_publication') IS DISTINCT FROM mandate THEN RAISE EXCEPTION 'S4G6C_MANDATE_DENIED' USING ERRCODE='42501';END IF;
  -- The recorded action is not a capability token and never exposes a file path.
  RETURN jsonb_build_object('eventId',recorded.id,'caseId',c.id,'caseVersion',recorded.case_version,'documentRevision',recorded.document_revision,
  'status',recorded.action,'sha256',recorded.pdf_sha256,'replayed',replay,'publicationEnabled',false);
