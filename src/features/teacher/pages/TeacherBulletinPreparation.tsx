@@ -62,6 +62,6 @@ function Workspace(){
     {scope&&mandate&&<CoordinationDraftPanel key={mandate.id+"|"+scope.periodId+"|"+revision} scope={scope} teacher/>}
    </>}
   </section>
-  <p className="text-xs text-slate-500">Les appréciations V2 restent distinctes des bulletins V1. Le dossier pilote peut être soumis et révisé selon les habilitations. Le visa, le PDF et la diffusion restent désactivés.</p>
+  <p className="text-xs text-slate-500">Les appréciations V2 sont distinctes des anciens bulletins. Le professeur principal prépare et transmet le bulletin. Le responsable approuve, génère le PDF et enregistre le visa administratif. La mise à disposition aux familles n’est pas encore activée.</p>
  </main>;
 }

@@ -455,3 +455,24 @@ test("B2.6 integrated class orchestration: comments, visas, council, submission,
  assert.deepEqual(history,[{revision:1,hash:hash("R1")},{revision:2,hash:hash("R2")}]);
  // This is an orchestration test with synthetic I/O and PDF manifests, not actual RPC/Storage traffic.
 });
+
+test("S4-G.6-C1 preparation verifies four current proofs but never enables family publication",async()=>{
+ const {publicationPreparation}=await import("../src/features/official-documents/lib/hostedPublicationPreparationModel.ts");
+ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+ const scope={schoolId:id(1),schoolYearId:id(2),classId:id(3),periodId:id(4)},studentId=id(5),caseId=id(6),digest="a".repeat(64);
+ const p={caseRead:{...scope,studentId,canDecide:true,case:{caseId,state:"approved",version:11,documentRevision:3}},professional:{...scope,studentId,caseId,version:11,documentRevision:3,caseState:"approved",state:"ready",digest,frozenDigest:digest,frozenProfessional:true,frozenDetails:{pilotOnly:true}},pdf:{caseId,version:11,documentRevision:3,state:"approved",sourceReady:true,canPreview:true,canVisa:false,visaAt:"2026-12-07T12:00:00Z",pdf:{sha256:"b".repeat(64),bytes:30901,objectValid:true}},live:null};
+ const read=x=>publicationPreparation(scope,studentId,x);
+ assert.equal(read(p).documentChecked,true);assert.equal(read(p).publicationEnabled,false);assert.equal(read(p).checks.filter(x=>x.status==="verified").length,4);
+ for(const invalid of [null,{...p,caseRead:{...p.caseRead,canDecide:false}},{...p,caseRead:{...p.caseRead,studentId:id(7)}},{...p,professional:{...p.professional,version:10}},{...p,professional:{...p.professional,digest:"c".repeat(64)}},{...p,pdf:{...p.pdf,documentRevision:2}},{...p,pdf:{...p.pdf,pdf:{...p.pdf.pdf,objectValid:false}}},{...p,pdf:{...p.pdf,visaAt:null,canVisa:true}}]){
+  const r=read(invalid);assert.equal(r.documentChecked,false);assert.equal(r.publicationEnabled,false);
+ }
+ assert.equal(read({...p,pdf:null}).checks[2].status,"unverified");
+ assert.equal(read({...p,pdf:{...p.pdf,visaAt:null,canVisa:true}}).checks[3].status,"missing");
+ const ui=readFileSync("src/features/official-documents/components/HostedPublicationPreparationPanel.tsx","utf8");
+ assert.match(ui,/readProductionProof\(scope,student.studentId,"visa"\)/);
+ assert.doesNotMatch(ui,/actProduction\(|performHostedPdf\(|\.rpc\(|\.functions\.invoke\(|\.storage\.|publication_executed|publication_authorized/);
+ assert.match(ui,/Accès des familles fermé/);
+ const batch=readFileSync("src/features/official-documents/components/HostedBatchProductionPanel.tsx","utf8");
+ assert.match(batch,/Enregistrer le visa administratif/);
+ assert.match(batch,/Visa administratif enregistré/);
+});
