@@ -94,7 +94,7 @@ DECLARE actor uuid:=auth.uid(); c schoolnet_private.school_bulletin_v2_cases%ROW
  approve boolean:=false; authorize boolean:=false; request boolean:=false; withdraw boolean:=false;
 BEGIN
  PERFORM schoolnet_private.s4g6b25_session(false);
- SELECT * INTO c FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.school_id='815e981c-b28a-4007-8f1a-7c5d53b7923e'::uuid AND c.school_year_id='9583e1c8-528e-42f8-ac43-197da5a988d0'::uuid AND c.class_id='87c9efab-0a3d-4926-b713-cea0e35c0e32'::uuid AND c.period_id='1908827c-7349-442c-9ff8-8ff33835636e'::uuid AND c.student_id='3610b265-040c-48b8-8a52-15da7d2185be'::uuid;
+ SELECT * INTO c FROM schoolnet_private.school_bulletin_v2_cases x WHERE x.school_id='815e981c-b28a-4007-8f1a-7c5d53b7923e'::uuid AND x.school_year_id='9583e1c8-528e-42f8-ac43-197da5a988d0'::uuid AND x.class_id='87c9efab-0a3d-4926-b713-cea0e35c0e32'::uuid AND x.period_id='1908827c-7349-442c-9ff8-8ff33835636e'::uuid AND x.student_id='3610b265-040c-48b8-8a52-15da7d2185be'::uuid;
  IF NOT FOUND THEN RETURN jsonb_build_object('available',false);END IF;
  IF actor='616cd60a-5d06-4451-8e85-9fcc583f2774'::uuid THEN
   PERFORM schoolnet_private.s4g6a_scope(c.school_id,c.period_id,c.class_id,c.student_id);
@@ -117,7 +117,7 @@ BEGIN
  PERFORM schoolnet_private.s4g6b25_session(false);
  RETURN jsonb_build_object('available',true,'caseId',c.id,'version',c.row_version,'revision',c.document_revision,'state',c.state,
  'schoolName','Collège Test Code Auto','schoolYear','2026-2027','className','6e A','periodName','Premier trimestre','specimen',true,
- 'capabilities',jsonb_build_object('authorize',authorize,'request',request,'finalize',approve AND c.approver_id=actor,'withdraw',withdraw),
+ 'capabilities',jsonb_build_object('authorize',authorize,'request',request,'finalize',coalesce(approve AND c.approver_id=actor,false),'withdraw',withdraw),
  'document',CASE WHEN a.id IS NULL THEN NULL ELSE jsonb_build_object('sha256',a.pdf_sha256,'bytes',a.bytes) END,
  'authorization',CASE WHEN au.id IS NULL THEN NULL ELSE jsonb_build_object('eventId',au.id,'status',au.action,'version',au.case_version,'revision',au.document_revision,'sha256',au.pdf_sha256) END,
  'request',CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('requestId',r.id,'expiresAt',r.expires_at,'current',r.expires_at>clock_timestamp() AND schoolnet_private.s4g6c_mandate_effective(r.publisher_mandate_id,c.id,r.publisher_id,'execute_publication')) END,
@@ -208,8 +208,8 @@ BEGIN
  WHERE s.id=p_session AND s.user_id=p_actor AND (s.not_after IS NULL OR s.not_after>stamped)
  AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<stamped);
  IF deadline IS NULL OR deadline<=stamped THEN RAISE EXCEPTION 'S4G6C_RECEIPT_DENIED' USING ERRCODE='42501';END IF;
- SELECT * INTO c FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.id=p_case AND c.school_id='815e981c-b28a-4007-8f1a-7c5d53b7923e'::uuid AND c.school_year_id='9583e1c8-528e-42f8-ac43-197da5a988d0'::uuid AND c.class_id='87c9efab-0a3d-4926-b713-cea0e35c0e32'::uuid AND c.period_id='1908827c-7349-442c-9ff8-8ff33835636e'::uuid AND c.student_id='3610b265-040c-48b8-8a52-15da7d2185be'::uuid
- AND c.approver_id=p_actor AND c.state='approved' AND c.row_version=p_version;
+ SELECT * INTO c FROM schoolnet_private.school_bulletin_v2_cases x WHERE x.id=p_case AND x.school_id='815e981c-b28a-4007-8f1a-7c5d53b7923e'::uuid AND x.school_year_id='9583e1c8-528e-42f8-ac43-197da5a988d0'::uuid AND x.class_id='87c9efab-0a3d-4926-b713-cea0e35c0e32'::uuid AND x.period_id='1908827c-7349-442c-9ff8-8ff33835636e'::uuid AND x.student_id='3610b265-040c-48b8-8a52-15da7d2185be'::uuid
+ AND x.approver_id=p_actor AND x.state='approved' AND x.row_version=p_version;
  IF NOT FOUND THEN RAISE EXCEPTION 'S4G6C_RECEIPT_DENIED' USING ERRCODE='42501';END IF;
  SELECT * INTO r FROM schoolnet_private.school_bulletin_v2_publication_requests WHERE id=p_request AND case_id=c.id AND case_version=p_version AND pdf_sha256=p_sha AND expires_at>stamped;
  IF NOT FOUND THEN RAISE EXCEPTION 'S4G6C_RECEIPT_DENIED' USING ERRCODE='42501';END IF;
