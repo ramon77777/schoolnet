@@ -1,5 +1,6 @@
 import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
 import HostedBatchDraftPanel from "./HostedBatchDraftPanel";
+import HostedBatchReviewPanel from "./HostedBatchReviewPanel";
 import HostedSubjectVisaPanel from "./HostedSubjectVisaPanel";
 import {isHostedPilot} from "../lib/pedagogicalBulletinPilotApi";
 import {useEffect,useState} from "react";
@@ -64,17 +65,19 @@ export function DraftEditor({scope,studentId,subjectId,onSaved,suggestionScore=n
 }
 
 export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:string}){
+ return <ScopedSubjectDraftPanel key={[scope.schoolId,scope.schoolYearId,scope.classId,scope.periodId,subjectId].join("|")} scope={scope} subjectId={subjectId}/>;
+}
+function ScopedSubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:string}){
  const [data,setData]=useState<TeacherOfficialSubjectAverages|null>(null);
  const [error,setError]=useState("");
  const [choice,setChoice]=useState("");
  const [revision,setRevision]=useState(0);
  const [draftRevision,setDraftRevision]=useState(0);
- const [mode,setMode]=useState<"individual"|"class">("individual");
+ const [mode,setMode]=useState<"individual"|"class"|"visa">("individual");
  const [batchBusy,setBatchBusy]=useState(false);
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
-  setData(null);setError("");setBatchBusy(false);
   void readSubjectRoster({schoolId,schoolYearId,classId,periodId},subjectId).then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(errorText(e));});
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,subjectId,revision]);
@@ -82,15 +85,16 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
  const selected=current?.students.find(r=>r.studentId===choice)??(current?.students.length===1?current.students[0]:undefined);
  const batchAvailable=!!current?.students.some(s=>isHostedPilot(scope,s.studentId));
  const classMode=batchAvailable&&mode==="class";
- function switchMode(next:"individual"|"class"){
+ const visaMode=batchAvailable&&mode==="visa";
+ function switchMode(next:"individual"|"class"|"visa"){
   if(batchBusy||next===mode)return;
   if(window.confirm("Changer de vue ? Les saisies non enregistrées de la vue actuelle seront abandonnées."))setMode(next);
  }
  return <div className="space-y-4">
   <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Élèves de ma matière</h3><button type="button" className="sn-btn-ghost" disabled={batchBusy} onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser les résultats</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!current?<p role="status">Chargement…</p>:<>
-   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" aria-pressed={!classMode} disabled={batchBusy} className={!classMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("individual")}>Dossier individuel</button><button type="button" aria-pressed={classMode} disabled={batchBusy} className={classMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("class")}>Appréciations par classe</button></div>}
-   {classMode?<HostedBatchDraftPanel key={[schoolId,schoolYearId,classId,periodId,subjectId,revision].join("|")} scope={scope} subjectId={subjectId} roster={current} onSaved={()=>setDraftRevision(n=>n+1)} onBusy={setBatchBusy}/>:<>
+   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" aria-pressed={!classMode&&!visaMode} disabled={batchBusy} className={!classMode&&!visaMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("individual")}>Dossier individuel</button><button type="button" aria-pressed={classMode} disabled={batchBusy} className={classMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("class")}>Appréciations par classe</button><button type="button" aria-pressed={visaMode} disabled={batchBusy} className={visaMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("visa")}>Visas par matière</button></div>}
+   {classMode?<HostedBatchDraftPanel key={[schoolId,schoolYearId,classId,periodId,subjectId,revision].join("|")} scope={scope} subjectId={subjectId} roster={current} onSaved={()=>setDraftRevision(n=>n+1)} onBusy={setBatchBusy}/>:visaMode?<HostedBatchReviewPanel key={"visa|"+revision} scope={scope} students={current.students} subjectId={subjectId} kind="visa" onBusy={setBatchBusy}/>:<>
    <label className="block space-y-1 text-sm font-semibold">Élève
     <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
      <option value="">Sélectionner un élève ({current.students.length})</option>{current.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
@@ -106,26 +110,34 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
 }
 
 export function CoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:boolean}){
+ return <ScopedCoordinationDraftPanel key={[scope.schoolId,scope.schoolYearId,scope.classId,scope.periodId,teacher].join("|")} scope={scope} teacher={teacher}/>;
+}
+function ScopedCoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:boolean}){
  const [data,setData]=useState<DraftRoster|null>(null);
  const [error,setError]=useState("");
  const [choice,setChoice]=useState("");
  const [revision,setRevision]=useState(0);
+ const [classMode,setClassMode]=useState(false),[batchBusy,setBatchBusy]=useState(false);
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
   void readCoordinationRoster({schoolId,schoolYearId,classId,periodId}).then(r=>{if(active){if(teacher&&!r.canEditGeneral){setError("Mandat de professeur principal indisponible.");return;}setData(r);}}).catch(e=>{if(active)setError(errorText(e));});
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,revision,teacher]);
+ const batchAvailable=!!data?.students.some(s=>isHostedPilot(scope,s.studentId));
  const selected=data?.students.find(r=>r.studentId===choice)??(data?.students.length===1?data.students[0]:undefined);
  return <div className="space-y-4">
-  <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Dossier pédagogique individuel</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser</button></div>
+  <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Dossier pédagogique individuel</h3><button type="button" className="sn-btn-ghost" disabled={batchBusy} onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser</button></div>
   {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement des élèves…</p>:<>
+   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" className={!classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>{if(classMode&&window.confirm("Abandonner les saisies non enregistrées ?"))setClassMode(false);}}>Dossier individuel</button><button type="button" className={classMode?"sn-btn-primary":"sn-btn-ghost"} disabled={batchBusy} onClick={()=>{if(!classMode&&window.confirm("Abandonner les saisies individuelles non enregistrées ?"))setClassMode(true);}}>Conseil par classe</button></div>}
+   {classMode&&batchAvailable?<HostedBatchReviewPanel key={"council|"+revision} scope={scope} students={data.students} kind={teacher?"council-propose":"council-confirm"} onBusy={setBatchBusy}/>:<>
    <label className="block space-y-1 text-sm font-semibold">Élève
     <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
      <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
     </select>
    </label>
    {selected&&<CoordinationDetail key={selected.studentId+"|"+revision} scope={scope} studentId={selected.studentId} teacher={teacher}/>}
+   </>}
   </>}
  </div>;
 }

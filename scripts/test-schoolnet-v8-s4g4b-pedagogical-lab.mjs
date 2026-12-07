@@ -234,3 +234,43 @@ test("B2.6 batch drafts: existing comments protected, source drift and bounded e
  assert.ok(ui.includes("if(current.draft)"));assert.ok(ui.includes("window.confirm"));
  assert.doesNotMatch(ui,/actPilot\(|submitHostedProfessional\(|visa_action|\.publish\(/);
 });
+
+test("B2.6 reviewed batch: mixed students, changed proof, unconfirmed write, no implicit retry",async()=>{
+ const {executeReviewedBatch,reviewPlan,emptyDecision}=await import("../src/features/official-documents/lib/hostedBatchReviewModel.ts");
+ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+ const proof={kind:"visa",row:{subjectId:id(99),subjectName:"Français",teachers:["QA"],state:"ready",visaState:"pending",visaAt:null,averageOn20:14,coefficient:2,appreciation:"Test",expectedDigest:"a".repeat(64),lastEventId:null,canSign:true,canRevoke:false}};
+ const rows=[1,2,3,4].map(n=>({studentId:id(n),studentName:"QA "+n,proof,form:emptyDecision(),selected:n!==4,outcome:"review"}));
+ assert.equal(reviewPlan(rows,"visa","").length,3);
+ assert.deepEqual(reviewPlan([rows[0],rows[0]],"visa",""),[]);
+ const seen=[],outcomes=[];
+ const result=await executeReviewedBatch(reviewPlan(rows,"visa",""),"visa","",{
+  stopped:()=>false,read:async row=>row.studentId===id(2)?{...proof,row:{...proof.row,expectedDigest:"b".repeat(64)}}:proof,
+  write:async row=>{seen.push(row.studentId);if(row.studentId===id(3))throw Error("unconfirmed");},
+  result:(row,status)=>outcomes.push([row.studentId,status])
+ });
+ assert.deepEqual(seen,[id(1),id(3)]);assert.deepEqual(outcomes,[[id(1),"saved"],[id(2),"changed"],[id(3),"unconfirmed"]]);
+ assert.deepEqual(result,{saved:1,changed:1,unconfirmed:1,remaining:0});
+ let writes=0,stop=false;
+ const halted=await executeReviewedBatch(reviewPlan(rows,"visa",""),"visa","",{stopped:()=>stop,read:async()=>{stop=true;return proof;},write:async()=>{writes++;},result:()=>{}});
+ assert.equal(writes,0);assert.equal(halted.remaining,3);
+});
+test("B2.6 council batches require individual explicit decisions and identical proof",async()=>{
+ const {canReview,reviewPlan,sameReviewProof,proposedDecision,emptyDecision}=await import("../src/features/official-documents/lib/hostedBatchReviewModel.ts");
+ const id="00000000-0000-4000-8000-000000000001";
+ const view={canPropose:true,canConfirm:false,expectedDigest:"a".repeat(64),eventId:null,state:"none",sourceState:"ready",decision:null};
+ const proof={kind:"council",view,average:14};
+ const row={studentId:id,studentName:"QA",proof,form:emptyDecision(),selected:true,outcome:"review"};
+ assert.equal(canReview(row,"council-propose","2026-12-07"),false);
+ const form={appreciation:"Bon trimestre",distinction:"honor_roll",workSanction:"none",attendanceSanction:"none"};
+ assert.equal(canReview({...row,form},"council-propose","2026-12-07"),true);
+ assert.equal(proposedDecision(form,"2026-12-07").reference,"AUTO");
+ assert.equal(proposedDecision({...form,attendanceSanction:""},"2026-12-07"),null);
+ assert.equal(proposedDecision(form,"2026-02-30"),null);
+ assert.equal(sameReviewProof(proof,{...proof,view:{...view,expectedDigest:"b".repeat(64)}},"council-propose"),false);
+ assert.deepEqual(reviewPlan([{...row,form},{...row,selected:true}],"council-propose","2026-12-07"),[]);
+ const ui=readFileSync("src/features/official-documents/components/HostedBatchReviewPanel.tsx","utf8");
+ assert.ok(ui.includes("students.filter(s=>isHostedPilot(scope,s.studentId))"));
+ assert.ok(ui.includes("actHostedSubjectVisa(scope,row.studentId,subjectId,proof.row"));
+ assert.ok(ui.includes('actHostedCouncil(scope,row.studentId,proof.view,"confirmed",null,null)'));
+ assert.doesNotMatch(ui,/submitHostedProfessional|actPilot\(|\.publish\(/);
+});
