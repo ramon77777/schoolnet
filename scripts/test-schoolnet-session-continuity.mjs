@@ -83,3 +83,9 @@ test("provider and routes keep verification and intentional account/role reset w
   assert.match(s,/outcome,selected:false,[^\n]*proof:null/);
  }
 });
+
+test("a failed real login cannot fall back to an earlier demo on a later null session",async()=>{
+ const h=harness(),d={id:"demo",role:"teacher",isDemo:true};h.setDemo(d);h.c.initial(null);
+ h.c.event("SIGNED_IN",session());await wait();h.requests.at(-1).reject(Error("profile denied"));await wait();
+ h.c.event("SIGNED_IN",null);assert.deepEqual(h.states.at(-1),{user:null,loading:false});h.c.dispose();
+});

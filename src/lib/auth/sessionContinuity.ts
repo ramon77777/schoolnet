@@ -53,6 +53,7 @@ export function createSessionContinuity<S extends SessionIdentity>(options: Opti
       return;
     }
     const id = session.user.id;
+    options.clearDemo(); // A real session supersedes any locally selected demo.
     const sameVerifiedAccount = !!current.user && !current.user.isDemo && current.user.id === id;
     if (!sameVerifiedAccount) publish(null, true);
     // For a verified, unchanged account keep the mounted route while the
@@ -65,7 +66,6 @@ export function createSessionContinuity<S extends SessionIdentity>(options: Opti
           const verified = await options.verify(session);
           if (disposed || generation !== request) return;
           if (verified.id !== id || verified.isDemo) throw Error("Invalid verified account");
-          options.clearDemo();
           publish(verified, false);
         } catch (error) {
           if (disposed || generation !== request) return;
