@@ -67,10 +67,12 @@ test("B2.6 hosted-contract HTTP on real local Auth, prior identity and council S
  const [admin,teacher,student,other]=await Promise.all([user(),user(),user(),user()]);
  const school=randomUUID(),year=randomUUID(),period=randomUUID(),klass=randomUUID(),oldYear=randomUUID(),oldClass=randomUUID(),adminMember=randomUUID(),teacherMember=randomUUID(),studentMember=randomUUID(),subject=randomUUID(),assignment=randomUUID(),mandate=randomUUID(),curriculum=randomUUID(),policyId=randomUUID(),snap=randomUUID(),caseId=randomUUID(),draft=randomUUID();
  const replace=new Map([
- ["815e981c-b28a-4007-8f1a-7c5d53b7923e",school],["9583e1c8-528e-42f8-ac43-197da5a988d0",year],["1908827c-7349-442c-9ff8-8ff33835636e",period],["87c9efab-0a3d-4926-b713-cea0e35c0e32",klass],["3610b265-040c-48b8-8a52-15da7d2185be",student.id],["616cd60a-5d06-4451-8e85-9fcc583f2774",admin.id],["d93e36b4-c161-4855-a825-8978ecd7b744",teacher.id],["09b47a6f-388b-4392-9f1c-6951f59a5f90",adminMember],["f1e17723-8b9f-464a-8b62-7d16fb7e948c",teacherMember],["b1b1bf50-7a05-4d24-b0f6-296d603703f8",subject],["4fd42dc1-7cfd-4a80-b20c-4b673a2dcf7d",randomUUID()]
+ ["815e981c-b28a-4007-8f1a-7c5d53b7923e",school],["9583e1c8-528e-42f8-ac43-197da5a988d0",year],["1908827c-7349-442c-9ff8-8ff33835636e",period],["87c9efab-0a3d-4926-b713-cea0e35c0e32",klass],["3610b265-040c-48b8-8a52-15da7d2185be",student.id],["616cd60a-5d06-4451-8e85-9fcc583f2774",admin.id],["d93e36b4-c161-4855-a825-8978ecd7b744",teacher.id],[fn(old,"schoolnet_private.s4g4b_has_grant").match(/p_cap='decide' AND m\.id='([^']+)'::uuid/)[1],adminMember],[fn(old,"schoolnet_private.s4g4b_has_grant").match(/p_cap='submit' AND m\.id='([^']+)'::uuid/)[1],teacherMember],["b1b1bf50-7a05-4d24-b0f6-296d603703f8",subject],["4fd42dc1-7cfd-4a80-b20c-4b673a2dcf7d",randomUUID()]
  ]);
  // Adapt literals only in prior bounded SQL, not in the three candidates.
  const local=s=>{for(const [a,b] of replace)s=s.replaceAll(a,b);return s.replaceAll("Collège Test Code Auto","Collège QA isolé").replaceAll("SCH-000001","QA-LOCAL");};
+ const localGrant=local(fn(old,"schoolnet_private.s4g4b_has_grant"));
+ assert.ok(localGrant.includes("m.id="+q(adminMember)+"::uuid")&&localGrant.includes("m.id="+q(teacherMember)+"::uuid"),"Fixture grant references must match the adapted original guard");
  db(read("tests/s4c3c35-supabase-ci/fixtures/official-averages-auth-schema.sql"));
  db(read("tests/s4g4b/disposable-fixture-extension.sql")+`
  ALTER TABLE public.schoolnet_schools ADD COLUMN code text;
