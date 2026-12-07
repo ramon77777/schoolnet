@@ -6,6 +6,8 @@ on:
     paths:
       - 'supabase/proposals/s4g6b25b_integrated_professional_pdf_CANDIDATE_ONLY.sql'
       - 'tests/s4g6b25/**'
+      - 'tests/s4g6b26/**'
+      - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
       - '.github/workflows/schoolnet-v8-s4g6b25-concurrency-ci.yml'
   workflow_dispatch:
 permissions:
@@ -39,3 +41,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node --test tests/s4g6b25/source-barrier-disposable.mjs
+
+      - name: Automatic internal reference wrappers (synthetic existing RPCs)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/auto-reference-disposable.mjs
