@@ -9,6 +9,7 @@ on:
       - 'tests/s4g6b26/**'
       - 'tests/s4g6c2/**'
       - 'supabase/proposals/s4g6c2a_publication_authorization_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6c2b_publication_final_check_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26d_suggestion_rules_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26b_enrollment_bridge_CANDIDATE_ONLY.sql'
@@ -70,3 +71,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6c2/authorization-disposable.mjs
+
+      - name: C2B publication request and original approved-source final check (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c2/final-check-disposable.mjs
