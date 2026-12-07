@@ -4,7 +4,7 @@ import {formatDraftScore,type DraftScope} from "../lib/pedagogicalBulletinDraftM
 import {type TeacherOfficialSubjectAverages} from "@/features/teacher/lib/teacherOfficialAveragesModel";
 import {BATCH_DRAFT_LIMIT,makeBatchDraftRow,planBatchDrafts,sameBatchSource,type BatchDraftRow} from "../lib/hostedBatchDraftModel";
 const labels:Record<BatchDraftRow["status"],string>={eligible:"À compléter",existing:"Déjà renseignée",incomplete:"Résultats incomplets",unavailable:"Lecture non confirmée",saved:"Enregistrée",changed:"Source modifiée",unconfirmed:"À revérifier"};
-export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved}:{scope:DraftScope;subjectId:string;roster:TeacherOfficialSubjectAverages;onSaved:()=>void}){
+export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved,onBusy}:{scope:DraftScope;subjectId:string;roster:TeacherOfficialSubjectAverages;onSaved:()=>void;onBusy:(busy:boolean)=>void}){
  const [rows,setRows]=useState<BatchDraftRow[]>([]);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[page,setPage]=useState(0);
  const active=useRef(true),running=useRef(false),stop=useRef(false);
@@ -15,7 +15,7 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved}:{
  async function load(nextPage:number){
   if(running.current)return;
   if(rows.some(r=>r.selected)&&!window.confirm("Abandonner la sélection non enregistrée ?"))return;
-  running.current=true;stop.current=false;setBusy(true);setMessage("");setRows([]);setPage(nextPage);
+  running.current=true;stop.current=false;setBusy(true);onBusy(true);setMessage("");setRows([]);setPage(nextPage);
   const chunk=roster.students.slice(nextPage*BATCH_DRAFT_LIMIT,(nextPage+1)*BATCH_DRAFT_LIMIT);
   const result:BatchDraftRow[]=[];
   try{
@@ -26,11 +26,11 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved}:{
     catch{result.push(makeBatchDraftRow(student,null,true));}
    }
    if(active.current){setRows(result);setMessage(stop.current?"Lecture interrompue. Actualisez avant de continuer.":"Vérifiez les suggestions, sélectionnez les lignes à enregistrer.");}
-  }finally{running.current=false;if(active.current)setBusy(false);}
+  }finally{running.current=false;if(active.current){setBusy(false);onBusy(false);}}
  }
  async function save(){
   if(running.current||!planned.length||!window.confirm("Enregistrer les "+planned.length+" appréciation(s) sélectionnée(s) comme brouillons privés ? Aucune note, aucun visa ni bulletin ne sera validé."))return;
-  running.current=true;stop.current=false;setBusy(true);setMessage("");
+  running.current=true;stop.current=false;setBusy(true);onBusy(true);setMessage("");
   let saved=0,unconfirmed=0,changed=0;
   try{
    const fresh=await readSubjectRoster(scope,subjectId);
@@ -53,7 +53,7 @@ export default function HostedBatchDraftPanel({scope,subjectId,roster,onSaved}:{
     if(saved>0||unconfirmed>0)onSaved();
    }
   }catch{if(active.current)setMessage("Résultats non confirmés. Actualisez avant toute nouvelle tentative.");}
-  finally{running.current=false;if(active.current)setBusy(false);}
+  finally{running.current=false;if(active.current){setBusy(false);onBusy(false);}}
  }
  const pages=Math.ceil(roster.students.length/BATCH_DRAFT_LIMIT);
  return <section className="rounded-xl border border-indigo-200 bg-white p-4 space-y-3">

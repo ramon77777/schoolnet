@@ -69,25 +69,37 @@ export function SubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:
  const [choice,setChoice]=useState("");
  const [revision,setRevision]=useState(0);
  const [draftRevision,setDraftRevision]=useState(0);
+ const [mode,setMode]=useState<"individual"|"class">("individual");
+ const [batchBusy,setBatchBusy]=useState(false);
  const {schoolId,schoolYearId,classId,periodId}=scope;
  useEffect(()=>{
   let active=true;
+  setData(null);setError("");setBatchBusy(false);
   void readSubjectRoster({schoolId,schoolYearId,classId,periodId},subjectId).then(r=>{if(active)setData(r);}).catch(e=>{if(active)setError(errorText(e));});
   return()=>{active=false;};
  },[schoolId,schoolYearId,classId,periodId,subjectId,revision]);
- const selected=data?.students.find(r=>r.studentId===choice)??(data?.students.length===1?data.students[0]:undefined);
+ const current=data&&data.schoolId===schoolId&&data.schoolYearId===schoolYearId&&data.classId===classId&&data.periodId===periodId&&data.subjectId===subjectId?data:null;
+ const selected=current?.students.find(r=>r.studentId===choice)??(current?.students.length===1?current.students[0]:undefined);
+ const batchAvailable=!!current?.students.some(s=>isHostedPilot(scope,s.studentId));
+ const classMode=batchAvailable&&mode==="class";
+ function switchMode(next:"individual"|"class"){
+  if(batchBusy||next===mode)return;
+  if(window.confirm("Changer de vue ? Les saisies non enregistrées de la vue actuelle seront abandonnées."))setMode(next);
+ }
  return <div className="space-y-4">
-  <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Élèves de ma matière</h3><button type="button" className="sn-btn-ghost" onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser les résultats</button></div>
-  {error?<p role="alert" className="text-red-700">{error}</p>:!data?<p role="status">Chargement…</p>:<>
-   {data.students.some(s=>isHostedPilot(scope,s.studentId))&&<HostedBatchDraftPanel key={[schoolId,schoolYearId,classId,periodId,subjectId,revision].join("|")} scope={scope} subjectId={subjectId} roster={data} onSaved={()=>setDraftRevision(n=>n+1)}/>}
+  <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">Élèves de ma matière</h3><button type="button" className="sn-btn-ghost" disabled={batchBusy} onClick={()=>{setData(null);setError("");setRevision(n=>n+1);}}>Actualiser les résultats</button></div>
+  {error?<p role="alert" className="text-red-700">{error}</p>:!current?<p role="status">Chargement…</p>:<>
+   {batchAvailable&&<div className="flex flex-wrap gap-2"><button type="button" aria-pressed={!classMode} disabled={batchBusy} className={!classMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("individual")}>Dossier individuel</button><button type="button" aria-pressed={classMode} disabled={batchBusy} className={classMode?"sn-btn-primary":"sn-btn-ghost"} onClick={()=>switchMode("class")}>Appréciations par classe</button></div>}
+   {classMode?<HostedBatchDraftPanel key={[schoolId,schoolYearId,classId,periodId,subjectId,revision].join("|")} scope={scope} subjectId={subjectId} roster={current} onSaved={()=>setDraftRevision(n=>n+1)} onBusy={setBatchBusy}/>:<>
    <label className="block space-y-1 text-sm font-semibold">Élève
     <select className="sn-input w-full" value={selected?.studentId??""} onChange={e=>setChoice(e.target.value)}>
-     <option value="">Sélectionner un élève ({data.students.length})</option>{data.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
+     <option value="">Sélectionner un élève ({current.students.length})</option>{current.students.map(s=><option key={s.studentId} value={s.studentId}>{s.studentName}</option>)}
     </select>
    </label>
    {selected&&<>
     <p className="rounded-lg bg-slate-50 p-3 text-sm">Moyenne de mes évaluations : <strong>{formatDraftScore(selected.averageOn20)} / 20</strong> · {selected.publishedAssessments}/{selected.includedAssessments} évaluations renseignées.</p>
     <DraftEditor key={selected.studentId+"|"+revision+"|"+draftRevision} scope={scope} studentId={selected.studentId} subjectId={subjectId} suggestionScore={selected.includedAssessments>0&&selected.publishedAssessments===selected.includedAssessments?selected.averageOn20:null}/>
+   </>}
    </>}
   </>}
  </div>;
