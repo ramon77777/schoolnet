@@ -1,0 +1,18 @@
+# SCHOOLNET V8 — B2.6 : installation coordonnée (07/12/2026)
+
+## Autorisation et exécution
+GO explicite du propriétaire. Source exacte d0bf626e5fdbd755fb8b8469263ddb305f044754, PR #82 brouillon, non fusionnée. Cinq CI réussies : UI 47824710189, concurrence et intégration 47824710158, moyennes 47824710243, HTTP Auth local 47824710288, Edge 47824710169.
+Migration enregistrée sur le principal : 20261207125821_schoolnet_v8_s4g6b26_automation, apply_migration success=true. Fichier archivé avec le timestamp effectivement enregistré par Supabase. Reconstitution déterministe des trois blobs exacts :
+- s4g6b26a_auto_references : 4e77ca4f3530d7a0812baaf6fb713a1c82ff51af
+- s4g6b26b_enrollment_bridge : ba004214e86892f5fa88ee722146e41b221cbda2
+- s4g6b26d_suggestion_rules : 9699c97b02cdd9ae1a44793d496d05d060cc78fc
+Corps réunis dans une transaction BEGIN/COMMIT, seuls les délimiteurs de transaction individuels retirés, en-tête ajouté. Aucun changement de logique métier. 20131 caractères. Aucun script d'essai, création d'inscription, événement d'identité, de conseil ou de bulletin dans la migration.
+
+## Postflight réel
+19/19 ensembles counts+MD5 identiques avant/après : notes, présences/justifications/séances, profils, années, liens de classe, memberships/affectations V2, inscriptions et événements, dossier V2, snapshots, PDF, visas administratifs, visas matière, conseil, identité, métadonnées Storage. Compteur inscription = 2 inchangé. Dossier R2 v7 approuvé, 2 snapshots/PDF/visas, 2 objets PDF privés, 26 objets Storage. Aucune lecture ni comparaison des octets des fichiers Storage à cette étape.
+7 fonctions présentes : 4 publiques invoker avec search_path=pg_catalog, 2 privées definer avec gardes/session/périmètre et search_path verrouillé, validateur privé invoker sans EXECUTE des rôles API. Aucune exécution anon/service_role des sept fonctions; EXECUTE authenticated uniquement pour les 4 wrappers et 2 fonctions privées gardées. Table suggestion_versions vide, RLS actif, aucune policy ni droit direct pour anon/authenticated/service_role, trigger immuable actif. Vérification directe pure du validateur installé : modèle valide accepté, tableau vide et NULL rejetés; aucune donnée créée.
+Edge version 2 ACTIVE verify_jwt=true, SHA 45aa77591df05cdc88488d5c7ed040df5c24989967992c5f4a3b7ffb507836de inchangé. Publication absente. Advisors après installation : RLS sans policy INFO 39 (registre privé nouveau, intentionnel); WARN préexistants search_path mutable 14, anon security definer executable 45, authenticated security definer executable 114, protection mots de passe divulgués 1. Pas de traitement hors périmètre. Documentation Supabase API/RLS consultée; changelog.md inaccessible.
+
+## Limites et recette
+B2.6-A/B/D installés SQL, C disponible sur la branche pilote, aucun déploiement frontend/Edge ni merge main. Création inscription reste bloquée : zéro année courante couvrant la date, rollover absent, 2 inscriptions historiques inchangées. Pas de régularisation annuelle.
+La CI HTTP utilise de vrais JWT locaux mais des projections amont synthétiques et un schéma partiel; la recette transactionnelle hébergée antérieure n'a pas été conclue, aucun nouvel essai de claims simulés. Recette navigateur groupée avec comptes fictifs ordinaires sur le seul élève autorisé à effectuer avant clôture; pas de validation réelle multi-élèves. Sauvegarde complémentaire Storage et restauration intégrale différées restent à lever avant généralisation/publication. Ne pas modifier ni réouvrir les deux révisions historiques automatiquement; toute nouvelle révision de test doit être explicitement décidée dans l'interface. Publication familiale S4-G.6-C à part.
