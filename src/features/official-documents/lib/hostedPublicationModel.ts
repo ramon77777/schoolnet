@@ -35,7 +35,7 @@ export function parseControls(v:unknown):ControlResult{
  if(obj(v)&&keys(v,"available")&&v.available===false)return {available:false};
  if(!obj(v)||!keys(v,"available,caseId,version,revision,state,schoolName,schoolYear,className,periodName,specimen,capabilities,document,authorization,request,publication")||v.available!==true||!labels(v)||!isUuid(v.caseId)||!version(v.version)||!revision(v.revision)||!["submitted","correction_requested","refused","approved"].includes(String(v.state)))throw Error("CONTROLS_INVALID");
  const c=v.capabilities,d=v.document,a=v.authorization,r=v.request,p=v.publication;
- if(!obj(c)||!keys(c,"authorize,request,finalize,withdraw")||!Object.values(c).every(x=>typeof x==="boolean")||!Object.values(c).some(Boolean))throw Error("CONTROLS_INVALID");
+ if(!obj(c)||!keys(c,"authorize,request,finalize,withdraw")||!Object.values(c).every(x=>typeof x==="boolean"))throw Error("CONTROLS_INVALID");
  if(d!==null&&(!obj(d)||!keys(d,"sha256,bytes")||!isHash(d.sha256)||!bytes(d.bytes)||v.state!=="approved"||Number(v.revision)<2))throw Error("CONTROLS_INVALID");
  if(a!==null&&(!obj(a)||!keys(a,"eventId,status,version,revision,sha256")||!isUuid(a.eventId)||!["authorized_pending_checks","authorization_cancelled"].includes(String(a.status))||!version(a.version)||!integer(a.revision,2,50)||!isHash(a.sha256)||Number(a.version)>Number(v.version)||Number(a.revision)>Number(v.revision)))throw Error("CONTROLS_INVALID");
  if(r!==null&&(!a||!obj(r)||!keys(r,"requestId,expiresAt,current")||!isUuid(r.requestId)||!when(r.expiresAt)||typeof r.current!=="boolean"))throw Error("CONTROLS_INVALID");
@@ -49,7 +49,7 @@ export function parseDocuments(v:unknown):PilotDocument[]{
 export type DownloadProof={caseId:string;publicationId:string;revision:number;bytes:number;sha256:string;sourceDigest:string;fingerprint:string;schoolId:string;schoolYearId:string;classId:string;periodId:string};
 export function parseDownloadProof(v:unknown,doc:PilotDocument):DownloadProof{
  if(!obj(v)||!keys(v,"caseId,publicationId,revision,schoolId,schoolYearId,classId,periodId,sourceDigest,sha256,bytes,fingerprint")||!Object.entries(PILOT_SCOPE).every(([k,id])=>v[k]===id)||v.caseId!==doc.caseId||v.publicationId!==doc.publicationId||v.revision!==doc.revision||v.bytes!==doc.bytes||!isHash(v.sha256)||!isHash(v.sourceDigest)||!isHash(v.fingerprint))throw Error("PROOF_INVALID");
- return v as DownloadProof;
+ return v as unknown as DownloadProof;
 }
 export type PublicationAction="authorize"|"cancel"|"request"|"finalize"|"withdraw";
 export const ACTION_LABELS:Record<PublicationAction,string>={authorize:"Autoriser la publication",cancel:"Annuler l’autorisation",request:"Demander la publication",finalize:"Publier le bulletin",withdraw:"Retirer la publication"};

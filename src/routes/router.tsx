@@ -30,6 +30,7 @@ import LocalSchoolOfficialReportReadiness from "@/features/schools/pages/LocalSc
 import LocalSchoolOfficialReportSpecimen from "@/features/schools/pages/LocalSchoolOfficialReportSpecimen";
 import LocalSchoolBulletinApprovalLab from "@/features/schools/pages/LocalSchoolBulletinApprovalLab";
 import SchoolnetV2FamilyLabGate from "@/features/official-documents/pages/SchoolnetV2FamilyLabGate";
+import HostedPublicationPilotGate from "@/features/official-documents/pages/HostedPublicationPilotGate";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
 import LocalSchoolOfficialGeneralAverages from "@/features/schools/pages/LocalSchoolOfficialGeneralAverages";
@@ -174,6 +175,7 @@ export const router = createBrowserRouter([
 
               { path: "student/enrollments", element: <EnrollmentRecordsPage /> },
               { path: "student/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="student" /> },
+              { path: "student/published-bulletins", element: <HostedPublicationPilotGate viewerRole="student" /> },
 
               {
                 path: "student/courses",
@@ -306,6 +308,7 @@ export const router = createBrowserRouter([
 
               { path: "parent/children", element: <ParentChildren /> },
               { path: "parent/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="parent" /> },
+              { path: "parent/published-bulletins", element: <HostedPublicationPilotGate viewerRole="parent" /> },
               { path: "parent/enrollments", element: <EnrollmentRecordsPage /> },
               { path: "parent/live", element: <ParentLiveSessionsPage /> },
               { path: "parent/deadlines", element: <ParentDeadlines /> },
@@ -426,6 +429,7 @@ export const router = createBrowserRouter([
               { path: "school/attendance", element: <LocalSchoolAttendanceOverview /> },
               { path: "school/report-readiness", element: <LocalSchoolOfficialReportReadiness /> },
               { path: "school/bulletin-consultation", element: <LocalSchoolBulletinConsultation /> },
+              { path: "school/bulletin-publication", element: <HostedPublicationPilotGate viewerRole="school_admin" /> },
               { path: "school/report-specimen", element: <LocalSchoolOfficialReportSpecimen /> },
               { path: "school/approval-lab", element: <LocalSchoolBulletinApprovalLab /> },
               { path: "school/courses", element: <LocalSchoolCourses /> },
