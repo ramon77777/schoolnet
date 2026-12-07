@@ -1,0 +1,47 @@
+name: SCHOOLNET V8 S4-G.6-C - Edge packaging and local runtime
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'scripts/schoolnet-v8-s4g6c-edge-package.mjs'
+      - 'tests/s4g6c3/edge-package-runtime.mjs'
+      - 'supabase/functions/schoolnet-pilot-publication/**'
+      - 'supabase/functions/schoolnet-pilot-family-download/**'
+      - '.github/workflows/schoolnet-v8-s4g6c-edge-package-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-edge-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Stage exact independent deployment packages into private disposable workdir
+        run: node tests/s4g6c3/edge-package-runtime.mjs stage "$RUNNER_TEMP/schoolnet-c3-edge-bundle-ci"
+      - name: Start fresh local Supabase including the real Edge Runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/schoolnet-c3-edge-bundle-ci"
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,logflare,vector,supavisor,inbucket
+      - name: Test both bundled workers via local gateway using genuine local JWT
+        run: node tests/s4g6c3/edge-package-runtime.mjs smoke "$RUNNER_TEMP/schoolnet-c3-edge-bundle-ci"
+      - name: Stop only dedicated local stack
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/schoolnet-c3-edge-bundle-ci/supabase/config.toml" ]; then
+            cd "$RUNNER_TEMP/schoolnet-c3-edge-bundle-ci"
+            supabase stop --no-backup || true
+          fi

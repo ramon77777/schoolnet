@@ -11,6 +11,7 @@ import {pathToFileURL} from "node:url";
 import {randomUUID,randomBytes,createHash} from "node:crypto";
 import {createClient} from "@supabase/supabase-js";
 import {verifyDownload} from "../../supabase/functions/schoolnet-pilot-family-download/familyDownload.mjs";
+import {buildEdgePackages} from "../../scripts/schoolnet-v8-s4g6c-edge-package.mjs";
 
 assert.equal(process.env.CI,"true");
 const API="http://127.0.0.1:55421",PUB="http://127.0.0.1:55826",DOWNLOAD="http://127.0.0.1:55827",ORIGIN="http://localhost:5173";
@@ -193,9 +194,9 @@ test("C3 integrated: genuine sessions, private rendered PDF, authorize/request/f
  const secretValues=[env.ANON_KEY,env.SERVICE_ROLE_KEY,...roles.map(([u])=>u.token)];
  function launch(name,port){
   const dir=join(temp,name);mkdirSync(dir,{recursive:true});
-  const files=name==="schoolnet-pilot-publication"?["index.ts","publicationTransport.mjs"]:["index.ts","familyDownload.mjs"];
-  for(const f of files){
-   let body=local(read("supabase/functions/"+name+"/"+f));
+  const bundle=buildEdgePackages().find(b=>b.name===name);assert.ok(bundle&&bundle.verify_jwt);
+  for(const {name:f,content} of bundle.files){
+   let body=local(content);
    if(f==="index.ts")body=body.replace('https://anttmbhaphkhmkoqsofd.supabase.co',API).replace("Deno.serve(create",`Deno.serve({hostname:"127.0.0.1",port:${port}},create`);
    assert.ok(!body.includes("anttmbhaphkhmkoqsofd.supabase.co"));writeFileSync(join(dir,f),body);
   }
@@ -311,5 +312,5 @@ test("C3 integrated: genuine sessions, private rendered PDF, authorize/request/f
   }
   assert.equal((await service.storage.getBucket(BUCKET)).data.public,false);
  });
- console.log("C3 integrated local GoTrue/PostgREST/Storage/Deno + rendered PDF PASS; original bounded guards with fictitious identifiers; synthetic upstream academic package.");
+ console.log("C3 integrated local GoTrue/PostgREST/Storage/Deno + rendered PDF PASS; independent packaged sources, original bounded guards with fictitious identifiers; synthetic upstream academic package.");
 });
