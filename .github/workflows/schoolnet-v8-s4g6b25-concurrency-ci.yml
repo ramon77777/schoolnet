@@ -9,6 +9,7 @@ on:
       - 'tests/s4g6b26/**'
       - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4g6b26d_suggestion_rules_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6b26b_enrollment_bridge_CANDIDATE_ONLY.sql'
       - '.github/workflows/schoolnet-v8-s4g6b25-concurrency-ci.yml'
   workflow_dispatch:
 permissions:
@@ -52,3 +53,8 @@ jobs:
         env:
           SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
         run: node tests/s4g6b26/suggestion-rules-disposable.mjs
+
+      - name: Canonical enrollment bridge and original numbering trigger (synthetic data)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/enrollment-bridge-disposable.mjs

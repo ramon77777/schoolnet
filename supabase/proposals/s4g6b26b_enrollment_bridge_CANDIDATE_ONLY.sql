@@ -23,7 +23,7 @@ BEGIN
  ELSE
   -- Pilot-only bounded lock. Never wait behind year changes or source mutations.
   BEGIN
-   LOCK TABLE public.classes,public.profiles,public.school_years,public.schoolnet_school_memberships,public.schoolnet_school_student_class_assignments,public.schoolnet_schools IN SHARE MODE NOWAIT;
+   LOCK TABLE public.class_students,public.classes,public.profiles,public.school_years,public.schoolnet_school_memberships,public.schoolnet_school_student_class_assignments,public.schoolnet_schools IN SHARE MODE NOWAIT;
    LOCK TABLE public.student_enrollments IN SHARE ROW EXCLUSIVE MODE NOWAIT;
    LOCK TABLE schoolnet_private.school_bulletin_v2_grants,schoolnet_private.school_grading_periods,schoolnet_private.school_student_identity_events IN SHARE MODE NOWAIT;
   EXCEPTION WHEN lock_not_available THEN RAISE EXCEPTION 'B26_ENROLLMENT_BUSY' USING ERRCODE='PT409';END;
@@ -45,6 +45,7 @@ BEGIN
  IF e.id IS NOT NULL THEN
   IF e.class_id=p_class AND e.status::text='active' AND NULLIF(btrim(e.enrollment_number),'') IS NOT NULL THEN state:='registered';number_value:=e.enrollment_number;
   ELSE state:='conflict';blocker:='existing_enrollment_conflict';END IF;
+ ELSIF EXISTS(SELECT 1 FROM public.class_students cs JOIN public.classes c ON c.id=cs.class_id WHERE cs.student_id=p_student AND (c.school_year_id=yr OR (c.school_year_id IS NULL AND c.school_year=y.name))) THEN state:='conflict';blocker:='existing_enrollment_conflict';
  ELSIF blocker IS NOT NULL THEN state:='blocked';
  ELSIF control->'identity'->>'recordId' IS NULL THEN state:='blocked';blocker:='identity_required';
  ELSE state:='missing';END IF;
