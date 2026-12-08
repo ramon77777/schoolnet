@@ -12,6 +12,7 @@ on:
     branches: [release/schoolnet-v8-r2-pilot-20261208]
     paths:
       - 'scripts/schoolnet-v8-s4g6c-release-package.mjs'
+      - 'scripts/schoolnet-v8-r2-actor-roster.mjs'
       - 'tests/s4g6c3/release-package-disposable.mjs'
       - '.github/workflows/schoolnet-v8-s4g6c-release-package-ci.yml'
   workflow_dispatch:
