@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Validate UI response contracts and release gate
+        run: node --experimental-strip-types --test tests/s4e1-visual/model.test.mjs
       - name: Install pinned browser tooling separately
         run: npm install --prefix "$RUNNER_TEMP/schoolnet-timetable-tools" --no-save --no-package-lock playwright@1.56.1
       - name: Isolated browser recipe using actual components

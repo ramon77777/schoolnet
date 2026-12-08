@@ -25,7 +25,7 @@ export function createSchoolTimetableTransport(userId:string):SchoolTimetableTra
  async function pages<T>(name:string,args:Record<string,unknown>,parse:(v:unknown)=>T,key:(v:T)=>string,signal:AbortSignal) {
   const items:T[]=[];const seen=new Set<string>();let cursor:string|null=null;
   for(let i=0;i<100;i++){
-   const p= parsePage(await rpc(name,{...args,p_after:cursor,p_limit:100},signal),parse);
+   const p: {items:T[];nextCursor:string|null}=parsePage<T>(await rpc(name,{...args,p_after:cursor,p_limit:100},signal),parse);
    for(const item of p.items){const k=key(item);if(seen.has(k))throw Error("INVALID_CONTRACT");seen.add(k);items.push(item)}
    if(p.nextCursor===null)return items;
    if(!p.items.length||p.nextCursor!==key(p.items[p.items.length-1])||(cursor!==null&&p.nextCursor<=cursor))throw Error("INVALID_CONTRACT");
