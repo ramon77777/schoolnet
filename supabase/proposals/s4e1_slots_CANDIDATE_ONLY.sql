@@ -126,22 +126,23 @@ DROP TRIGGER trg_notify_timetable_changes ON public.timetable_slots;
 CREATE TRIGGER trg_notify_timetable_changes AFTER UPDATE OR DELETE ON public.timetable_slots
  FOR EACH ROW WHEN(OLD.school_id IS NULL) EXECUTE FUNCTION schoolnet_private.notify_timetable_changes();
 
-CREATE FUNCTION schoolnet_private.s4e1_slot_legacy_visible(p_slot uuid)
+-- Use row values rather than a lookup of the slot being inserted: INSERT
+-- ... RETURNING must still work under RLS in the historical V1 UI.
+CREATE FUNCTION schoolnet_private.s4e1_slot_legacy_visible(p_class uuid,p_course uuid,p_teacher uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $f$
- SELECT auth.uid() IS NOT NULL AND EXISTS(
-  SELECT 1 FROM public.timetable_slots t JOIN public.classes c ON c.id=t.class_id
-  WHERE t.id=p_slot AND t.school_id IS NULL AND c.school_id IS NULL AND c.learning_context<>'school'
-  AND NOT EXISTS(SELECT 1 FROM schoolnet_private.school_course_links l WHERE l.course_id=t.course_id)
-  AND public.timetable_can_read_slot(t.class_id,t.teacher_id)
- )
+ SELECT auth.uid() IS NOT NULL AND COALESCE(public.get_my_role()::text<>'school_admin',false)
+ AND public.timetable_can_read_slot(p_class,p_teacher)
+ AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=p_class AND c.school_id IS NULL AND c.learning_context<>'school')
+ AND EXISTS(SELECT 1 FROM public.courses co WHERE co.id=p_course AND co.class_id=p_class)
+ AND NOT EXISTS(SELECT 1 FROM schoolnet_private.school_course_links l WHERE l.course_id=p_course)
 $f$;
-ALTER POLICY timetable_slots_select_authorized ON public.timetable_slots USING(school_id IS NULL AND schoolnet_private.s4e1_slot_legacy_visible(id));
-ALTER POLICY timetable_slots_admin_all ON public.timetable_slots USING(school_id IS NULL AND public.is_admin() AND schoolnet_private.s4e1_slot_legacy_visible(id)) WITH CHECK(school_id IS NULL AND public.is_admin());
+ALTER POLICY timetable_slots_select_authorized ON public.timetable_slots USING(school_id IS NULL AND schoolnet_private.s4e1_slot_legacy_visible(class_id,course_id,teacher_id));
+ALTER POLICY timetable_slots_admin_all ON public.timetable_slots USING(school_id IS NULL AND public.is_admin() AND schoolnet_private.s4e1_slot_legacy_visible(class_id,course_id,teacher_id)) WITH CHECK(school_id IS NULL AND public.is_admin() AND schoolnet_private.s4e1_slot_legacy_visible(class_id,course_id,teacher_id));
 CREATE OR REPLACE FUNCTION public.get_timetable_teacher_directory(p_teacher_ids uuid[])
 RETURNS TABLE(id uuid,full_name text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $f$
  SELECT p.id,p.full_name FROM public.profiles p
  WHERE p.role::text='teacher' AND p.id=ANY(COALESCE(p_teacher_ids,'{}'::uuid[]))
- AND EXISTS(SELECT 1 FROM public.timetable_slots t WHERE t.teacher_id=p.id AND t.school_id IS NULL AND schoolnet_private.s4e1_slot_legacy_visible(t.id))
+ AND EXISTS(SELECT 1 FROM public.timetable_slots t WHERE t.teacher_id=p.id AND t.school_id IS NULL AND schoolnet_private.s4e1_slot_legacy_visible(t.class_id,t.course_id,t.teacher_id))
  ORDER BY p.full_name NULLS LAST,p.id
 $f$;
 REVOKE ALL ON FUNCTION public.get_timetable_teacher_directory(uuid[]) FROM PUBLIC,anon,service_role;
@@ -273,7 +274,7 @@ CREATE FUNCTION public.schoolnet_school_slot_update(p_school_id uuid,p_year_id u
 RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path=pg_catalog AS $f$ SELECT schoolnet_private.s4e1_slot_write(p_school_id,'update',p_year_id,p_slot_id,p_expected_version,p_link_id,p_room_id,p_day,p_starts_at,p_ends_at,p_notes,NULL) $f$;
 CREATE FUNCTION public.schoolnet_school_slot_set_active(p_school_id uuid,p_year_id uuid,p_slot_id uuid,p_expected_version bigint,p_active boolean)
 RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path=pg_catalog AS $f$ SELECT schoolnet_private.s4e1_slot_write(p_school_id,'set_active',p_year_id,p_slot_id,p_expected_version,NULL,NULL,NULL,NULL,NULL,NULL,p_active) $f$;
-REVOKE ALL ON FUNCTION schoolnet_private.s4e1_slot_source(uuid,uuid,uuid),schoolnet_private.s4e1_slot_guard(),schoolnet_private.s4e1_slot_legacy_visible(uuid),
+REVOKE ALL ON FUNCTION schoolnet_private.s4e1_slot_source(uuid,uuid,uuid),schoolnet_private.s4e1_slot_guard(),schoolnet_private.s4e1_slot_legacy_visible(uuid,uuid,uuid),
  schoolnet_private.s4e1_slot_projection(public.timetable_slots),schoolnet_private.s4e1_slot_record_event(),schoolnet_private.s4e1_slot_event_immutable(),
  schoolnet_private.s4e1_slot_options(uuid,uuid,uuid,integer),schoolnet_private.s4e1_slot_catalog(uuid,uuid,uuid,integer),
  schoolnet_private.s4e1_slot_write(uuid,text,uuid,uuid,bigint,uuid,uuid,integer,time,time,text,boolean),
@@ -282,7 +283,7 @@ REVOKE ALL ON FUNCTION schoolnet_private.s4e1_slot_source(uuid,uuid,uuid),school
  public.schoolnet_school_slot_update(uuid,uuid,uuid,bigint,uuid,integer,time,time,uuid,text),
  public.schoolnet_school_slot_set_active(uuid,uuid,uuid,bigint,boolean)
  FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION schoolnet_private.s4e1_slot_legacy_visible(uuid),
+GRANT EXECUTE ON FUNCTION schoolnet_private.s4e1_slot_legacy_visible(uuid,uuid,uuid),
  schoolnet_private.s4e1_slot_options(uuid,uuid,uuid,integer),schoolnet_private.s4e1_slot_catalog(uuid,uuid,uuid,integer),
  schoolnet_private.s4e1_slot_write(uuid,text,uuid,uuid,bigint,uuid,uuid,integer,time,time,text,boolean),
  public.schoolnet_school_slot_options(uuid,uuid,uuid,integer),public.schoolnet_school_slot_catalog(uuid,uuid,uuid,integer),

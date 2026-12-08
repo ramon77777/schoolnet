@@ -80,6 +80,12 @@ SELECT public.qa_denied($q$SELECT public.schoolnet_school_slot_catalog(public.qa
 SELECT public.qa_assert((SELECT count(*)=0 FROM public.get_timetable_teacher_directory(ARRAY[public.qa_id(7)])),'V2 teacher absent from V1 directory');
 SELECT public.qa_denied($q$UPDATE public.timetable_slots SET school_id=public.qa_id(101) WHERE id=public.qa_id(601)$q$,'23514');
 SELECT public.qa_denied($q$UPDATE public.timetable_slots SET room_id=current_setting('qa.ra')::uuid WHERE id=public.qa_id(601)$q$,'42501');
+INSERT INTO public.timetable_slots(id,school_year_id,class_id,course_id,teacher_id,day_of_week,starts_at,ends_at) VALUES(public.qa_id(602),public.qa_id(201),public.qa_id(301),public.qa_id(401),public.qa_id(4),5,'14:00','15:00') RETURNING id AS legacy_inserted \gset
+SELECT public.qa_assert(:'legacy_inserted'::uuid=public.qa_id(602),'legacy INSERT RETURNING under RLS');
+UPDATE public.timetable_slots SET ends_at='15:30' WHERE id=public.qa_id(602) RETURNING ends_at AS legacy_edited \gset
+SELECT public.qa_assert(:'legacy_edited'::time='15:30'::time,'legacy UPDATE RETURNING under RLS');
+DELETE FROM public.timetable_slots WHERE id=public.qa_id(602) RETURNING id AS legacy_deleted \gset
+SELECT public.qa_assert(:'legacy_deleted'::uuid=public.qa_id(602),'legacy DELETE RETURNING under RLS');
 UPDATE public.timetable_slots SET ends_at='09:30' WHERE id=public.qa_id(601);
 RESET ROLE;
 SELECT public.qa_assert((SELECT count(*)=2 FROM public.notifications WHERE related_id=public.qa_id(601)),'historical notification reaches teacher and student');
