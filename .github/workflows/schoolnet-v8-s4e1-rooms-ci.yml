@@ -1,0 +1,40 @@
+name: SCHOOLNET V8 S4-E.1.2 - School rooms isolated SQL
+on:
+  push:
+    branches: [feature/schoolnet-v8-s4e1-timetable-20261208]
+    paths:
+      - 'supabase/proposals/s4e1_rooms_CANDIDATE_ONLY.sql'
+      - 'tests/s4e1-rooms/**'
+      - '.github/workflows/schoolnet-v8-s4e1-rooms-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rooms-a-b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Execute historical SQL and candidate on disconnected PostgreSQL 17.6
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          sql() { docker exec -i "$id" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+          sql < tests/s4e1-rooms/baseline.sql
+          sql -c 'ALTER DATABASE postgres SET search_path=public,extensions'
+          sql < supabase/migrations/20261030120000_create_timetable_core.sql
+          sql < supabase/migrations/20261030123000_fix_timetable_time_window.sql
+          sql < tests/s4e1-rooms/legacy-seed.sql
+          sql < supabase/migrations/20261109145700_auto_room_codes.sql
+          sql < supabase/proposals/s4e1_rooms_CANDIDATE_ONLY.sql
+          sql < tests/s4e1-rooms/rooms-a-b.sql | tee "$RUNNER_TEMP/s4e1-rooms-result.txt"
+          grep -Fxq ' S4E1_ROOMS_A_B_PASS' "$RUNNER_TEMP/s4e1-rooms-result.txt" || grep -Fq 'S4E1_ROOMS_A_B_PASS' "$RUNNER_TEMP/s4e1-rooms-result.txt"

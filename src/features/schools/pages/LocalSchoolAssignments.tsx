@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import ClassPrincipalPanel from "../components/ClassPrincipalPanel";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
   getAdminSchools,
@@ -593,6 +594,12 @@ export default function LocalSchoolAssignments() {
           </div>
         </div>
       </section>
+
+      {ready && selectedClass && schoolId && user?.id && !isDemo && (
+        <ClassPrincipalPanel key={user.id+"|"+schoolId+"|"+selectedClass.id+"|"+selectedClass.school_year_id+"|"+revision}
+          schoolId={schoolId} classId={selectedClass.id} yearId={selectedClass.school_year_id}
+          readOnly={readOnlyPreview} busy={busy}/>
+      )}
 
       <section className="sn-card space-y-3 p-5 md:p-6">
         <div>

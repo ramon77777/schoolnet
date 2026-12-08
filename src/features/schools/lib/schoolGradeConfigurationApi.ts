@@ -48,16 +48,3 @@ export async function saveSchoolSubjectCoefficient(input:{
  if(error)throw error;
  if(data!==true)throw new Error("Coefficient matière non confirmé.");
 }
-export async function saveSchoolAssessmentCoefficient(input:{
- schoolId:string;periodId:string;assessmentId:string;coefficient:number;includeInAverage:boolean;
-}):Promise<void>{
- if(!input.schoolId||!input.periodId||!input.assessmentId||
-   !validCoefficient(input.coefficient))throw new Error("Coefficient invalide.");
- const {data,error}=await supabase.rpc("schoolnet_school_set_assessment_coefficient",{
-  p_school_id:input.schoolId,p_period_id:input.periodId,
-  p_assessment_id:input.assessmentId,p_coefficient:input.coefficient,
-  p_include_in_average:input.includeInAverage,
- });
- if(error)throw error;
- if(data!==true)throw new Error("Coefficient évaluation non confirmé.");
-}

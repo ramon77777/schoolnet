@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { SCHOOL_TIMETABLE_LEGACY_RPC_READY } from "./schoolTimetableRelease";
 
 import {
   getVisibleTimetableRooms,
@@ -216,9 +217,7 @@ export function getAdminTimetableErrorMessage(
 
   if (
     code === "23P01" &&
-    text.includes(
-      "timetable_slots_no_class_overlap"
-    )
+    (text.includes("timetable_slots_no_class_overlap") || text.includes("e1_slot_class_busy"))
   ) {
     return (
       "Cette classe possède déjà un cours " +
@@ -228,9 +227,7 @@ export function getAdminTimetableErrorMessage(
 
   if (
     code === "23P01" &&
-    text.includes(
-      "timetable_slots_no_teacher_overlap"
-    )
+    (text.includes("timetable_slots_no_teacher_overlap") || text.includes("e1_slot_teacher_busy"))
   ) {
     return (
       "Cet enseignant possède déjà un cours " +
@@ -240,9 +237,7 @@ export function getAdminTimetableErrorMessage(
 
   if (
     code === "23P01" &&
-    text.includes(
-      "timetable_slots_no_room_overlap"
-    )
+    (text.includes("timetable_slots_no_room_overlap") || text.includes("e1_slot_room_busy"))
   ) {
     return (
       "Cette salle est déjà occupée sur tout " +
@@ -689,7 +684,67 @@ Promise<AdminTimetableCatalog> {
    CREATION D'UN CRENEAU
    ============================================================ */
 
-export async function createAdminTimetableSlot(
+// S4-E.1.4: use only after coordinated E.1 database cutover.
+function legacySlotPayload(input: AdminTimetableSlotWriteInput) {
+  return {
+    p_year_id: input.schoolYearId,
+    p_class_id: input.classId,
+    p_course_id: input.courseId,
+    p_teacher_id: input.teacherId,
+    p_room_id: input.roomId || null,
+    p_day: input.dayOfWeek,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+    p_notes: nullableText(input.notes),
+    p_active: input.isActive ?? true,
+  };
+}
+
+async function createAdminTimetableSlotViaRpc(
+  input: AdminTimetableSlotWriteInput
+): Promise<string> {
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "create", ...legacySlotPayload(input),
+  });
+  if (error) throw error;
+  if (typeof data !== "string" || !data) {
+    throw new Error("Le créneau a été créé mais son identifiant n'a pas été retourné.");
+  }
+  return data;
+}
+
+async function updateAdminTimetableSlotViaRpc(
+  slotId: string, input: AdminTimetableSlotWriteInput
+): Promise<void> {
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "update", p_slot_id: slotId, ...legacySlotPayload(input),
+  });
+  if (error) throw error;
+  if (data !== slotId) throw new Error("Le créneau est introuvable ou n'a pas pu être modifié.");
+}
+
+async function setAdminTimetableSlotActiveViaRpc(
+  slotId: string, isActive: boolean
+): Promise<void> {
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "set_active", p_slot_id: slotId, p_active: isActive,
+  });
+  if (error) throw error;
+  if (data !== slotId) throw new Error("Le créneau est introuvable ou n'a pas pu être modifié.");
+}
+
+async function deleteAdminTimetableSlotViaRpc(slotId: string): Promise<void> {
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "delete", p_slot_id: slotId,
+  });
+  if (error) throw error;
+  if (data !== slotId) throw new Error("Le créneau est introuvable ou n'a pas pu être supprimé.");
+}
+
+// Exact V1 operations from the deployed main (only function names changed).
+// Before SQL cutover, do not call absent RPCs. After cutover, no fallback
+// to direct writes is permitted, even if a network/RPC error occurs.
+async function createAdminTimetableSlotBeforeCutover(
   input: AdminTimetableSlotWriteInput
 ): Promise<string> {
   const {
@@ -751,7 +806,7 @@ export async function createAdminTimetableSlot(
    MODIFICATION D'UN CRENEAU
    ============================================================ */
 
-export async function updateAdminTimetableSlot(
+async function updateAdminTimetableSlotBeforeCutover(
   slotId: string,
   input: AdminTimetableSlotWriteInput
 ): Promise<void> {
@@ -816,7 +871,7 @@ export async function updateAdminTimetableSlot(
    ACTIVATION / DESACTIVATION D'UN CRENEAU
    ============================================================ */
 
-export async function setAdminTimetableSlotActive(
+async function setAdminTimetableSlotActiveBeforeCutover(
   slotId: string,
   isActive: boolean
 ): Promise<void> {
@@ -853,7 +908,7 @@ export async function setAdminTimetableSlotActive(
    SUPPRESSION D'UN CRENEAU
    ============================================================ */
 
-export async function deleteAdminTimetableSlot(
+async function deleteAdminTimetableSlotBeforeCutover(
   slotId: string
 ): Promise<void> {
   const {
@@ -881,6 +936,28 @@ export async function deleteAdminTimetableSlot(
       "Le créneau est introuvable ou n'a pas pu être supprimé."
     );
   }
+}
+
+
+export async function createAdminTimetableSlot(input: AdminTimetableSlotWriteInput): Promise<string> {
+  return SCHOOL_TIMETABLE_LEGACY_RPC_READY
+    ? createAdminTimetableSlotViaRpc(input)
+    : createAdminTimetableSlotBeforeCutover(input);
+}
+export async function updateAdminTimetableSlot(slotId: string, input: AdminTimetableSlotWriteInput): Promise<void> {
+  return SCHOOL_TIMETABLE_LEGACY_RPC_READY
+    ? updateAdminTimetableSlotViaRpc(slotId, input)
+    : updateAdminTimetableSlotBeforeCutover(slotId, input);
+}
+export async function setAdminTimetableSlotActive(slotId: string, isActive: boolean): Promise<void> {
+  return SCHOOL_TIMETABLE_LEGACY_RPC_READY
+    ? setAdminTimetableSlotActiveViaRpc(slotId, isActive)
+    : setAdminTimetableSlotActiveBeforeCutover(slotId, isActive);
+}
+export async function deleteAdminTimetableSlot(slotId: string): Promise<void> {
+  return SCHOOL_TIMETABLE_LEGACY_RPC_READY
+    ? deleteAdminTimetableSlotViaRpc(slotId)
+    : deleteAdminTimetableSlotBeforeCutover(slotId);
 }
 
 /* ============================================================

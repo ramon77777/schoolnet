@@ -7,11 +7,13 @@ import {
   type TimetableSlot,
 } from "../types/timetable.types";
 
-type TimetableWeeklyViewProps = {
-  slots: TimetableSlot[];
+type WeeklySlot = Pick<TimetableSlot, "id" | "dayOfWeek" | "startsAt" | "endsAt" | "className" | "courseTitle" | "teacherName" | "roomName" | "roomCode" | "notes" | "schoolYearName"> & {schoolName?:string};
+
+type TimetableWeeklyViewProps<T extends WeeklySlot> = {
+  slots: T[];
   emptyTitle?: string;
   emptyDescription?: string;
-  renderSlotActions?: (slot: TimetableSlot) => ReactNode;
+  renderSlotActions?: (slot: T) => ReactNode;
 };
 
 function formatTime(value: string) {
@@ -26,7 +28,7 @@ function formatTime(value: string) {
   return `${hours}:${minutes}`;
 }
 
-function roomLabel(slot: TimetableSlot) {
+function roomLabel(slot: WeeklySlot) {
   if (slot.roomName && slot.roomCode) {
     return `${slot.roomName} (${slot.roomCode})`;
   }
@@ -42,12 +44,12 @@ function roomLabel(slot: TimetableSlot) {
   return "Salle non précisée";
 }
 
-export default function TimetableWeeklyView({
+export default function TimetableWeeklyView<T extends WeeklySlot>({
   slots,
   emptyTitle = "Aucun créneau pour l'instant",
   emptyDescription = "Aucun cours n'est planifié dans votre emploi du temps.",
   renderSlotActions,
-}: TimetableWeeklyViewProps) {
+}: TimetableWeeklyViewProps<T>) {
   const [selectedDay, setSelectedDay] =
     useState<TimetableDayOfWeek | "all">("all");
 
@@ -221,6 +223,7 @@ export default function TimetableWeeklyView({
                             <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
                               🏫 {slot.className}
                             </span>
+                            {slot.schoolName && <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 break-words">{slot.schoolName}</span>}
                           </div>
 
                           <h4 className="mt-3 text-base font-bold text-slate-950">

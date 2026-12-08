@@ -1,0 +1,43 @@
+name: SCHOOLNET V8 S4-G.6-C - Isolated visual publication recipe
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'tests/s4g6c-visual/**'
+      - 'src/features/official-documents/pages/HostedPublicationPilotPage.tsx'
+      - 'src/features/official-documents/lib/hostedPublicationModel.ts'
+      - 'src/index.css'
+      - '.github/workflows/schoolnet-v8-s4g6c-visual-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install isolated pinned browser test tooling (no repository dependencies)
+        run: npm install --prefix "$RUNNER_TEMP/schoolnet-visual-tools" --no-save --no-package-lock playwright@1.56.1
+      - name: Run actual React screens against fixture transport, desktop and mobile
+        shell: bash
+        run: |
+          export SCHOOLNET_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$SCHOOLNET_CHROME_PATH"
+          node tests/s4g6c-visual/browser-recipe.mjs
+      - name: Upload synthetic screenshots only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: schoolnet-publication-visual-synthetic
+          path: ${{ runner.temp }}/schoolnet-publication-visual/*.png
+          if-no-files-found: ignore
+          retention-days: 7

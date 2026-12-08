@@ -1,0 +1,71 @@
+name: SCHOOLNET V8 S4-D.4 - reuse original local JWT approval lab
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d3-report-specimen-20261130
+    paths:
+      - 'src/features/official-documents/**'
+      - 'src/features/schools/pages/LocalSchoolBulletinApprovalLab.tsx'
+      - 'src/features/schools/lib/schoolOfficialGeneralAverages*.ts'
+      - 'src/features/schools/pages/LocalSchoolOfficialReportSpecimen.tsx'
+      - 'src/routes/router.tsx'
+      - 'scripts/schoolnet-s4d3l-local-setup.mjs'
+      - 'scripts/test-schoolnet-v8-s4d4-lab-reuse.mjs'
+      - 'tests/s4c3c35-supabase-ci/**'
+      - 'tests/s4d3k/**'
+      - 'tests/s4d3l/**'
+      - 'supabase/proposals/s4c3c3_*.sql'
+      - 'supabase/proposals/s4d3b_*.sql'
+      - '.github/workflows/schoolnet-v8-s4d4-approval-lab-reuse-ci.yml'
+      - 'vercel.json'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4d4-lab-reuse
+  cancel-in-progress: true
+jobs:
+  contracts:
+    name: Strict environment gating, SQL contracts, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run qa:v8-s4d4-lab
+      - run: npm run lint
+      - run: npm run build
+  local-supabase:
+    name: Genuine GoTrue JWT, separate approval actors, persisted audit on Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start fresh disposable Supabase at dedicated localhost ports
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          set -euo pipefail
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Populate fictional school and two administrators using original S4-D.3l setup
+        run: npm run lab:s4d3l:setup
+      - name: Real JWT and PostgREST integration tests, PostgreSQL audit
+        run: node --test tests/s4d3l/real-ui-lab-http.mjs
+      - name: Remove disposable local Supabase
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true

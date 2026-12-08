@@ -1,0 +1,67 @@
+name: SCHOOLNET V8 S4-D.5 - Versioned bulletin correction laboratory
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d4-approval-lab-reuse-20261130
+    paths:
+      - 'src/features/official-documents/**'
+      - 'tests/s4d3m/**'
+      - 'scripts/schoolnet-s4d3l-local-setup.mjs'
+      - 'scripts/test-schoolnet-v8-s4d5-revision.mjs'
+      - 'vercel.json'
+      - 'package.json'
+      - '.github/workflows/schoolnet-v8-s4d5-bulletin-revision-ci.yml'
+      - 'docs/releases/SCHOOLNET_V8_S4D5_CORRECTION_REVISIONS_2026-11-30.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4d5-revision
+  cancel-in-progress: true
+jobs:
+  code-and-build:
+    name: Strict revision and privacy contracts, lint, frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run qa:v8-s4d5-revision
+      - run: npm run qa:v8-s4d4-lab
+      - run: npm run lint
+      - run: npm run build
+  real-disposable-revisions:
+    name: Real isolated GoTrue JWT and PostgreSQL snapshots, edits and reapproval
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start a fresh and isolated local Supabase instance
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          set -euo pipefail
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Install existing lab and new correction extension only in localhost Docker
+        run: npm run lab:s4d3l:setup
+      - name: Validate original maker-checker flow with real GoTrue JWT
+        run: node --test tests/s4d3l/real-ui-lab-http.mjs
+      - name: Validate correction, new immutable snapshot and fresh approval on same fixture
+        run: node --test tests/s4d3m/real-revision-http.mjs
+      - name: Remove isolated Supabase Docker instance
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true

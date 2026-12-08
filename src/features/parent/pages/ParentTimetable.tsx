@@ -1,3 +1,4 @@
+import SchoolTimetableAccessTabs from "@/features/timetable/components/SchoolTimetableAccessTabs";
 import {
   useCallback,
   useEffect,
@@ -62,7 +63,7 @@ function uniqueStrings(
   );
 }
 
-export default function ParentTimetable() {
+function LegacyParentTimetable() {
   const {
     user,
     loading: authLoading,
@@ -860,3 +861,5 @@ export default function ParentTimetable() {
     </div>
   );
 }
+
+export default function ParentTimetable(){return <SchoolTimetableAccessTabs role="parent" legacy={<LegacyParentTimetable/>}/>;}
