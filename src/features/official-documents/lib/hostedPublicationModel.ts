@@ -3,11 +3,17 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HASH=/^[0-9a-f]{64}$/;
 export const PILOT_URL="https://anttmbhaphkhmkoqsofd.supabase.co";
+export const PILOT_OFFICIAL_ORIGIN="https://schoolnet-snowy.vercel.app";
 export const PILOT_SCOPE={schoolId:"815e981c-b28a-4007-8f1a-7c5d53b7923e",schoolYearId:"9583e1c8-528e-42f8-ac43-197da5a988d0",classId:"87c9efab-0a3d-4926-b713-cea0e35c0e32",periodId:"1908827c-7349-442c-9ff8-8ff33835636e"} as const;
 export type PilotRole="school_admin"|"parent"|"student";
 export type PilotViewer={id:string;role:string;isDemo?:boolean};
-export function publicationPilotEnabled(env:{dev:boolean;optIn:unknown;origin:string;url:string}){
- return env.dev&&env.optIn==="1"&&["http://localhost:5173","http://127.0.0.1:5173"].includes(env.origin)&&env.url.replace(/\/$/,"")===PILOT_URL;
+export function publicationPilotEnabled(env:{dev:boolean;prod?:boolean;productionReleased?:boolean;optIn:unknown;origin:string;url:string}){
+ if(env.url.replace(/\/$/,"")!==PILOT_URL)return false;
+ // Once released, only the exact official production origin is permitted.
+ // A development env variable, preview, query string or browser storage
+ // cannot open production. SQL remains the authority for nominative access.
+ if(env.productionReleased===true)return env.prod===true&&!env.dev&&env.origin===PILOT_OFFICIAL_ORIGIN;
+ return env.prod!==true&&env.dev&&env.optIn==="1"&&["http://localhost:5173","http://127.0.0.1:5173"].includes(env.origin);
 }
 export function allowedViewer(user:PilotViewer|null|undefined,role:PilotRole){
  return !!user&&!user.isDemo&&user.role===role&&isUuid(user.id);

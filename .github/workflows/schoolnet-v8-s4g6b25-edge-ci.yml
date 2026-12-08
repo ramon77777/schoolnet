@@ -14,6 +14,12 @@ on:
       - 'tests/s4g6b25/edge-transport-disposable.mjs'
       - 'tests/s4c3c35-supabase-ci/supabase/config.toml'
       - '.github/workflows/schoolnet-v8-s4g6b25-edge-ci.yml'
+  push:
+    branches: [release/schoolnet-v8-r2-pilot-20261208]
+    paths:
+      - 'scripts/schoolnet-v8-s4g6c-edge-package.mjs'
+      - 'tests/s4g6c3/publication-real-http-disposable.mjs'
+      - '.github/workflows/schoolnet-v8-s4g6b25-edge-ci.yml'
   workflow_dispatch:
 permissions:
   contents: read

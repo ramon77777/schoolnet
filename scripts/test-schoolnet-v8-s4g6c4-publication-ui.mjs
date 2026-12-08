@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {publicationPilotEnabled,allowedViewer,parseControls,parseDocuments,parseDownloadProof,publicationReadiness,planPublication,validateCommandResult,PILOT_SCOPE,PILOT_URL} from "../src/features/official-documents/lib/hostedPublicationModel.ts";
+import {SCHOOLNET_PUBLICATION_RELEASED} from "../src/features/official-documents/lib/hostedPublicationRelease.ts";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const now=Date.parse("2026-12-07T12:00:00Z"),sha="a".repeat(64);
 const labels={schoolName:"Collège Test Code Auto",schoolYear:"2026-2027",className:"6e A",periodName:"Premier trimestre",specimen:true};
@@ -18,6 +19,16 @@ test("only explicit development opt-in, exact hosted project, loopback port and 
  for(const invalid of [{...e,dev:false},{...e,optIn:undefined},{...e,optIn:"true"},{...e,origin:"http://localhost:5174"},{...e,origin:"https://localhost:5173"},{...e,url:"http://127.0.0.1:54321"},{...e,url:PILOT_URL+".example.test"}])assert.equal(publicationPilotEnabled(invalid),false);
  assert.equal(allowedViewer({id:id(10),role:"parent",isDemo:false},"parent"),true);
  for(const u of [null,{id:"demo",role:"parent",isDemo:true},{id:id(10),role:"teacher"},{id:id(10),role:"school_admin"},{id:id(10),role:"parent",isDemo:true}])assert.equal(allowedViewer(u,"parent"),false);
+});
+test("R2.2 production gate requires explicit reviewed build release and exact origin",()=>{
+ assert.equal(SCHOOLNET_PUBLICATION_RELEASED,false);
+ const e={dev:false,prod:true,productionReleased:true,optIn:undefined,origin:"https://schoolnet-snowy.vercel.app",url:PILOT_URL};
+ assert.equal(publicationPilotEnabled(e),true);
+ for(const invalid of [{...e,productionReleased:SCHOOLNET_PUBLICATION_RELEASED,optIn:"1"},{...e,productionReleased:undefined,optIn:"1"},{...e,dev:true},{...e,prod:false},{...e,origin:"http://localhost:5173",dev:true,prod:false,optIn:"1"},{...e,origin:"http://schoolnet-snowy.vercel.app"},{...e,origin:"https://schoolnet-snowy.vercel.app.example.test"},{...e,origin:"https://schoolnet-preview.vercel.app"},{...e,origin:e.origin+":8443"},{...e,url:PILOT_URL+".example.test"},{...e,url:"https://other.supabase.co"}])assert.equal(publicationPilotEnabled(invalid),false);
+ const api=readFileSync("src/features/official-documents/lib/hostedPublicationApi.ts","utf8");
+ assert.match(api,/productionReleased:SCHOOLNET_PUBLICATION_RELEASED/);
+ assert.match(api,/prod:import\.meta\.env\.PROD/);
+ assert.doesNotMatch(readFileSync("src/features/official-documents/lib/hostedPublicationRelease.ts","utf8"),/import\.meta|window|localStorage|sessionStorage/);
 });
 test("controls validate the bounded current evidence, reject malformed and cross-scope results",()=>{
  assert.deepEqual(parseControls({available:false}),{available:false});

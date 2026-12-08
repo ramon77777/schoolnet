@@ -1,8 +1,9 @@
 import {supabase} from "@/lib/supabaseClient";
+import {SCHOOLNET_PUBLICATION_RELEASED} from "./hostedPublicationRelease";
 import {PILOT_URL,publicationPilotEnabled,allowedViewer,parseControls,parseDocuments,parseDownloadProof,planPublication,validateCommandResult,type PilotViewer,type PilotRole,type Controls,type PublicationAction,type PilotDocument} from "./hostedPublicationModel";
 const PREFIX="schoolnet_bulletin_v2_pilot_";
 export function isPublicationPilotEnabled(){
- return typeof window!=="undefined"&&publicationPilotEnabled({dev:import.meta.env.DEV,optIn:import.meta.env.VITE_SCHOOLNET_PUBLICATION_PILOT,origin:window.location.origin,url:String(import.meta.env.VITE_SUPABASE_URL??"")});
+ return typeof window!=="undefined"&&publicationPilotEnabled({dev:import.meta.env.DEV,prod:import.meta.env.PROD,productionReleased:SCHOOLNET_PUBLICATION_RELEASED,optIn:import.meta.env.VITE_SCHOOLNET_PUBLICATION_PILOT,origin:window.location.origin,url:String(import.meta.env.VITE_SUPABASE_URL??"")});
 }
 export function canOpenPublicationPilot(user:PilotViewer|null|undefined,role:PilotRole){
  return isPublicationPilotEnabled()&&allowedViewer(user,role);

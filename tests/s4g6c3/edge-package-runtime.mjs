@@ -5,16 +5,16 @@ import {mkdirSync,readFileSync,writeFileSync,existsSync,realpathSync} from "node
 import {join,resolve,relative,isAbsolute} from "node:path";
 import {spawnSync} from "node:child_process";
 import {randomUUID,randomBytes} from "node:crypto";
-import {buildEdgePackages,PUBLICATION,FAMILY} from "../../scripts/schoolnet-v8-s4g6c-edge-package.mjs";
+import {buildEdgePackages,buildProductionEdgePackages,PRODUCTION_ORIGIN,PUBLICATION,FAMILY} from "../../scripts/schoolnet-v8-s4g6c-edge-package.mjs";
 assert.equal(process.env.CI,"true");
 const root=resolve(process.argv[3]??"");
 const parent=realpathSync(process.env.RUNNER_TEMP);
 const rel=relative(parent,root);
 assert.equal(rel,"schoolnet-c3-edge-bundle-ci","Only the dedicated temp project is allowed");
 assert.ok(!isAbsolute(rel));
-const API="http://127.0.0.1:56421",ORIGIN="http://localhost:5173";
+const API="http://127.0.0.1:56421",ORIGIN=PRODUCTION_ORIGIN;
 const project="schoolnet_c3_edge_bundle_ci";
-const bundles=buildEdgePackages();
+const bundles=buildProductionEdgePackages();
 assert.throws(()=>buildEdgePackages(p=>readFileSync(p,"utf8")+"\n// tamper"),/Unreviewed Edge source/);
 assert.deepEqual(bundles.map(b=>[b.name,b.files.length,b.verify_jwt]),[[PUBLICATION,3,true],[FAMILY,2,true]]);
 const config=readFileSync("tests/s4c3c35-supabase-ci/supabase/config.toml","utf8").replace('project_id = "schoolnet_s4c3c35_full_auth_http_ci"','project_id = "'+project+'"').replace(/5542([1-4])/g,'5642$1')+
@@ -80,9 +80,11 @@ if(process.argv[2]==="stage"){
   assert.equal(workerPreflight.status,204,b.name+" worker OPTIONS");
   assert.equal(workerPreflight.headers.get("access-control-allow-origin"),ORIGIN);
   assert.match(workerPreflight.headers.get("cache-control")??"",/no-store/);
-  const foreign=await raw("OPTIONS","https://foreign.example",jwt);
-  assert.equal(foreign.status,403);
-  assert.equal(foreign.headers.get("access-control-allow-origin"),null);
+  for(const origin of ["https://foreign.example","http://localhost:5173","http://127.0.0.1:5173","https://schoolnet-snowy.vercel.app.example.test","https://schoolnet-preview.vercel.app"]){
+   const foreign=await raw("OPTIONS",origin,jwt);
+   assert.equal(foreign.status,403);assert.equal(foreign.headers.get("access-control-allow-origin"),null);
+   const blocked=await raw("POST",origin,jwt,input[b.name]);assert.equal(blocked.status,403);assert.equal(await blocked.text(),"Access denied");
+  }
   for(const invoke of [req,raw]){
    const wrongOrigin=await invoke("POST","https://foreign.example",jwt,input[b.name]);
    assert.equal(wrongOrigin.status,403);

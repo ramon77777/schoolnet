@@ -9,6 +9,12 @@ on:
       - 'supabase/functions/schoolnet-pilot-publication/**'
       - 'supabase/functions/schoolnet-pilot-family-download/**'
       - '.github/workflows/schoolnet-v8-s4g6c-edge-package-ci.yml'
+  push:
+    branches: [release/schoolnet-v8-r2-pilot-20261208]
+    paths:
+      - 'scripts/schoolnet-v8-s4g6c-edge-package.mjs'
+      - 'tests/s4g6c3/edge-package-runtime.mjs'
+      - '.github/workflows/schoolnet-v8-s4g6c-edge-package-ci.yml'
   workflow_dispatch:
 permissions:
   contents: read
