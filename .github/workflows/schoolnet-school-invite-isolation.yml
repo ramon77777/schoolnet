@@ -1,0 +1,61 @@
+name: SCHOOLNET - School administrator invitation isolation
+on:
+  push:
+    branches: [fix/schoolnet-school-invite-isolation-20261208]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/auth/**'
+      - 'src/lib/supabaseClient.ts'
+      - 'supabase/functions/schoolnet-admin-invitation/**'
+      - 'scripts/test-schoolnet-school-invite*.mjs'
+      - '.github/workflows/schoolnet-school-invite-isolation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --experimental-strip-types --test scripts/test-schoolnet-school-invite-isolation.mjs scripts/test-schoolnet-student-invite-guards.mjs scripts/test-schoolnet-session-continuity.mjs
+      - run: npm run lint
+      - run: npm run build
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+      - run: deno check --node-modules-dir=auto supabase/functions/schoolnet-admin-invitation/index.ts
+  actual-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: npm ci --no-audit --no-fund
+      - name: Start isolated local stack
+        working-directory: tests/s4c3c35-supabase-ci
+        run: |
+          sed -i -E 's/5542([1-4])/5682\1/g' supabase/config.toml
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,inbucket
+      - name: Real GoTrue and isolated invitation password flow
+        run: node --experimental-strip-types --test scripts/test-schoolnet-school-invite-real-auth.mjs
+      - name: Destroy only disposable stack
+        if: always()
+        working-directory: tests/s4c3c35-supabase-ci
+        run: supabase stop --no-backup || true

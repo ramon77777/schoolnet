@@ -1,5 +1,6 @@
 // src/lib/supabaseClient.ts
 import { createClient } from "@supabase/supabase-js";
+import { isSchoolInviteLocation } from "@/features/auth/lib/schoolInviteModel";
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "") as string;
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "") as string;
@@ -30,6 +31,12 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true, // utile pour magic link / oauth
+    detectSessionInUrl: typeof window === "undefined" || !isSchoolInviteLocation(window.location.search,window.location.hash), // refuse school invite auto-consumption
   },
 });
+
+// Dedicated non-persisting OTP session. No shared storage, no BroadcastChannel
+// with the main client, no automatic URL detection, no token refresh timer.
+export function createSchoolInviteClient() {
+  return createClient(supabaseUrl,supabaseAnonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"schoolnet-school-invite-"+crypto.randomUUID()}});
+}
