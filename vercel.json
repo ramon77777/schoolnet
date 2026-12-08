@@ -18,7 +18,9 @@
       "feature/schoolnet-v8-s4d7-controlled-publication-20261130": false,
       "feature/schoolnet-v8-s4d8-family-ui-lab-20261130": false,
       "feature/schoolnet-v8-s4c3c-release-candidate-20261130": false,
-      "feature/schoolnet-v8-s4d1-attendance-overview-20261130": false
+      "feature/schoolnet-v8-s4d1-attendance-overview-20261130": false,
+      "release/schoolnet-v8-consolidation-20261208": false,
+      "feature/schoolnet-v8-s4e1-timetable-20261208": false
     }
   }
 }

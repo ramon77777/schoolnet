@@ -1,0 +1,45 @@
+-- Disconnected Docker PostgreSQL fixture, claims simulated (not Auth JWT verification).
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE SCHEMA auth;
+CREATE SCHEMA extensions;
+CREATE SCHEMA schoolnet_private;
+REVOKE ALL ON SCHEMA schoolnet_private FROM PUBLIC,anon,service_role;
+GRANT USAGE ON SCHEMA auth,public,schoolnet_private TO authenticated;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $f$
+ SELECT COALESCE(NULLIF(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)
+$f$;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT (auth.jwt()->>'sub')::uuid $f$;
+CREATE TABLE auth.users(id uuid PRIMARY KEY,deleted_at timestamptz,banned_until timestamptz,is_anonymous boolean NOT NULL DEFAULT false);
+CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES auth.users,not_after timestamptz);
+CREATE TYPE public.user_role AS ENUM('admin','school_admin','teacher','student','parent');
+CREATE TYPE public.course_status AS ENUM('active','archived','draft');
+CREATE TABLE public.profiles(id uuid PRIMARY KEY REFERENCES auth.users,role public.user_role NOT NULL,full_name text NOT NULL);
+CREATE FUNCTION public.get_my_role() RETURNS public.user_role LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $f$ SELECT role FROM public.profiles WHERE id=auth.uid() $f$;
+CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $f$ SELECT COALESCE(public.get_my_role()='admin',false) $f$;
+CREATE FUNCTION public.is_teacher() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $f$ SELECT COALESCE(public.get_my_role()='teacher',false) $f$;
+CREATE TABLE public.schoolnet_schools(id uuid PRIMARY KEY,status text NOT NULL);
+CREATE TABLE public.schoolnet_school_memberships(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),school_id uuid REFERENCES public.schoolnet_schools,user_id uuid REFERENCES public.profiles,member_role text,status text,revoked_at timestamptz,UNIQUE(school_id,user_id));
+CREATE TABLE public.school_years(id uuid PRIMARY KEY,name text NOT NULL,is_current boolean NOT NULL);
+CREATE TABLE public.classes(id uuid PRIMARY KEY,school_id uuid REFERENCES public.schoolnet_schools,school_year_id uuid REFERENCES public.school_years,learning_context text NOT NULL);
+CREATE TABLE public.courses(id uuid PRIMARY KEY,class_id uuid REFERENCES public.classes,status public.course_status NOT NULL);
+CREATE TABLE public.class_teachers(class_id uuid REFERENCES public.classes,teacher_id uuid REFERENCES public.profiles);
+CREATE TABLE public.course_teachers(course_id uuid REFERENCES public.courses,teacher_id uuid REFERENCES public.profiles);
+CREATE TABLE public.class_students(class_id uuid REFERENCES public.classes,student_id uuid REFERENCES public.profiles);
+CREATE TABLE public.parent_links(parent_id uuid REFERENCES public.profiles,student_id uuid REFERENCES public.profiles);
+CREATE TABLE schoolnet_private.school_course_links(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),course_id uuid REFERENCES public.courses);
+CREATE FUNCTION public.qa_id(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE AS $f$ SELECT ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid $f$;
+INSERT INTO auth.users(id) SELECT public.qa_id(n) FROM generate_series(1,6) n;
+INSERT INTO public.profiles SELECT public.qa_id(n),r::public.user_role,'Fixture '||n FROM (VALUES (1,'admin'),(2,'school_admin'),(3,'school_admin'),(4,'teacher'),(5,'student'),(6,'parent')) v(n,r);
+INSERT INTO auth.sessions SELECT public.qa_id(n+10),public.qa_id(n),NULL FROM generate_series(1,6) n;
+INSERT INTO public.schoolnet_schools VALUES(public.qa_id(101),'active'),(public.qa_id(102),'active');
+INSERT INTO public.schoolnet_school_memberships(school_id,user_id,member_role,status) VALUES(public.qa_id(101),public.qa_id(2),'school_admin','active'),(public.qa_id(102),public.qa_id(3),'school_admin','active'),(public.qa_id(101),public.qa_id(4),'teacher','active');
+INSERT INTO public.school_years VALUES(public.qa_id(201),'Fixture year',true);
+INSERT INTO public.classes VALUES(public.qa_id(301),NULL,public.qa_id(201),'legacy_unclassified'),(public.qa_id(302),public.qa_id(101),public.qa_id(201),'school');
+INSERT INTO public.courses VALUES(public.qa_id(401),public.qa_id(301),'active'),(public.qa_id(402),public.qa_id(302),'active');
+INSERT INTO schoolnet_private.school_course_links(course_id) VALUES(public.qa_id(402));
+INSERT INTO public.class_teachers VALUES(public.qa_id(301),public.qa_id(4)),(public.qa_id(302),public.qa_id(4));
+INSERT INTO public.course_teachers VALUES(public.qa_id(401),public.qa_id(4)),(public.qa_id(402),public.qa_id(4));
+INSERT INTO public.class_students VALUES(public.qa_id(301),public.qa_id(5));
+INSERT INTO public.parent_links VALUES(public.qa_id(6),public.qa_id(5));

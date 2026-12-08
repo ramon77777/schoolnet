@@ -24,6 +24,7 @@ import usePendingPublicRequestsCount from "@/features/enrollments/hooks/usePendi
 import { useMessagingNotifications } from "@/features/messaging/hooks/useMessagingNotifications";
 import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
 import { createPortal } from "react-dom";
+import { SCHOOL_TIMETABLE_RELEASED } from "@/features/timetable/lib/schoolTimetableRelease";
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
   `sn-nav-item ${isActive ? "sn-nav-item-active" : "sn-nav-item-inactive"}`;
@@ -559,6 +560,7 @@ export default function DashboardLayout() {
             {canOpenPublicationPilot(user,"school_admin")&&<NavLink className={navItem} to="/app/school/bulletin-publication">📄 Publication des bulletins</NavLink>}
             <NavLink className={navItem} to="/app/school/report-specimen">📝 Maquette de bulletin</NavLink>
             <NavLink className={navItem} to="/app/school/courses">📘 Cours officiels</NavLink>
+            {SCHOOL_TIMETABLE_RELEASED && <><NavLink className={navItem} to="/app/school/rooms">🚪 Salles</NavLink><NavLink className={navItem} to="/app/school/timetable">📅 Emplois du temps</NavLink></>}
              <NavLink className={navItem} to="/app/school/assessments">🧪 Évaluations officielles</NavLink>
             <NavLink className={navItem} to="/app/school/academic-subjects">📚 Matières de mon établissement</NavLink>
             <NavLink className={navItem} to="/app/school/grading-settings">📐 Périodes et coefficients</NavLink>
