@@ -48,6 +48,8 @@ jobs:
       - run: npm run build
       - name: Consolidated pre-release switches and exact legacy path
         run: node --experimental-strip-types --test tests/consolidation/release-gates.test.mjs tests/s4e1-visual/model.test.mjs tests/s4e1-visual/reader-model.test.mjs
+      - name: Private Storage backup helper synthetic contract (no credentials)
+        run: node --test tests/consolidation/storage-backup.test.mjs
   isolated-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
