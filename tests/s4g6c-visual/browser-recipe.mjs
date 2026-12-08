@@ -38,7 +38,7 @@ try{
   const event=page.waitForEvent("download");await button("Télécharger le bulletin").click();const d=await event;
   assert.equal(d.suggestedFilename(),"SCHOOLNET-Bulletin-specimen-R3.pdf");
   const data=await readFile(await d.path());assert.equal(data.subarray(0,5).toString(),"%PDF-");assert.ok(data.length>=500);
-  assert.match(data.toString(),"SPECIMEN FICTIF");
+  assert.match(data.toString(),/SPECIMEN FICTIF/);
   return createHash("sha256").update(data).digest("hex");
  };
  await page.goto(origin);await visible(page.getByRole("heading",{name:"Publication des bulletins"}));
