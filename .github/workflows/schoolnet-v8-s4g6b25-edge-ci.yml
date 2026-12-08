@@ -74,9 +74,13 @@ jobs:
       - name: Start new clean local Auth and Storage
         working-directory: tests/s4c3c35-supabase-ci
         run: |
+          # Separate C3 lab port range; checkout is disposable.
+          sed -i -E 's/5542([1-4])/5652\1/g' supabase/config.toml
           supabase start --help
           supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,inbucket
       - name: C3 real JWT and Storage publication lifecycle
+        env:
+          SCHOOLNET_C3_LOCAL_API_PORT: '56521'
         run: node --test tests/s4g6c3/publication-real-http-disposable.mjs
       - name: Destroy only the local disposable stack
         if: always()

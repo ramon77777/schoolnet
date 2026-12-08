@@ -12,12 +12,12 @@ const parent=realpathSync(process.env.RUNNER_TEMP);
 const rel=relative(parent,root);
 assert.equal(rel,"schoolnet-c3-edge-bundle-ci","Only the dedicated temp project is allowed");
 assert.ok(!isAbsolute(rel));
-const API="http://127.0.0.1:55421",ORIGIN="http://localhost:5173";
+const API="http://127.0.0.1:56421",ORIGIN="http://localhost:5173";
 const project="schoolnet_c3_edge_bundle_ci";
 const bundles=buildEdgePackages();
 assert.throws(()=>buildEdgePackages(p=>readFileSync(p,"utf8")+"\n// tamper"),/Unreviewed Edge source/);
 assert.deepEqual(bundles.map(b=>[b.name,b.files.length,b.verify_jwt]),[[PUBLICATION,3,true],[FAMILY,2,true]]);
-const config=readFileSync("tests/s4c3c35-supabase-ci/supabase/config.toml","utf8").replace('project_id = "schoolnet_s4c3c35_full_auth_http_ci"','project_id = "'+project+'"')+
+const config=readFileSync("tests/s4c3c35-supabase-ci/supabase/config.toml","utf8").replace('project_id = "schoolnet_s4c3c35_full_auth_http_ci"','project_id = "'+project+'"').replace(/5542([1-4])/g,'5642$1')+
  "\n"+bundles.map(b=>"[functions."+b.name+"]\nenabled = true\nverify_jwt = true\nentrypoint = \"./functions/"+b.name+"/index.ts\"\n").join("\n");
 if(process.argv[2]==="stage"){
  assert.ok(!existsSync(root),"Refuse existing project");
@@ -46,6 +46,11 @@ if(process.argv[2]==="stage"){
  const runtimeUrl=runtimeEnv.find(s=>s.startsWith("SUPABASE_URL="))?.slice("SUPABASE_URL=".length);
  // No hosted project URL can be used by this worker.
  assert.ok(runtimeUrl&&/^http:\/\/(?:kong|supabase_kong_[a-z0-9_]+|127\.0\.0\.1|localhost)(?::[0-9]+)?\/?$/.test(runtimeUrl),"Unrecognized non-local worker URL");
+ const networks=JSON.parse(run("docker",["inspect","--format","{{json .NetworkSettings.Networks}}",edge]));
+ const ips=Object.values(networks).map(n=>n.IPAddress).filter(Boolean);
+ assert.equal(ips.length,1,"Expected one isolated Docker network");
+ assert.match(ips[0],/^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})$/);
+ const direct="http://"+ips[0]+":9000";
  const email="qa-"+randomUUID()+"@example.test",password=randomBytes(24).toString("hex");
  const signup=await fetch(API+"/auth/v1/signup",{method:"POST",headers:{apikey:env.ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password}),signal:AbortSignal.timeout(15000)});
  assert.ok(signup.ok,"Could not create local test account");
@@ -59,27 +64,34 @@ if(process.argv[2]==="stage"){
  const id=()=>randomUUID();
  const input={ [PUBLICATION]:{caseId:id(),requestId:id(),version:11,sha256:"a".repeat(64),previousEventId:null,idempotencyKey:id()}, [FAMILY]:{caseId:id(),publicationId:id()} };
  for(const b of bundles){
-  const endpoint=API+"/functions/v1/"+b.name;
-  const req=(method,origin,token,body)=>fetch(endpoint,{method,headers:{Origin:origin,apikey:env.ANON_KEY,...(token?{Authorization:"Bearer "+token}:{}),...(body===undefined?{}:{"Content-Type":"application/json"})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(90000)});
-  let preflight;
-  for(let attempt=0;attempt<3;attempt++){
-   preflight=await req("OPTIONS",ORIGIN,jwt);
-   if(preflight.status===204)break;
-   if(![502,503,504].includes(preflight.status))break;
-   await new Promise(r=>setTimeout(r,1000));
+  const request=(base,method,origin,token,body)=>fetch(base,{method,headers:{Origin:origin,apikey:env.ANON_KEY,...(token?{Authorization:"Bearer "+token}:{}),...(body===undefined?{}:{"Content-Type":"application/json"}),...(method==="OPTIONS"?{"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,apikey,content-type"}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(90000)});
+  const gateway=API+"/functions/v1/"+b.name,worker=direct+"/"+b.name;
+  const req=(...args)=>request(gateway,...args);
+  const raw=(...args)=>request(worker,...args);
+  // Kong's local CORS plugin can answer OPTIONS without invoking our handler.
+  // Assert the actual handler contract directly on the private Docker network.
+  const preflight=await req("OPTIONS",ORIGIN,null);
+  assert.ok([200,204].includes(preflight.status),b.name+" gateway OPTIONS");
+  assert.ok([ORIGIN,"*"].includes(preflight.headers.get("access-control-allow-origin")));
+  const workerPreflight=await raw("OPTIONS",ORIGIN,jwt);
+  assert.equal(workerPreflight.status,204,b.name+" worker OPTIONS");
+  assert.equal(workerPreflight.headers.get("access-control-allow-origin"),ORIGIN);
+  assert.match(workerPreflight.headers.get("cache-control")??"",/no-store/);
+  const foreign=await raw("OPTIONS","https://foreign.example",jwt);
+  assert.equal(foreign.status,403);
+  assert.equal(foreign.headers.get("access-control-allow-origin"),null);
+  for(const invoke of [req,raw]){
+   const wrongOrigin=await invoke("POST","https://foreign.example",jwt,input[b.name]);
+   assert.equal(wrongOrigin.status,403);
+   assert.equal(await wrongOrigin.text(),"Access denied");
+   const wrongMethod=await invoke("GET",ORIGIN,jwt);assert.equal(wrongMethod.status,405);
+   const badBody=await invoke("POST",ORIGIN,jwt,{...input[b.name],objectPath:"not allowed"});assert.equal(badBody.status,400);
+   const noToken=await invoke("POST",ORIGIN,null,input[b.name]);assert.equal(noToken.status,401,b.name+" missing JWT");
+   const badToken=await invoke("POST",ORIGIN,"not-a-jwt",input[b.name]);assert.equal(badToken.status,401,b.name+" invalid JWT");
+   const wrongProject=await invoke("POST",ORIGIN,jwt,input[b.name]);assert.equal(wrongProject.status,b.name===PUBLICATION?409:403,b.name+" project guard");
+   assert.deepEqual(await wrongProject.json(),{error:b.name===PUBLICATION?"PUBLICATION_UNAVAILABLE":"BULLETIN_UNAVAILABLE"});
+   assert.match(wrongProject.headers.get("cache-control")??"",/no-store/);
   }
-  assert.equal(preflight.status,204,b.name+" runtime/OPTIONS");
-  assert.equal(preflight.headers.get("access-control-allow-origin"),ORIGIN);
-  assert.match(preflight.headers.get("cache-control")??"",/no-store/);
-  const wrongOrigin=await req("POST","https://foreign.example",jwt,input[b.name]);assert.equal(wrongOrigin.status,403);
-  assert.equal(wrongOrigin.headers.get("access-control-allow-origin"),null);
-  const wrongMethod=await req("GET",ORIGIN,jwt);assert.equal(wrongMethod.status,405);
-  const badBody=await req("POST",ORIGIN,jwt,{...input[b.name],objectPath:"not allowed"});assert.equal(badBody.status,400);
-  const noToken=await req("POST",ORIGIN,null,input[b.name]);assert.equal(noToken.status,401,b.name+" missing JWT gateway");
-  const badToken=await req("POST",ORIGIN,"not-a-jwt",input[b.name]);assert.equal(badToken.status,401,b.name+" invalid JWT gateway");
-  const wrongProject=await req("POST",ORIGIN,jwt,input[b.name]);assert.equal(wrongProject.status,b.name===PUBLICATION?409:403,b.name+" project guard");
-  assert.deepEqual(await wrongProject.json(),{error:b.name===PUBLICATION?"PUBLICATION_UNAVAILABLE":"BULLETIN_UNAVAILABLE"});
-  assert.match(wrongProject.headers.get("cache-control")??"",/no-store/);
   console.log("PASS: "+b.name+" actual local gateway and worker, CORS, JWT, method, input and fail-closed target.");
  }
  console.log("PASS: exact candidate files executed through local Supabase Edge Runtime; no hosted calls.");

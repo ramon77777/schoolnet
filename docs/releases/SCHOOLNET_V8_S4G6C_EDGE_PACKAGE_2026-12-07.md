@@ -12,3 +12,6 @@ Inspection principal avant qualification: seul schoolnet-pilot-bulletin-pdf v2 A
 
 ## GO séparés
 Sauvegarde DB actualisée et copie/restauration privée des 3 PDF avant activation; acteurs/mandats fictifs et politique métier validés; puis installation SQL dormante, vérification, déploiement strictement des deux nouveaux slugs avec JWT=true, validation hébergée des refus sans grants; activation distincte, recette navigateur groupée. Ne jamais remplacer schoolnet-pilot-bulletin-pdf, déployer main/Vercel ni publier avant GO. En cas d'échec, suspendre les RPC avec le paquet et vérifier la clôture des accès sans supprimer l'historique. Pas de commande PC.
+
+## 08/12/2026 — ajustement de la recette locale
+Le 07/12, Kong local répondait OPTIONS 204 avec Access-Control-Allow-Origin=* avant le worker. Distinguer préflight de passerelle et réponse directe du worker dans son réseau Docker privé. Les POST restent testés des deux côtés; aucune modification de CORS/JWT métier. Isoler plages 56421–56424 (bundle) et 56521–56524 (C3 intégré), exclure inbucket inutilisé du B2.6 suite aux collisions 55422/55424. Aucun changement du projet principal. Recette à confirmer.

@@ -14,7 +14,8 @@ import {verifyDownload} from "../../supabase/functions/schoolnet-pilot-family-do
 import {buildEdgePackages} from "../../scripts/schoolnet-v8-s4g6c-edge-package.mjs";
 
 assert.equal(process.env.CI,"true");
-const API="http://127.0.0.1:55421",PUB="http://127.0.0.1:55826",DOWNLOAD="http://127.0.0.1:55827",ORIGIN="http://localhost:5173";
+const apiPort=process.env.SCHOOLNET_C3_LOCAL_API_PORT??"55421";assert.ok(["55421","56521"].includes(apiPort));
+const API="http://127.0.0.1:"+apiPort,PUB="http://127.0.0.1:55826",DOWNLOAD="http://127.0.0.1:55827",ORIGIN="http://localhost:5173";
 const BUCKET="schoolnet-v2-pilot-private-pdf";
 const cwd=resolve("tests/s4c3c35-supabase-ci"),container="supabase_db_schoolnet_s4c3c35_full_auth_http_ci";
 function run(cmd,args,opts={}){
@@ -200,7 +201,7 @@ test("C3 integrated: genuine sessions, private rendered PDF, authorize/request/f
    if(f==="index.ts")body=body.replace('https://anttmbhaphkhmkoqsofd.supabase.co',API).replace("Deno.serve(create",`Deno.serve({hostname:"127.0.0.1",port:${port}},create`);
    assert.ok(!body.includes("anttmbhaphkhmkoqsofd.supabase.co"));writeFileSync(join(dir,f),body);
   }
-  const child=spawn("deno",["run","--no-check","--allow-net=127.0.0.1:55421,127.0.0.1:"+port,"--allow-env","--allow-read="+temp,join(dir,"index.ts")],
+  const child=spawn("deno",["run","--no-check","--allow-net=127.0.0.1:"+apiPort+",127.0.0.1:"+port,"--allow-env","--allow-read="+temp,join(dir,"index.ts")],
    {cwd:temp,env:{PATH:process.env.PATH,HOME:process.env.HOME,DENO_DIR:join(temp,"cache"),SUPABASE_URL:API,SUPABASE_ANON_KEY:env.ANON_KEY,SUPABASE_SERVICE_ROLE_KEY:env.SERVICE_ROLE_KEY},stdio:["ignore","ignore","pipe"]});
   children.push(child);let diag="";child.stderr.on("data",b=>{diag=(diag+String(b)).slice(-2500);});
   const diagnostic=()=>secretValues.reduce((x,key)=>x.replaceAll(key,"[redacted]"),diag);

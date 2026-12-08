@@ -36,7 +36,7 @@ jobs:
         working-directory: tests/s4c3c35-supabase-ci
         run: |
           supabase start --help
-          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          supabase start -x realtime,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,inbucket
       - name: Validate B2.6 RPCs over HTTP
         run: node --test tests/s4g6b26/hosted-contract-http-disposable.mjs
       - name: Destroy disposable stack
