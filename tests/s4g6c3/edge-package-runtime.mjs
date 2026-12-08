@@ -50,7 +50,10 @@ if(process.argv[2]==="stage"){
  const ips=Object.values(networks).map(n=>n.IPAddress).filter(Boolean);
  assert.equal(ips.length,1,"Expected one isolated Docker network");
  assert.match(ips[0],/^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})$/);
- const direct="http://"+ips[0]+":9000";
+ // Supabase CLI v2.122.1 routes Kong functions-v1 to EdgeRuntimeId:8081.
+ // See apps/cli/src/commands/start/templates/kong.yml.ts at that exact tag.
+ // Do not infer the worker listener from the generic Edge Runtime default.
+ const direct="http://"+ips[0]+":8081";
  const email="qa-"+randomUUID()+"@example.test",password=randomBytes(24).toString("hex");
  const signup=await fetch(API+"/auth/v1/signup",{method:"POST",headers:{apikey:env.ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password}),signal:AbortSignal.timeout(15000)});
  assert.ok(signup.ok,"Could not create local test account");

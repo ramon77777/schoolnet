@@ -15,3 +15,6 @@ Sauvegarde DB actualisée et copie/restauration privée des 3 PDF avant activati
 
 ## 08/12/2026 — ajustement de la recette locale
 Le 07/12, Kong local répondait OPTIONS 204 avec Access-Control-Allow-Origin=* avant le worker. Distinguer préflight de passerelle et réponse directe du worker dans son réseau Docker privé. Les POST restent testés des deux côtés; aucune modification de CORS/JWT métier. Isoler plages 56421–56424 (bundle) et 56521–56524 (C3 intégré), exclure inbucket inutilisé du B2.6 suite aux collisions 55422/55424. Aucun changement du projet principal. Recette à confirmer.
+
+## 08/12/2026 — suite des contrôles
+492ea350 : six CI de non-régression réussies; seule CI bundle runtime échoue ECONNREFUSED sur IP privée Docker:9000. Le template Kong officiel de Supabase CLI v2.122.1 (apps/cli/src/commands/start/templates/kong.yml.ts, service functions-v1) route vers EdgeRuntimeId:8081. Corriger le port du smoke direct uniquement, conserver les assertions CORS/JWT/POST strictes. Résultat à confirmer; aucun code métier ou SQL modifié. Sauvegarde PostgreSQL du 08/12 réussie; copie Storage et restauration indépendante temporairement différées sur demande du propriétaire. Développement/recette isolée poursuivis, aucun GO principal ou publication avant contrôle des sauvegardes.
