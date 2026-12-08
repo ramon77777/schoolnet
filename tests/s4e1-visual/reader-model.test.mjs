@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {parseReaderContext,parseReaderPage} from "../../src/features/timetable/lib/schoolTimetableReaderModel.ts";
+const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const child={id:id(1),name:"Enfant A",schoolName:"École A",className:"6e A",yearName:"2026-2027"};
+const slot={id:id(2),schoolId:id(3),schoolName:"École A",yearId:id(4),yearName:"2026-2027",classId:id(5),className:"6e A",courseId:id(6),courseTitle:"Mathématiques",teacherName:"Enseignant A",roomName:null,roomCode:null,day:1,startsAt:"08:00:00",endsAt:"10:00:00"};
+const page={role:"parent",studentId:child.id,items:[slot],nextCursor:null};
+test("parent context exact role and no duplicate children",()=>{assert.deepEqual(parseReaderContext({role:"parent",children:[child]},"parent"),{children:[child]});assert.throws(()=>parseReaderContext({role:"teacher",children:[child]},"teacher"));assert.throws(()=>parseReaderContext({role:"parent",children:[child,child]},"parent"))});
+test("page exact role and selected child",()=>{assert.equal(parseReaderPage(page,"parent",child.id).items[0].notes,null);assert.throws(()=>parseReaderPage(page,"parent",id(99)));assert.throws(()=>parseReaderPage(page,"teacher",null))});
+test("reject notes and invalid times",()=>{assert.throws(()=>parseReaderPage({...page,items:[{...slot,notes:"secret"}]},"parent",child.id));assert.throws(()=>parseReaderPage({...page,items:[{...slot,day:8}]},"parent",child.id));assert.throws(()=>parseReaderPage({...page,items:[{...slot,endsAt:"07:00:00"}]},"parent",child.id))});

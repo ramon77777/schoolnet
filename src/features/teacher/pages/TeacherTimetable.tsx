@@ -1,3 +1,4 @@
+import SchoolTimetableAccessTabs from "@/features/timetable/components/SchoolTimetableAccessTabs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import TimetableWeeklyView from "@/features/timetable/components/TimetableWeeklyView";
@@ -7,7 +8,7 @@ import {
 } from "@/features/timetable/lib/timetableApi";
 import type { TimetableSlot } from "@/features/timetable/types/timetable.types";
 
-export default function TeacherTimetable() {
+function LegacyTeacherTimetable() {
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -260,3 +261,5 @@ export default function TeacherTimetable() {
     </div>
   );
 }
+
+export default function TeacherTimetable(){return <SchoolTimetableAccessTabs role="teacher" legacy={<LegacyTeacherTimetable/>}/>;}

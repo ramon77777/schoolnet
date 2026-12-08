@@ -1,3 +1,4 @@
+import SchoolTimetableAccessTabs from "@/features/timetable/components/SchoolTimetableAccessTabs";
 import {
   useCallback,
   useEffect,
@@ -18,7 +19,7 @@ import type {
 
 import { useAuth } from "@/lib/auth/AuthProvider";
 
-export default function StudentTimetable() {
+function LegacyStudentTimetable() {
   const {
     user,
     loading: authLoading,
@@ -381,3 +382,5 @@ export default function StudentTimetable() {
     </div>
   );
 }
+
+export default function StudentTimetable(){return <SchoolTimetableAccessTabs role="student" legacy={<LegacyStudentTimetable/>}/>;}

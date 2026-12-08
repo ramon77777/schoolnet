@@ -42,3 +42,13 @@ export const transport={
   slots.push({...next,id:crypto.randomUUID(),version:1});
  }
 };
+
+// Reader views reuse this synthetic schedule. No legacy/family data loaded from a server.
+export function reader(role){
+ const children=role==="parent"?[{id:id(101),name:"Enfant A",schoolName:schools[0].name,className:"6e A",yearName:years[0].name},{id:id(102),name:"Enfant B",schoolName:schools[1].name,className:"6e A",yearName:years[0].name}]:[];
+ return {context:async s=>copy({children},s),slots:async(child,s)=>{
+  if(role==="parent"&&!children.some(c=>c.id===child))fail("42501","UNAVAILABLE");
+  const allowed=slots.filter(t=>t.isActive&&t.sourceAvailable&&(role==="teacher"?t.teacherId===id(13):t.schoolId===(child===id(102)?id(2):id(1))));
+  return copy(allowed.map(t=>({id:t.id,schoolId:t.schoolId,schoolName:schools.find(s=>s.id===t.schoolId).name,yearId:t.yearId,schoolYearName:years[0].name,classId:t.classId,className:t.className,courseId:t.courseId,courseTitle:t.courseTitle,teacherName:t.teacherName,roomName:t.roomName,roomCode:rooms.find(r=>r.id===t.roomId)?.code??null,dayOfWeek:t.day,startsAt:t.startsAt,endsAt:t.endsAt,notes:null})),s);
+ }};
+}

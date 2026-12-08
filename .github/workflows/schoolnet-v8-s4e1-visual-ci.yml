@@ -1,9 +1,12 @@
-name: SCHOOLNET V8 S4-E.1.5 - Local administrator UI
+name: SCHOOLNET V8 S4-E.1.5-6 - School timetable UI
 on:
   push:
     branches: [feature/schoolnet-v8-s4e1-timetable-20261208]
     paths:
       - 'src/features/timetable/**'
+      - 'src/features/teacher/pages/TeacherTimetable.tsx'
+      - 'src/features/student/pages/StudentTimetable.tsx'
+      - 'src/features/parent/pages/ParentTimetable.tsx'
       - 'src/routes/router.tsx'
       - 'src/layouts/DashboardLayout.tsx'
       - 'tests/s4e1-visual/**'
@@ -27,7 +30,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - name: Validate UI response contracts and release gate
-        run: node --experimental-strip-types --test tests/s4e1-visual/model.test.mjs
+        run: node --experimental-strip-types --test tests/s4e1-visual/model.test.mjs tests/s4e1-visual/reader-model.test.mjs
       - name: Install pinned browser tooling separately
         run: npm install --prefix "$RUNNER_TEMP/schoolnet-timetable-tools" --no-save --no-package-lock playwright@1.56.1
       - name: Isolated browser recipe using actual components
