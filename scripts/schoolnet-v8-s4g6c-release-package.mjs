@@ -92,6 +92,10 @@ export function buildPackage(read) {
  }
  const close=functions.map(f=>"REVOKE ALL ON FUNCTION "+f+" FROM PUBLIC,anon,authenticated,service_role;").join("\n");
  const open=grants.map(([f,r])=>"GRANT EXECUTE ON FUNCTION "+f+" TO "+r+";").join("\n");
+ // Trigger dependencies must be removed before functions returning table row types.
+ const triggers=[...body.matchAll(/^CREATE TRIGGER ([a-z_0-9]+) [^\n]*? ON ([a-z_0-9]+\.[a-z_0-9]+)\b/gm)].map(m=>[m[1],m[2]]);
+ assert.equal(triggers.length,7);
+ assert.ok(triggers.every(([,table])=>tables.includes(table)));
  // Not a data recovery/restore. Only an empty, never-used dormant package.
  // Locks prohibit inserts between the emptiness check and removal. RESTRICT
  // refuses external dependencies; transaction rollback restores any removed object.
@@ -102,8 +106,9 @@ export function buildPackage(read) {
  " EXECUTE format('SELECT EXISTS(SELECT 1 FROM %s)',x::regclass) INTO used;\n"+
  " IF used THEN RAISE EXCEPTION 'S4G6C_NONEMPTY_NO_UNINSTALL'; END IF;\n"+
  " END LOOP; END $empty$;\n"+
- "DROP TABLE "+tables.join(",")+" RESTRICT;\n"+
+ triggers.map(([name,table])=>"DROP TRIGGER "+name+" ON "+table+" RESTRICT;\n").join("")+
  "DROP FUNCTION "+functions.join(",")+" RESTRICT;\n"+
+ "DROP TABLE "+tables.join(",")+" RESTRICT;\n"+
  preflight;
 
  return {tables,functions,grants,
