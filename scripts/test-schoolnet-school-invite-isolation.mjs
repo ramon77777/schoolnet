@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {buildSchoolInviteLink} from "../supabase/functions/schoolnet-admin-invitation/schoolInviteLink.ts";
 import {isSchoolInviteLocation,parseSchoolInvite,passwordChangeMessage} from "../src/features/auth/lib/schoolInviteModel.ts";
 import {createSchoolInviteFlow} from "../src/features/auth/lib/schoolInviteFlow.ts";
-const A="00000000-0000-4000-8000-000000000001",B="00000000-0000-4000-8000-000000000002",HASH="a".repeat(64),URL0="https://schoolnet-snowy.vercel.app/auth/reset-password?mode=school-invite";
+const A="00000000-0000-4000-8000-000000000001",B="00000000-0000-4000-8000-000000000002",HASH="a".repeat(56),URL0="https://schoolnet-snowy.vercel.app/auth/reset-password?mode=school-invite";
 const url=new URL(buildSchoolInviteLink(new URL(URL0),"invite",A,HASH));
 const invitation=parseSchoolInvite(url.search,url.hash);
 assert.deepEqual(invitation,{token:HASH,kind:"invite",target:A});
@@ -17,6 +17,7 @@ test("only exact expected link format; obsolete and duplicate links fail closed"
  assert.equal(isSchoolInviteLocation("?mode=family-invite",""),false);
  assert.throws(()=>buildSchoolInviteLink(new URL("https://evil.example/auth/reset-password?mode=school-invite"),"invite",A,HASH));
  assert.throws(()=>buildSchoolInviteLink(new URL(URL0),"invite",A,"bad"));
+ assert.throws(()=>buildSchoolInviteLink(new URL(URL0),"invite",A,"a".repeat(64)));
  assert.equal(url.search,"?mode=school-invite");
  assert.ok(!url.search.includes(HASH)&&!url.hash.includes("access_token"));
 });

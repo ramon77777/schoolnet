@@ -1,7 +1,7 @@
 // School invite UI must never fall back to a persistent or pre-existing session.
 export type SchoolInvite = { token: string; kind: "invite" | "recovery"; target: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const TOKEN = /^[0-9a-f]{64}$/i;
+const TOKEN = /^[0-9a-f]{56}$/i;
 export function isSchoolInviteLocation(search: string, hash: string): boolean {
   const query = new URLSearchParams(search);
   const fragment = new URLSearchParams(hash.replace(/^#/,""));

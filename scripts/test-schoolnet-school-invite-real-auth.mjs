@@ -26,6 +26,7 @@ async function createInvite(){
  const targetEmail=email();const r=await owner.auth.admin.generateLink({type:"invite",email:targetEmail});assert.equal(r.error,null);assert.equal(r.data.properties.verification_type,"invite");
  const id=r.data.user.id;assert.match(id,/^[0-9a-f-]{36}$/);
  psql("INSERT INTO public.profiles(id,role) VALUES('"+id+"','school_admin');");
+ assert.ok(/^[0-9a-f]{56}$/i.test(r.data.properties.hashed_token),"Expected GoTrue token hash format (do not print token)");
  return {targetEmail,id,token:r.data.properties.hashed_token};
 }
 const asInvite=(id,kind,hash)=>{const link=new URL(buildSchoolInviteLink(redirect,kind,id,hash));const parsed=parseSchoolInvite(link.search,link.hash);assert.ok(parsed);return parsed;};

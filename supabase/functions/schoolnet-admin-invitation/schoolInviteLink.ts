@@ -4,7 +4,7 @@
 // GoTrue determines the identity from its single-use token, never from this ID.
 export type SchoolInviteKind = "invite" | "recovery";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const tokenHash = /^[0-9a-f]{64}$/i;
+const tokenHash = /^[0-9a-f]{56}$/i;
 const trusted = new Set([
   "https://schoolnet-snowy.vercel.app",
   "https://schoolnet-git-feature-schoolnet-mul-4bbbf5-ramon77777s-projects.vercel.app",
