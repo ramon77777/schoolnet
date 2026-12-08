@@ -216,9 +216,7 @@ export function getAdminTimetableErrorMessage(
 
   if (
     code === "23P01" &&
-    text.includes(
-      "timetable_slots_no_class_overlap"
-    )
+    (text.includes("timetable_slots_no_class_overlap") || text.includes("e1_slot_class_busy"))
   ) {
     return (
       "Cette classe possède déjà un cours " +
@@ -228,9 +226,7 @@ export function getAdminTimetableErrorMessage(
 
   if (
     code === "23P01" &&
-    text.includes(
-      "timetable_slots_no_teacher_overlap"
-    )
+    (text.includes("timetable_slots_no_teacher_overlap") || text.includes("e1_slot_teacher_busy"))
   ) {
     return (
       "Cet enseignant possède déjà un cours " +
@@ -240,9 +236,7 @@ export function getAdminTimetableErrorMessage(
 
   if (
     code === "23P01" &&
-    text.includes(
-      "timetable_slots_no_room_overlap"
-    )
+    (text.includes("timetable_slots_no_room_overlap") || text.includes("e1_slot_room_busy"))
   ) {
     return (
       "Cette salle est déjà occupée sur tout " +
@@ -689,198 +683,61 @@ Promise<AdminTimetableCatalog> {
    CREATION D'UN CRENEAU
    ============================================================ */
 
+// S4-E.1.4: use only after coordinated E.1 database cutover.
+function legacySlotPayload(input: AdminTimetableSlotWriteInput) {
+  return {
+    p_year_id: input.schoolYearId,
+    p_class_id: input.classId,
+    p_course_id: input.courseId,
+    p_teacher_id: input.teacherId,
+    p_room_id: input.roomId || null,
+    p_day: input.dayOfWeek,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+    p_notes: nullableText(input.notes),
+    p_active: input.isActive ?? true,
+  };
+}
+
 export async function createAdminTimetableSlot(
   input: AdminTimetableSlotWriteInput
 ): Promise<string> {
-  const {
-    data,
-    error,
-  } = await supabase
-    .from("timetable_slots")
-    .insert({
-      school_year_id:
-        input.schoolYearId,
-
-      class_id:
-        input.classId,
-
-      course_id:
-        input.courseId,
-
-      teacher_id:
-        input.teacherId,
-
-      room_id:
-        input.roomId || null,
-
-      day_of_week:
-        input.dayOfWeek,
-
-      starts_at:
-        input.startsAt,
-
-      ends_at:
-        input.endsAt,
-
-      notes:
-        nullableText(input.notes),
-
-      is_active:
-        input.isActive ?? true,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    throw error;
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "create", ...legacySlotPayload(input),
+  });
+  if (error) throw error;
+  if (typeof data !== "string" || !data) {
+    throw new Error("Le créneau a été créé mais son identifiant n'a pas été retourné.");
   }
-
-  const inserted =
-    data as DbInsertedId | null;
-
-  if (!inserted?.id) {
-    throw new Error(
-      "Le créneau a été créé mais son identifiant n'a pas été retourné."
-    );
-  }
-
-  return inserted.id;
+  return data;
 }
-
-/* ============================================================
-   MODIFICATION D'UN CRENEAU
-   ============================================================ */
 
 export async function updateAdminTimetableSlot(
-  slotId: string,
-  input: AdminTimetableSlotWriteInput
+  slotId: string, input: AdminTimetableSlotWriteInput
 ): Promise<void> {
-  const {
-    data,
-    error,
-  } = await supabase
-    .from("timetable_slots")
-    .update({
-      school_year_id:
-        input.schoolYearId,
-
-      class_id:
-        input.classId,
-
-      course_id:
-        input.courseId,
-
-      teacher_id:
-        input.teacherId,
-
-      room_id:
-        input.roomId || null,
-
-      day_of_week:
-        input.dayOfWeek,
-
-      starts_at:
-        input.startsAt,
-
-      ends_at:
-        input.endsAt,
-
-      notes:
-        nullableText(input.notes),
-
-      is_active:
-        input.isActive ?? true,
-    })
-    .eq(
-      "id",
-      slotId
-    )
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    throw error;
-  }
-
-  const updated =
-    data as DbInsertedId | null;
-
-  if (!updated?.id) {
-    throw new Error(
-      "Le créneau est introuvable ou n'a pas pu être modifié."
-    );
-  }
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "update", p_slot_id: slotId, ...legacySlotPayload(input),
+  });
+  if (error) throw error;
+  if (data !== slotId) throw new Error("Le créneau est introuvable ou n'a pas pu être modifié.");
 }
-
-/* ============================================================
-   ACTIVATION / DESACTIVATION D'UN CRENEAU
-   ============================================================ */
 
 export async function setAdminTimetableSlotActive(
-  slotId: string,
-  isActive: boolean
+  slotId: string, isActive: boolean
 ): Promise<void> {
-  const {
-    data,
-    error,
-  } = await supabase
-    .from("timetable_slots")
-    .update({
-      is_active: isActive,
-    })
-    .eq(
-      "id",
-      slotId
-    )
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    throw error;
-  }
-
-  const updated =
-    data as DbInsertedId | null;
-
-  if (!updated?.id) {
-    throw new Error(
-      "Le créneau est introuvable ou n'a pas pu être modifié."
-    );
-  }
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "set_active", p_slot_id: slotId, p_active: isActive,
+  });
+  if (error) throw error;
+  if (data !== slotId) throw new Error("Le créneau est introuvable ou n'a pas pu être modifié.");
 }
 
-/* ============================================================
-   SUPPRESSION D'UN CRENEAU
-   ============================================================ */
-
-export async function deleteAdminTimetableSlot(
-  slotId: string
-): Promise<void> {
-  const {
-    data,
-    error,
-  } = await supabase
-    .from("timetable_slots")
-    .delete()
-    .eq(
-      "id",
-      slotId
-    )
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    throw error;
-  }
-
-  const deleted =
-    data as DbInsertedId | null;
-
-  if (!deleted?.id) {
-    throw new Error(
-      "Le créneau est introuvable ou n'a pas pu être supprimé."
-    );
-  }
+export async function deleteAdminTimetableSlot(slotId: string): Promise<void> {
+  const { data, error } = await supabase.rpc("schoolnet_legacy_slot_write", {
+    p_action: "delete", p_slot_id: slotId,
+  });
+  if (error) throw error;
+  if (data !== slotId) throw new Error("Le créneau est introuvable ou n'a pas pu être supprimé.");
 }
 
 /* ============================================================
