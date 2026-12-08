@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {mkdir} from "node:fs/promises";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+assert.equal(process.env.CI,"true");
+const {chromium}=await import(pathToFileURL(join(process.env.RUNNER_TEMP,"schoolnet-timetable-tools/node_modules/playwright/index.mjs")).href);
+const origin="http://127.0.0.1:5177",dir=join(process.env.RUNNER_TEMP,"schoolnet-timetable-visual");
+await mkdir(dir,{recursive:true});
+const child=spawn(process.execPath,["node_modules/vite/bin/vite.js","--config","tests/s4e1-visual/vite.config.mjs"],{stdio:["ignore","pipe","pipe"]});
+let logs="";child.stdout.on("data",c=>logs+=c);child.stderr.on("data",c=>logs+=c);let browser;
+try{
+ for(let i=0;i<80;i++){if(child.exitCode!==null)throw Error("Vite exited");try{if((await fetch(origin)).ok)break}catch{}if(i===79)throw Error("Vite unavailable");await new Promise(r=>setTimeout(r,250))}
+ browser=await chromium.launch({executablePath:process.env.SCHOOLNET_CHROME_PATH,args:["--no-sandbox"]});
+ const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
+ const external=[],errors=[];await ctx.route("**/*",r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();external.push(u.origin);return r.abort()});
+ const p=await ctx.newPage();p.on("pageerror",e=>errors.push(e.message));
+ const b=n=>p.getByRole("button",{name:n,exact:true}),l=n=>p.getByLabel(n,{exact:true});
+ const visible=loc=>loc.waitFor({state:"visible",timeout:12000});
+ const snap=async n=>{assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Overflow "+n);await p.screenshot({path:join(dir,n+".png"),fullPage:true})};
+ const notice=()=>visible(p.getByText("Opération enregistrée.",{exact:true}));
+ await p.goto(origin);await visible(p.getByRole("heading",{name:"Salle 01",exact:true}));
+ await b("+ Nouvelle salle").click();await l("Nom de la salle").fill("Salle 02");await l("Capacité (facultative)").fill("40");await b("Enregistrer la salle").click();await notice();
+ const r=p.locator("article").filter({has:p.getByRole("heading",{name:"Salle 02",exact:true})});await visible(r);
+ await r.getByRole("button",{name:"Modifier",exact:true}).click();await l("Nom de la salle").fill("Salle Sciences");await b("Enregistrer la salle").click();await notice();
+ await l("Rechercher une salle").fill("sciences");assert.equal(await p.locator("article").count(),1);await snap("01-rooms-filter");
+ await l("Rechercher une salle").fill("");
+ await l("Établissement autorisé").selectOption({label:"Établissement B — TEST-B"});await visible(p.getByRole("heading",{name:"Salle 01",exact:true}));assert.equal(await p.getByRole("heading",{name:"Salle Sciences",exact:true}).count(),0);
+ await l("Établissement autorisé").selectOption({label:"Établissement A — TEST-A"});await visible(p.getByRole("heading",{name:"Salle Sciences",exact:true}));
+ const rr=p.locator("article").filter({has:p.getByRole("heading",{name:"Salle Sciences",exact:true})});
+ await rr.getByRole("button",{name:"Désactiver",exact:true}).click();await b("Confirmer").click();await notice();
+ await l("Statut").selectOption("inactive");await visible(rr);await rr.getByRole("button",{name:"Réactiver",exact:true}).click();await b("Confirmer").click();await notice();
+ await l("Statut").selectOption("all");await snap("02-rooms");
+ await b("Planning").click();await visible(b("+ Nouveau créneau"));await b("+ Nouveau créneau").click();await l("Classe").selectOption({label:"6e A"});await l("Cours officiel").selectOption({label:"Mathématiques — Enseignant A"});await visible(p.getByText("Enseignant A",{exact:true}));await l("Salle (facultative)").selectOption({label:"Salle 01 — SAL-000001"});await b("Enregistrer le créneau").click();await notice();await visible(p.getByRole("heading",{name:"Mathématiques",exact:true}));await snap("03-week");
+ await b("+ Nouveau créneau").click();await l("Classe").selectOption({label:"6e A"});await l("Cours officiel").selectOption({label:"Mathématiques — Enseignant A"});await b("Enregistrer le créneau").click();await visible(p.getByRole("alert").filter({hasText:"Cette classe possède déjà"}));
+ await p.setViewportSize({width:390,height:844});await snap("04-mobile-conflict");
+ const t=p.locator("article").filter({has:p.getByRole("heading",{name:"Mathématiques",exact:true})});await t.getByRole("button",{name:"Modifier",exact:true}).click();await l("Heure de fin").fill("09:30");await b("Enregistrer le créneau").click();await notice();await visible(t);
+ await t.getByRole("button",{name:"Désactiver",exact:true}).click();await b("Confirmer").click();await notice();
+ await l("État du créneau").selectOption("inactive");await visible(t);await t.getByRole("button",{name:"Réactiver",exact:true}).click();await b("Confirmer").click();await notice();
+ await l("État du créneau").selectOption("active");await visible(t);await snap("05-mobile-week");
+ await l("Année scolaire").selectOption({label:"2025-2026"});await visible(b("+ Nouveau créneau"));assert.ok(await b("+ Nouveau créneau").isDisabled());
+ await l("Année scolaire").selectOption({label:"2026-2027 — courante"});await visible(t);
+ await b("Salles").click();await visible(p.getByRole("heading",{name:"Salle 01",exact:true}));const occupied=p.locator("article").filter({has:p.getByRole("heading",{name:"Salle 01",exact:true})});await occupied.getByRole("button",{name:"Désactiver",exact:true}).click();await b("Confirmer").click();await visible(p.getByRole("alert").filter({hasText:"Cette salle est utilisée"}));await snap("06-mobile-occupied");
+ assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ assert.deepEqual(await p.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+ console.log("S4E1_VISUAL_PASS: rooms, tenant switch, search, status, schedule, conflicts, archive, mobile, no external traffic.");
+}finally{if(browser)await browser.close();child.kill();if(logs.includes("Error"))console.log(logs.slice(-2000))}

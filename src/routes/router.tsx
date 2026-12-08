@@ -27,6 +27,7 @@ import LocalSchoolPedagogy from "@/features/schools/pages/LocalSchoolPedagogy";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
 import LocalSchoolCourses from "@/features/schools/pages/LocalSchoolCourses";
+import LocalSchoolTimetablePage from "@/features/timetable/pages/LocalSchoolTimetablePage";
 import AdminAverages from "@/features/admin/pages/AdminAverages";
 import AdminPublicSite from "@/features/admin/pages/AdminPublicSite";
 import AdminAttendance from "@/features/admin/pages/AdminAttendance";
@@ -411,6 +412,8 @@ export const router = createBrowserRouter([
               { path: "school/assignments", element: <LocalSchoolAssignments /> },
               { path: "school/pedagogy", element: <LocalSchoolPedagogy /> },
               { path: "school/courses", element: <LocalSchoolCourses /> },
+              { path: "school/rooms", element: <LocalSchoolTimetablePage mode="rooms" /> },
+              { path: "school/timetable", element: <LocalSchoolTimetablePage mode="timetable" /> },
                { path: "school/assessments", element: <LocalSchoolAssessmentSupervision /> },
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
             ],
