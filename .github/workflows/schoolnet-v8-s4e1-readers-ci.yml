@@ -1,0 +1,52 @@
+name: SCHOOLNET V8 S4-E.1.6-A - Scoped timetable readers
+on:
+  push:
+    branches: [feature/schoolnet-v8-s4e1-timetable-20261208]
+    paths:
+      - 'supabase/proposals/s4e1_rooms_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e1_slots_CANDIDATE_ONLY.sql'
+      - 'tests/s4e1-rooms/**'
+      - 'tests/s4e1-slots/**'
+      - 'tests/s4e1-readers/**'
+      - 'supabase/proposals/s4e1_conflicts_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e1_readers_CANDIDATE_ONLY.sql'
+      - '.github/workflows/schoolnet-v8-s4e1-readers-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test scoped teacher and family read projections on disconnected PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          sql() { docker exec -i "$id" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+          sql < tests/s4e1-rooms/baseline.sql
+          sql < tests/s4e1-slots/official-sources.sql
+          sql -c 'ALTER DATABASE postgres SET search_path=public,extensions'
+          sql < supabase/migrations/20261030120000_create_timetable_core.sql
+          sql < supabase/migrations/20261030123000_fix_timetable_time_window.sql
+          sql < tests/s4e1-rooms/legacy-seed.sql
+          sql < supabase/migrations/20261109145700_auto_room_codes.sql
+          sql < supabase/migrations/20261102095000_timetable_teacher_directory.sql
+          sql < supabase/migrations/20261109114749_notify_timetable_changes.sql
+          sql < supabase/proposals/s4e1_rooms_CANDIDATE_ONLY.sql
+          sql < supabase/proposals/s4e1_slots_CANDIDATE_ONLY.sql
+          sql < supabase/proposals/s4e1_conflicts_CANDIDATE_ONLY.sql
+          sql < tests/s4e1-readers/seed.sql
+          sql < supabase/proposals/s4e1_readers_CANDIDATE_ONLY.sql
+          sql < tests/s4e1-readers/readers.sql | tee "$RUNNER_TEMP/s4e1-readers-result.txt"
+          grep -Fq 'S4E1_READERS_PASS' "$RUNNER_TEMP/s4e1-readers-result.txt"
