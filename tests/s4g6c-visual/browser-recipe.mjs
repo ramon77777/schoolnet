@@ -49,7 +49,7 @@ try{
  await decision("Autoriser la publication","Confirmer : autoriser la publication");await visible(txt("Autorisation de publication enregistrée."));await visible(txt("Non publié"));await snapshot("02-autorisation");
  await choose("publisher");await visible(button("Demander la publication"));await check("Publier le bulletin");
  await decision("Demander la publication","Confirmer : demander la publication");await visible(txt("Demande de publication enregistrée."));await snapshot("03-demande");
- await choose("approver");await visible(button("Publier le bulletin"));await decision("Publier le bulletin","Confirmer : publier le bulletin");await visible(txt("Publication du spécimen enregistrée."));await visible(txt("Publication enregistrée"));await snapshot("04-publication");
+ await choose("approver");await visible(button("Publier le bulletin"));await decision("Publier le bulletin","Confirmer : publier le bulletin");await visible(txt("Publication du spécimen enregistrée."));await visible(page.locator("span").filter({hasText:/^Publication enregistrée$/}));await visible(page.getByRole("region",{name:"Étapes de publication"}).getByText("Publication enregistrée",{exact:true}));await snapshot("04-publication");
  await page.setViewportSize({width:390,height:844});
  await choose("parent");await visible(button("Télécharger le bulletin"));await snapshot("05-parent-mobile");const a=await download();
  await choose("student");await visible(button("Télécharger le bulletin"));await snapshot("06-apprenant-mobile");assert.equal(await download(),a);
