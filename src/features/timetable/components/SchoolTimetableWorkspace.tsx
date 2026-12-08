@@ -98,7 +98,7 @@ function RoomsPanel({school,transport}:{school:School;transport:SchoolTimetableT
    {editor!==undefined&&<RoomForm key={editor?editor.id+":"+editor.version:"new"} room={editor} busy={state.busy} onCancel={()=>setEditor(undefined)} onSave={draft=>apply(editor?{action:"update",room:editor,draft}:{action:"create",draft})}/>}
    {confirm&&<Confirmation title={confirm.isActive?"Désactiver la salle ?":"Réactiver la salle ?"} description={confirm.name+" — son code et son historique seront conservés."} busy={state.busy} onCancel={()=>setConfirm(null)} onConfirm={()=>apply({action:"set_active",room:confirm,active:!confirm.isActive})}/>}
    <section className={card+" space-y-4"}><h2 className="font-bold text-lg">Catalogue des salles</h2>
-    <div className="grid gap-3 sm:grid-cols-2"><label className={label}>Rechercher une salle<input className={input} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nom ou code"/></label><label className={label}>Statut<select className={input} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Toutes</option><option value="active">Actives</option><option value="inactive">Inactives</option></select></label></div>
+    <div className="grid gap-3 sm:grid-cols-2"><label className={label}>Rechercher une salle<input className={input} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nom ou code"/></label><label className={label}>Statut<select aria-label="Statut" className={input} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Toutes</option><option value="active">Actives</option><option value="inactive">Inactives</option></select></label></div>
     {!shown.length?<p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">{rooms.length?"Aucune salle ne correspond aux filtres.":"Aucune salle enregistrée."}</p>:<div className="grid gap-3 md:grid-cols-2">{shown.map(r=><article key={r.id} className="rounded-xl border border-slate-200 p-4 min-w-0 space-y-3">
      <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs font-semibold text-blue-700">{r.code}</p><h3 className="mt-1 font-bold text-slate-900 break-words">{r.name}</h3></div><Status active={r.isActive}/></div>
      <p className="text-sm text-slate-600">{r.capacity===null?"Capacité non renseignée":r.capacity+" places"}</p>
@@ -128,11 +128,11 @@ function SlotForm({slot,plan,busy,onCancel,onSave}:{slot:Slot|null;plan:Plan;bus
  return <form aria-label={slot?"Modifier un créneau":"Nouveau créneau"} onSubmit={submit} className={card+" space-y-4"}>
   <h2 className="text-lg font-bold">{slot?"Modifier le créneau":"Nouveau créneau"}</h2>
   <fieldset disabled={busy} className="min-w-0 grid gap-3 sm:grid-cols-2">
-   <label className={label}>Classe<select className={input} required value={classId} onChange={e=>{setClassId(e.target.value);setLinkId("")}}><option value="">Choisir une classe</option>{classes.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-   <label className={label}>Cours officiel<select className={input} required value={linkId} onChange={e=>setLinkId(e.target.value)}><option value="">Choisir un cours</option>{options.map(o=><option key={o.linkId} value={o.linkId}>{o.courseTitle} — {o.teacherName}</option>)}</select></label>
+   <label className={label}>Classe<select aria-label="Classe" className={input} required value={classId} onChange={e=>{setClassId(e.target.value);setLinkId("")}}><option value="">Choisir une classe</option>{classes.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+   <label className={label}>Cours officiel<select aria-label="Cours officiel" className={input} required value={linkId} onChange={e=>setLinkId(e.target.value)}><option value="">Choisir un cours</option>{options.map(o=><option key={o.linkId} value={o.linkId}>{o.courseTitle} — {o.teacherName}</option>)}</select></label>
    <div className="rounded-xl bg-blue-50 p-3 text-sm sm:col-span-2 break-words"><p className="text-xs text-blue-800 font-semibold">ENSEIGNANT AFFECTÉ AUTOMATIQUEMENT</p><p className="font-bold text-slate-900 mt-1">{course?.teacherName??"Sélectionnez un cours officiel"}</p>{course&&<p className="text-slate-600">{course.subjectName}</p>}</div>
-   <label className={label}>Salle (facultative)<select className={input} value={roomId} onChange={e=>setRoomId(e.target.value)}><option value="">Sans salle</option>{sortName(plan.rooms.filter(r=>r.isActive)).map(r=><option key={r.id} value={r.id}>{r.name} — {r.code}</option>)}</select></label>
-   <label className={label}>Jour<select className={input} value={day} onChange={e=>setDay(Number(e.target.value) as TimetableDayOfWeek)}>{TIMETABLE_WEEK_DAYS.map(d=><option key={d.value} value={d.value}>{d.label}</option>)}</select></label>
+   <label className={label}>Salle (facultative)<select aria-label="Salle (facultative)" className={input} value={roomId} onChange={e=>setRoomId(e.target.value)}><option value="">Sans salle</option>{sortName(plan.rooms.filter(r=>r.isActive)).map(r=><option key={r.id} value={r.id}>{r.name} — {r.code}</option>)}</select></label>
+   <label className={label}>Jour<select aria-label="Jour" className={input} value={day} onChange={e=>setDay(Number(e.target.value) as TimetableDayOfWeek)}>{TIMETABLE_WEEK_DAYS.map(d=><option key={d.value} value={d.value}>{d.label}</option>)}</select></label>
    <label className={label}>Heure de début<input className={input} type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label>
    <label className={label}>Heure de fin<input className={input} type="time" required value={end} onChange={e=>setEnd(e.target.value)}/></label>
    <label className={label+" sm:col-span-2"}>Observations internes<textarea className={input} maxLength={1000} rows={2} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
@@ -158,7 +158,7 @@ function SlotsPanel({school,year,transport}:{school:School;year:Year;transport:S
  const visible=slots.filter(s=>(!classFilter||s.classId===classFilter)&&(!teacherFilter||s.teacherId===teacherFilter)&&(!roomFilter||(roomFilter==="none"?s.roomId===null:s.roomId===roomFilter))&&(status==="all"||status==="active"&&s.isActive||status==="inactive"&&!s.isActive||status==="stale"&&s.isActive&&!s.sourceAvailable));
  const weekly=visible.map(s=>({...s,dayOfWeek:s.day,schoolYearName:year.name,roomCode:plan?.rooms.find(r=>r.id===s.roomId)?.code??null}));
  const apply=(c:SlotCommand)=>{setEditor(undefined);setConfirm(null);void state.write(signal=>transport.writeSlot(school.id,year.id,c,signal))};
- const filterSelect=(name:string,value:string,set:(v:string)=>void,items:ReactNode)=><label className={label}>{name}<select className={input} value={value} onChange={e=>set(e.target.value)}><option value="">Tous</option>{items}</select></label>;
+ const filterSelect=(name:string,value:string,set:(v:string)=>void,items:ReactNode)=><label className={label}>{name}<select aria-label={name} className={input} value={value} onChange={e=>set(e.target.value)}><option value="">Tous</option>{items}</select></label>;
  return <div className="space-y-4">
   <Feedback {...state}/>
   {!plan&&!state.error&&<p role="status" className={card}>Chargement de l’emploi du temps…</p>}
@@ -173,7 +173,7 @@ function SlotsPanel({school,year,transport}:{school:School;year:Year;transport:S
     {filterSelect("Classe du planning",classFilter,setClass,classes.map(([id,name])=><option key={id} value={id}>{name}</option>))}
     {filterSelect("Enseignant",teacherFilter,setTeacher,teachers.map(([id,name])=><option key={id} value={id}>{name}</option>))}
     {filterSelect("Salle du planning",roomFilter,setRoom,<><option value="none">Sans salle</option>{sortName(plan.rooms).map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</>)}
-    <label className={label}>État du créneau<select className={input} value={status} onChange={e=>setStatus(e.target.value)}><option value="active">Actifs</option><option value="all">Tous</option><option value="inactive">Inactifs</option><option value="stale">À régulariser</option></select></label>
+    <label className={label}>État du créneau<select aria-label="État du créneau" className={input} value={status} onChange={e=>setStatus(e.target.value)}><option value="active">Actifs</option><option value="all">Tous</option><option value="inactive">Inactifs</option><option value="stale">À régulariser</option></select></label>
    </div></section>
    <TimetableWeeklyView slots={weekly} emptyTitle="Aucun créneau correspondant" emptyDescription="Modifiez les filtres ou ajoutez un cours officiel à planifier." renderSlotActions={s=><><Status active={s.isActive} stale={!s.sourceAvailable}/><button className={ghost} disabled={state.busy||!year.isCurrent||!s.sourceAvailable} onClick={()=>{setConfirm(null);setEditor(s)}}>Modifier</button><button className={ghost} disabled={state.busy||(!s.isActive&&(!year.isCurrent||!s.sourceAvailable))} onClick={()=>{setEditor(undefined);setConfirm(s)}}>{s.isActive?"Désactiver":"Réactiver"}</button></>}/>
   </>}
@@ -188,7 +188,7 @@ function YearPanel({school,transport}:{school:School;transport:SchoolTimetableTr
  const year=years.find(y=>y.id===chosen)??(current.length===1?current[0]:null);
  return <div className="space-y-4"><Feedback {...state}/>{!state.data&&!state.error&&<p role="status">Chargement des années scolaires…</p>}
   {state.error&&<button className={ghost} onClick={()=>void state.refresh()}>Actualiser les années</button>}
-  {state.data&&<section className={card}><label className={label}>Année scolaire<select className={input+" max-w-lg"} value={year?.id??""} onChange={e=>setChosen(e.target.value)}><option value="">Choisir une année</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}{y.isCurrent?" — courante":""}</option>)}</select></label>{current.length!==1&&<p role="alert" className="mt-2 text-sm text-amber-800">Année courante non déterminée. Les nouvelles réservations sont bloquées.</p>}</section>}
+  {state.data&&<section className={card}><label className={label}>Année scolaire<select aria-label="Année scolaire" className={input+" max-w-lg"} value={year?.id??""} onChange={e=>setChosen(e.target.value)}><option value="">Choisir une année</option>{years.map(y=><option key={y.id} value={y.id}>{y.name}{y.isCurrent?" — courante":""}</option>)}</select></label>{current.length!==1&&<p role="alert" className="mt-2 text-sm text-amber-800">Année courante non déterminée. Les nouvelles réservations sont bloquées.</p>}</section>}
   {year&&<SlotsPanel key={school.id+"|"+year.id+"|"+String(current.length===1&&year.isCurrent)} school={school} year={{...year,isCurrent:current.length===1&&year.isCurrent}} transport={transport}/>}
  </div>
 }
@@ -204,7 +204,7 @@ export default function SchoolTimetableWorkspace({mode,transport}:{mode:Mode;tra
   {!state.data&&!state.error&&<p role="status">Vérification des établissements autorisés…</p>}
   {state.error&&<button className={ghost} onClick={()=>void state.refresh()}>Actualiser les établissements</button>}
   {state.data&&!school&&<p className={card}>Aucun établissement autorisé.</p>}
-  {school&&<section className={card}><label className={label}>Établissement autorisé<select className={input+" max-w-lg"} value={school.id} onChange={e=>setChosen(e.target.value)}>{schools.map(s=><option key={s.id} value={s.id}>{s.name} — {s.code}</option>)}</select></label></section>}
+  {school&&<section className={card}><label className={label}>Établissement autorisé<select aria-label="Établissement autorisé" className={input+" max-w-lg"} value={school.id} onChange={e=>setChosen(e.target.value)}>{schools.map(s=><option key={s.id} value={s.id}>{s.name} — {s.code}</option>)}</select></label></section>}
   {school&&(mode==="rooms"?<RoomsPanel key={school.id} school={school} transport={transport}/>:<YearPanel key={school.id} school={school} transport={transport}/>)}
  </main>
 }
