@@ -108,7 +108,7 @@ const begin="BEGIN;\nALTER TABLE auth.users ADD COLUMN email_confirmed_at timest
 denied(begin+wrongParent+"\nROLLBACK;",/P0002/);
 denied(begin+"UPDATE auth.users SET banned_until=clock_timestamp()+interval '1 day' WHERE id='"+aa+"';\n"+roster+"\nROLLBACK;",/R2_ROSTER_ADMIN_ACCOUNT/);
 denied(begin+"INSERT INTO public.schoolnet_school_memberships VALUES(gen_random_uuid(),gen_random_uuid(),'"+aa+"','school_admin','active',clock_timestamp(),NULL);\n"+roster+"\nROLLBACK;",/R2_ROSTER_CROSS_SCHOOL/);
-denied(begin+"DELETE FROM schoolnet_private.school_bulletin_v2_pilot_visas WHERE case_version=11;\n"+roster+"\nROLLBACK;",/R2_ROSTER_PDF_VISA/);
+denied(begin+"UPDATE storage.objects SET version='qa-changed' WHERE version='R3';\n"+roster+"\nROLLBACK;",/R2_ROSTER_PDF_VISA/);
 const out=exec(db,begin+roster+"\nSELECT count(*)||':'||(SELECT count(*) FROM schoolnet_private.school_bulletin_v2_family_test_access) FROM schoolnet_private.school_bulletin_v2_publication_mandates;\nROLLBACK;");
 assert.match(out,/3:2/);assert.equal(exec(db,"SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publication_mandates;").trim(),"0");
 denied(begin+roster+roster+"\nROLLBACK;",/R2_ROSTER_NOT_EMPTY/);
