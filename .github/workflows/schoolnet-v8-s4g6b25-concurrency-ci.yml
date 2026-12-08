@@ -1,0 +1,103 @@
+name: SCHOOLNET V8 S4-G.6-B2.5 source concurrency
+on:
+  pull_request:
+    branches:
+      - feature/schoolnet-v8-s4d7-controlled-publication-20261130
+    paths:
+      - 'supabase/proposals/s4g6b25b_integrated_professional_pdf_CANDIDATE_ONLY.sql'
+      - 'tests/s4g6b25/**'
+      - 'tests/s4g6b26/**'
+      - 'tests/s4g6c2/**'
+      - 'tests/s4g6c3/**'
+      - 'supabase/proposals/s4g6c3a_specimen_publication_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6c3b_family_download_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6c3c_publication_api_CANDIDATE_ONLY.sql'
+      - 'supabase/functions/schoolnet-pilot-publication/**'
+      - 'supabase/functions/schoolnet-pilot-family-download/**'
+      - 'supabase/proposals/s4g6c2a_publication_authorization_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6c2b_publication_final_check_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6b26a_auto_references_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6b26d_suggestion_rules_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4g6b26b_enrollment_bridge_CANDIDATE_ONLY.sql'
+      - '.github/workflows/schoolnet-v8-s4g6b25-concurrency-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4g6b25-concurrency
+  cancel-in-progress: true
+jobs:
+  source-barrier:
+    name: B2.5 exact lock helper, real PostgreSQL two-session contention
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: disposable-test-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exact helper and independent transactions (synthetic tables)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node --test tests/s4g6b25/source-barrier-disposable.mjs
+
+      - name: Automatic internal reference wrappers (synthetic existing RPCs)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/auto-reference-disposable.mjs
+
+      - name: Versioned suggestion models and role boundaries (synthetic sessions)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/suggestion-rules-disposable.mjs
+
+      - name: Canonical enrollment bridge and original numbering trigger (synthetic data)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/enrollment-bridge-disposable.mjs
+
+      - name: B2.6 integrated reference, enrollment and suggestion rules (multi-student fixtures)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6b26/integrated-disposable.mjs
+
+      - name: C2A conditional publication authorization and immutable history (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c2/authorization-disposable.mjs
+
+      - name: C2B publication request and original approved-source final check (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c2/final-check-disposable.mjs
+
+      - name: C3A atomic specimen publication, binary digest and withdrawal (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c3/publication-disposable.mjs
+
+      - name: C3B family access, current parent link and withdrawal (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c3/family-download-disposable.mjs
+      - name: C3B bounded private download and revalidation transport contract
+        run: node --test tests/s4g6c3/family-download-transport.test.mjs
+
+      - name: C3C publication API, server receipt and family list (isolated)
+        env:
+          SCHOOLNET_LOCK_QA_CONTAINER: ${{ job.services.postgres.id }}
+        run: node tests/s4g6c3/publication-api-disposable.mjs
+      - name: C3C private file publication transport contract
+        run: node --test tests/s4g6c3/publication-transport.test.mjs

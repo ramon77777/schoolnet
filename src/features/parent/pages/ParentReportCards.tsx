@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { isS4D3LLocalLab } from "@/features/official-documents/lib/schoolBulletinLocalLabGuard";
 import { supabase } from "@/lib/supabaseClient";
 
 import {
@@ -566,6 +567,15 @@ export default function ParentReportCards() {
 
   return (
     <div className="space-y-5">
+      {typeof window!=="undefined"&&isS4D3LLocalLab({
+        dev:import.meta.env.DEV,
+        explicitLabOptIn:import.meta.env.VITE_SCHOOLNET_S4D3L_LAB,
+        locationHostname:window.location.hostname,
+        supabaseUrl:String(import.meta.env.VITE_SUPABASE_URL??""),
+      })&&<a href="/app/parent/bulletins-v2-lab?schoolnet_s4d3l_lab=1"
+        className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm font-bold text-indigo-950">
+        Ouvrir les bulletins V2 fictifs · Laboratoire local
+      </a>}
       {/* ===================================================
           EN-TETE
           =================================================== */}

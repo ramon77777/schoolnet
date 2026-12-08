@@ -47,10 +47,10 @@ export default function SchoolTeacherCoefficientDelegations({schoolId}:{schoolId
  return <section className="sn-card space-y-4 p-5" aria-label="Délégations enseignants">
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div>
-    <h2 className="text-lg font-bold">Délégations des coefficients de matières</h2>
+    <h2 className="text-lg font-bold">Délégations transitoires des coefficients de matières</h2>
     <p className="mt-1 text-sm text-slate-600">
      Les enseignants gèrent leurs propres évaluations officielles.
-     La modification d'un coefficient de matière requiert votre délégation explicite.
+     Ce dispositif historique reste temporaire en attendant le référentiel réglementaire validé. Il ne donne aucun droit sur les coefficients des évaluations d'un autre enseignant.
     </p>
    </div>
    <button type="button" className="sn-btn-ghost" disabled={busy}

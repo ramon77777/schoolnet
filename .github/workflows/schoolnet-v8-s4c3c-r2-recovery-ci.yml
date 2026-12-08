@@ -1,0 +1,60 @@
+name: SCHOOLNET V8 R2 - real C3C SQL pre/post recovery on independent local PostgreSQL
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'tests/v8-s4c3c-r2/**'
+      - 'scripts/test-schoolnet-v8-s4c3c-r2-recovery.mjs'
+      - 'supabase/proposals/s4c3c3_official_curriculum_and_general_average_kernel.sql'
+      - 'supabase/proposals/s4c3c3_school_admin_official_general_averages_rpc.sql'
+      - 'tests/s4c3c35-supabase-ci/fixtures/official-averages-auth-schema.sql'
+      - '.github/workflows/schoolnet-v8-s4c3c-r2-recovery-ci.yml'
+      - 'docs/releases/SCHOOLNET_V8_S4C3C_R2_SQL_RECOVERY_2026-11-30.md'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-c3c-r2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real-sql-independent-postgres-restore:
+    name: R2 - exact C3C proposals, independent Postgres17 backup/restore and rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      source:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: schoolnet_r2_synthetic
+          POSTGRES_PASSWORD: schoolnet_r2_synthetic_ci_only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_r2_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+      target:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: schoolnet_r2_synthetic
+          POSTGRES_PASSWORD: schoolnet_r2_synthetic_ci_only
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_r2_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify isolation contract before executing any SQL
+        run: npm run qa:v8-s4c3c-r2
+      - name: Prove pg_dump before/after exact SQL and restore+rollback on second PostgreSQL host
+        run: bash tests/v8-s4c3c-r2/run-sql-backup-restore.sh

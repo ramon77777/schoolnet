@@ -1,0 +1,58 @@
+name: SCHOOLNET V8 R2 - Supabase Postgres extension compatibility (synthetic)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/schoolnet-v8-supabase-postgres-compatibility-ci.yml'
+      - 'scripts/private-backups/**'
+      - 'docs/releases/SCHOOLNET_V8_S4C3C_R2_PRIVATE_BACKUP_2026-11-30.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-pg-image-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  image-pgcron:
+    name: Supabase Postgres PG17 / pg_cron available without ports or data
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Start official Supabase PostgreSQL image isolated (dummy DB only)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_OS:-}" != Linux ]]; then
+            echo "CI_ONLY"; exit 66
+          fi
+          cleanup() {
+            docker rm -f schoolnet-v8-ext-test >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run -d --name schoolnet-v8-ext-test --network none \
+            -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=postgres \
+            supabase/postgres:17.6.1.136
+          ready=0
+          for i in $(seq 1 60); do
+            if docker exec schoolnet-v8-ext-test pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+              ready=1; break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then
+            echo "SUPABASE_IMAGE_NOT_READY"; docker logs --tail 70 schoolnet-v8-ext-test || true
+            exit 1
+          fi
+          docker exec schoolnet-v8-ext-test psql -X -v ON_ERROR_STOP=1 \
+            -U postgres -d postgres -Atc "SELECT current_setting('server_version_num')"
+          available=$(docker exec schoolnet-v8-ext-test psql -X -v ON_ERROR_STOP=1 \
+            -U postgres -d postgres -Atc \
+            "SELECT count(*) FROM pg_available_extensions WHERE name='pg_cron'")
+          if [[ "$available" != 1 ]]; then
+            echo "PG_CRON_MISSING_IN_SUPABASE_IMAGE"; exit 1
+          fi
+          docker exec schoolnet-v8-ext-test psql -X -v ON_ERROR_STOP=1 \
+            -U postgres -d postgres -c 'CREATE EXTENSION IF NOT EXISTS pg_cron;'
+          docker exec schoolnet-v8-ext-test psql -X -v ON_ERROR_STOP=1 \
+            -U postgres -d postgres -Atc "SELECT extname FROM pg_extension WHERE extname='pg_cron'"
+          echo "SUPABASE_POSTGRES_PGCRON_ISOLATED_OK"

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import SchoolBulletinLabPublicationControls from "../components/SchoolBulletinLabPublicationControls";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { signOut } from "@/lib/auth";
 import {
@@ -33,6 +34,8 @@ const eventLabel:Record<string,string>={
   correction_requested:"Correction demandée",
   publication_authorized:"Diffusion autorisée",
   revision_started:"Nouvelle version après correction",
+  publication_executed:"Publication exécutée (laboratoire)",
+  publication_revoked:"Bulletin retiré (laboratoire)",
 };
 const grade=(v:number|null)=>v===null?"—":v.toFixed(2).replace(".",",")+" / 20";
 
@@ -168,7 +171,7 @@ export default function SchoolBulletinLocalLab(){
     sur Supabase local, avec historique PostgreSQL. Élèves et comptes fictifs exclusivement.
    </p>
    <p className="mt-4 inline-flex rounded-full border border-white/30 bg-white/10 px-3 py-2 text-xs font-bold">
-    Aucune publication PDF · Aucune connexion à Supabase principal
+    Publication V2 fictive en laboratoire · Aucun accès à Supabase principal
    </p>
   </header>
 
@@ -367,9 +370,13 @@ export default function SchoolBulletinLocalLab(){
          </p>}
        {row?.state==="authorized_for_publication"&&
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950">
-          Autorisation enregistrée. Aucun bulletin n'est publié :
-          le PDF, le stockage privé et l'accès des familles restent désactivés.
+          Autorisation enregistrée. La préparation du PDF privé et la publication
+          expérimentale demandent un mandat supplémentaire et la passerelle Docker locale.
+          Aucune publication réelle vers les familles n’est effectuée.
         </p>}
+       {row&&viewer&&<SchoolBulletinLabPublicationControls
+         scope={scope} studentId={selected.studentId} viewer={viewer}
+         row={row} onChanged={()=>setRevision(n=>n+1)}/>}
       {row&&<section aria-label="Historique réel des décisions"
         className="space-y-3 border-t border-slate-200 pt-5">
         <h3 className="text-base font-extrabold text-slate-950">

@@ -1,0 +1,67 @@
+name: SCHOOLNET V8 S4-D.1 — official attendance overview
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/schools/lib/schoolAttendanceOverview*.ts'
+      - 'src/features/schools/pages/LocalSchoolAttendanceOverview.tsx'
+      - 'src/layouts/DashboardLayout.tsx'
+      - 'src/routes/router.tsx'
+      - 'src/features/schools/pages/LocalSchoolDashboard.tsx'
+      - 'scripts/test-schoolnet-v8-s4d1-attendance.mjs'
+      - 'supabase/proposals/s4d1_school_attendance_overview_SECURE_CANDIDATE_ONLY.sql'
+      - 'tests/v8-s4d1/**'
+      - '.github/workflows/schoolnet-v8-s4d1-attendance-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-v8-s4d1-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  frontend:
+    name: React TypeScript and isolated S4-D.1 contract QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d1-attendance.mjs
+      - run: npm run build
+  postgres:
+    name: PostgreSQL 17 isolated A/B and role revocation
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGPASSWORD: postgres
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install synthetic schema and data only
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d1/fixture.sql
+      - name: Execute candidate aggregation SQL in disposable PostgreSQL
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/s4d1_school_attendance_overview_SECURE_CANDIDATE_ONLY.sql
+      - name: Verify counts, isolation, no individual data and revocation
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d1/assert.sql

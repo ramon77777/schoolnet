@@ -44,7 +44,12 @@
     "lab:s4d3l:setup": "node scripts/schoolnet-s4d3l-local-setup.mjs",
     "qa:v8-s4d5-revision": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d5-revision.mjs",
     "qa:v8-s4d6-private-pdf": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d6-private-pdf.mjs",
-    "qa:v8-s4d7-publication": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d7-controlled-publication.mjs"
+    "qa:v8-s4d7-publication": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d7-controlled-publication.mjs",
+    "qa:v8-s4d8-family-ui": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4d8-family-ui.mjs",
+    "qa:s4c3c2": "node --experimental-strip-types --test scripts/test-schoolnet-s4c3c2-general-averages.mjs",
+    "qa:v8-s4c3c": "node --experimental-strip-types --test scripts/test-schoolnet-v8-s4c3c-release.mjs",
+    "qa:v8-s4c3c-r2": "node --test scripts/test-schoolnet-v8-s4c3c-r2-recovery.mjs",
+    "qa:v8-s4c3c-catalog": "node --experimental-strip-types --test scripts/test-schoolnet-v8-c3c-academic-catalog.mjs"
   },
   "dependencies": {
     "@daily-co/daily-js": "^0.94.0",
