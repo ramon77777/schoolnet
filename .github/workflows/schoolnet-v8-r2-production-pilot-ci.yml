@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - name: Exact package and original transport contracts
         run: node --test tests/s4g6c3/production-package.test.mjs tests/s4g6c3/publication-transport.test.mjs tests/s4g6c3/family-download-transport.test.mjs
-      - name: Publication UI contracts, session continuity and dormant production
-        run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs
+      - name: Publication UI, production gate, invitation isolation and session continuity
+        run: node --experimental-strip-types --test scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs scripts/test-schoolnet-school-invite-isolation.mjs scripts/test-schoolnet-student-invite-guards.mjs
       - run: npm run lint
       - run: npm run build
