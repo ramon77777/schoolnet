@@ -75,6 +75,7 @@ export function timetableError(cause:unknown):string {
  E1_ROOM_NAME_EXISTS:"Une salle porte déjà ce nom dans cet établissement.",
  E1_ROOM_IN_USE:"Cette salle est utilisée par un créneau actif. Libérez le créneau avant de la désactiver.",
  E1_SLOT_SOURCE_UNAVAILABLE:"Le cours ou son affectation n'est plus disponible.",
+ E1_SLOT_REGULARIZATION_REQUIRED:"Ce créneau doit être régularisé : désactivez-le, puis réactivez-le après vérification de ses affectations.",
  E1_SLOT_ROOM_UNAVAILABLE:"La salle sélectionnée n'est plus disponible.",
  };
  if(e.message&&Object.hasOwnProperty.call(messages,e.message))return messages[e.message];
