@@ -2,6 +2,7 @@
 // Aucun email envoye : le super-admin copie une invitation a usage temporaire.
 // IMPORTANT : ne pas deplacer la cle service_role dans le navigateur.
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { buildSchoolInviteLink, schoolInviteDestination } from "./schoolInviteLink.ts";
 
 type Body = {
   action?: unknown;
@@ -94,8 +95,7 @@ Deno.serve(async (req) => {
   let redirect: URL;
   try {
     redirect = new URL(redirectTo);
-    if (redirect.protocol !== "https:" || redirect.username ||
-        redirect.password || redirect.hash || !redirect.pathname.endsWith("/auth/reset-password")) {
+    if (!schoolInviteDestination(redirect) || redirect.origin !== (origin === previewOrigin ? previewOrigin : "https://schoolnet-snowy.vercel.app")) {
       throw new Error("Unsafe invitation redirect");
     }
   } catch {
@@ -187,13 +187,15 @@ Deno.serve(async (req) => {
     userId = candidate.id;
     newlyCreated = true;
     generated = true;
-    if (!generatedLink.properties?.action_link) {
+    try {
+      if (generatedLink.properties?.verification_type !== "invite") throw new Error("Unexpected invite type");
+      link = buildSchoolInviteLink(redirect, "invite", userId, generatedLink.properties?.hashed_token);
+    } catch {
       const { error: cleanupError } = await service.auth.admin.deleteUser(userId);
       return rejected(req, cleanupError ? 500 : 502, cleanupError
         ? "Compte provisoire a verifier manuellement avant de recommencer."
         : "Lien d'invitation non genere. Aucun compte n'a ete conserve.");
     }
-    link = generatedLink.properties.action_link;
   } else {
     if (!found?.exists || !found.user_id || found.role !== "school_admin") {
       return rejected(req, 409,
@@ -233,10 +235,15 @@ Deno.serve(async (req) => {
         email,
         options: { redirectTo: redirect.toString() },
       });
-    if (linkError || !generatedLink.properties?.action_link) {
+    if (linkError || generatedLink?.user?.id !== userId) {
       return rejected(req, 502, "Impossible de regenerer le lien d'activation.");
     }
-    link = generatedLink.properties.action_link;
+    try {
+      if (generatedLink.properties?.verification_type !== "recovery") throw new Error("Unexpected recovery type");
+      link = buildSchoolInviteLink(redirect, "recovery", userId, generatedLink.properties?.hashed_token);
+    } catch {
+      return rejected(req, 502, "Impossible de regenerer le lien d'activation.");
+    }
     generated = true;
   }
 

@@ -6,8 +6,14 @@ import { Link } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
 import { isInvitationSessionEligible } from "@/features/auth/lib/schoolnetStudentInviteGuards";
+import { isSchoolInviteLocation, passwordChangeMessage } from "../lib/schoolInviteModel";
+import SchoolInvitePasswordPage from "./SchoolInvitePasswordPage";
 
 export default function ResetPasswordPage() {
+  const [schoolInviteMode] = useState(() => isSchoolInviteLocation(window.location.search,window.location.hash));
+  return schoolInviteMode ? <SchoolInvitePasswordPage /> : <ExistingResetPasswordPage />;
+}
+function ExistingResetPasswordPage() {
   const [familyInviteMode] = useState(() =>
     new URLSearchParams(window.location.search).get("mode") === "family-invite",
   );
@@ -97,7 +103,7 @@ export default function ResetPasswordPage() {
       setConfirm("");
     } catch (caught: unknown) {
       console.error("[ResetPasswordPage] Echec du changement de mot de passe :", caught);
-      setError("Impossible d'enregistrer ce mot de passe. Le lien a peut-etre expiré ; demandez un nouveau lien.");
+      setError(passwordChangeMessage(caught));
     } finally {
       setBusy(false);
     }
