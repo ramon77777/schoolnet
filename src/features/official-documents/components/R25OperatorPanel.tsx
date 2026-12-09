@@ -11,7 +11,7 @@ const explanation:Record<R25Action,string>={
 };
 export function R25OperatorControlView({entry,controls,busy,onAction}:{entry:R25OperatorEntry;controls:R25OperatorControls;busy:boolean;onAction:(action:R25Action)=>void}){
  const actions=operatorActions(controls),terminal=["published","withdrawn","abandoned"].includes(controls.status);
- const steps=controls.mode==="simplified"?["Approbation et visa","Publication en une action","Diffusion autorisée"]:["Autorisation","Demande","Finalisation"];
+ const steps=controls.mode==="simplified"?["Approbation et visa","Vérification finale","Publication enregistrée"]:["Autorisation","Demande","Finalisation"];
  const reached=controls.status==="published"||controls.status==="withdrawn"?3:controls.mode==="advanced"?controls.status==="requested"?2:controls.status==="authorized"?1:0:controls.sha256!==null?1:0;
  return <section className="sn-card space-y-5 p-5 md:p-6" aria-label="Contrôles de publication">
   <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">{modeName(controls.mode)} · Configuration V{controls.configurationVersion}</p><h2 className="mt-2 break-words text-xl font-extrabold text-slate-950">{entry.studentName}</h2><p className="mt-1 break-words text-sm text-slate-600">{entry.className} · {entry.periodName} · {entry.schoolYearName}</p></div><span className={controls.status==="published"?"rounded-full bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-900":"rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800"}>{operatorStatus(controls.status)}</span></div>
