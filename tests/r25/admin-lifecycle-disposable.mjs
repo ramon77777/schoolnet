@@ -2,7 +2,7 @@
 // transactions or the isolated local Supabase fixture ONLY.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const spec={"scope":{"path":"supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql","endpoints":{"open_scope":{"sig":"uuid,uuid,uuid,uuid,uuid,uuid,integer,integer,text","params":["p_school","p_period","p_class","p_student","p_principal","p_approver","p_configuration_version","p_days","p_reason"]},"scope_list":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]}}},"circuit":{"path":"supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql","endpoints":{"bind_open":{"sig":"uuid,uuid,uuid,integer,integer,uuid,uuid,integer,text","params":["p_school","p_scope","p_case","p_case_version","p_configuration_version","p_authorizer","p_publisher","p_days","p_reason"]},"circuit_read":{"sig":"uuid,uuid","params":["p_school","p_scope"]},"abandon":{"sig":"uuid,uuid,uuid,uuid,uuid,text","params":["p_school","p_case","p_binding","p_expected","p_key","p_reason"]},"close_scope":{"sig":"uuid,uuid,text","params":["p_school","p_scope","p_reason"]},"emergency_withdraw":{"sig":"uuid,uuid,uuid,uuid,uuid,text","params":["p_school","p_case","p_binding","p_expected","p_key","p_reason"]}}},"family":{"path":"supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql","endpoints":{"family_grant":{"sig":"uuid,uuid,uuid,text,uuid,integer,text","params":["p_school","p_binding","p_recipient","p_role","p_link","p_days","p_reason"]},"family_revoke":{"sig":"uuid,uuid,text","params":["p_school","p_grant","p_reason"]},"family_list":{"sig":"uuid,uuid,uuid,integer","params":["p_school","p_binding","p_after","p_limit"]}}}},n="schoolnet_private.",pub="schoolnet_bulletin_r25_admin_";
+const spec={"scope":{"path":"supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql","endpoints":{"open_scope":{"sig":"uuid,uuid,uuid,uuid,uuid,uuid,integer,integer,text","params":["p_school","p_period","p_class","p_student","p_principal","p_approver","p_configuration_version","p_days","p_reason"]},"scope_list":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]},"context_options":{"sig":"uuid,integer,uuid,integer","params":["p_school","p_configuration_version","p_after","p_limit"]},"student_options":{"sig":"uuid,integer,uuid,uuid,uuid,integer","params":["p_school","p_configuration_version","p_curriculum","p_principal","p_after","p_limit"]},"staff_options":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]}},"extra":"supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql"},"circuit":{"path":"supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql","endpoints":{"bind_open":{"sig":"uuid,uuid,uuid,integer,integer,uuid,uuid,integer,text","params":["p_school","p_scope","p_case","p_case_version","p_configuration_version","p_authorizer","p_publisher","p_days","p_reason"]},"circuit_read":{"sig":"uuid,uuid","params":["p_school","p_scope"]},"abandon":{"sig":"uuid,uuid,uuid,uuid,uuid,text","params":["p_school","p_case","p_binding","p_expected","p_key","p_reason"]},"close_scope":{"sig":"uuid,uuid,text","params":["p_school","p_scope","p_reason"]},"emergency_withdraw":{"sig":"uuid,uuid,uuid,uuid,uuid,text","params":["p_school","p_case","p_binding","p_expected","p_key","p_reason"]}}},"family":{"path":"supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql","endpoints":{"family_grant":{"sig":"uuid,uuid,uuid,text,uuid,integer,text","params":["p_school","p_binding","p_recipient","p_role","p_link","p_days","p_reason"]},"family_revoke":{"sig":"uuid,uuid,text","params":["p_school","p_grant","p_reason"]},"family_list":{"sig":"uuid,uuid,uuid,integer","params":["p_school","p_binding","p_after","p_limit"]},"recipient_options":{"sig":"uuid,uuid,uuid,integer","params":["p_school","p_binding","p_after","p_limit"]}},"extra":"supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql"}},n="schoolnet_private.",pub="schoolnet_bulletin_r25_admin_";
 const funcs=group=>Object.entries(spec[group].endpoints).flatMap(([name,v])=>["public."+pub+name+"("+v.sig+")",n+"r25_api_admin_"+name+"("+v.sig+")"]);
 const grant=group=>funcs(group).map(f=>"GRANT EXECUTE ON FUNCTION "+f+" TO authenticated;").join(" ");
 const revoke=group=>funcs(group).map(f=>"REVOKE EXECUTE ON FUNCTION "+f+" FROM authenticated;").join(" ");
@@ -11,7 +11,7 @@ export function assertAdminClosed(exec,group){
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN unnest(ARRAY["+funcs(group).map(f=>"'"+f+"'").join(",")+"]) f WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
 }
 export function installAdmin(exec,group){
- exec(readFileSync(spec[group].path,"utf8"));assertAdminClosed(exec,group);
+ exec(readFileSync(spec[group].path,"utf8"));if(spec[group].extra)exec(readFileSync(spec[group].extra,"utf8"));assertAdminClosed(exec,group);
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY["+funcs(group).map(f=>"'"+f+"'").join(",")+"]) f JOIN pg_proc p ON p.oid=to_regprocedure(f) JOIN pg_namespace s ON s.oid=p.pronamespace WHERE (s.nspname='public' AND p.prosecdef) OR (s.nspname='schoolnet_private' AND (NOT p.prosecdef OR NOT 'search_path=pg_catalog'=ANY(p.proconfig)))"),"0");
 }
 function recipe(x,group){
@@ -35,6 +35,25 @@ export function testScopeAdmin(x){
  run(8,open(8),/R25_PED_SCOPE_INVALID/);run(8,open(7,q(6)),/R25_PED_SCOPE_DENIED/);run(8,open(7,approver,q(99)),/R25_PED_SCOPE_DENIED/);
  run(8,select("scope_list",school,"NULL",51),/R25_ADMIN_LIST_INVALID/);
  assert.deepEqual(JSON.parse(run(8,list)),[]);
+ const contexts=select("context_options",school,1,"NULL",50),staff=select("staff_options",school,"NULL",50);
+ const options=JSON.parse(run(8,contexts));assert.equal(options.length,1);assert.equal(options[0].principalId,val(mandate));assert.equal(options[0].subjectCount,1);
+ const curriculum=lit(options[0].curriculumId),students=select("student_options",school,1,curriculum,mandate,"NULL",50);
+ assert.deepEqual(JSON.parse(run(8,students)).map(v=>v.studentId),[val(student)]);
+ assert.deepEqual(JSON.parse(run(8,select("context_options",school,1,curriculum,50))),[]);
+ assert.deepEqual(JSON.parse(run(8,select("context_options",school,2,"NULL",50))),[]);
+ assert.deepEqual(JSON.parse(run(8,select("context_options",q(26),1,"NULL",50))),[]);
+ assert.deepEqual(JSON.parse(run(8,select("student_options",school,1,curriculum,mandate,student,50))),[]);
+ run(8,select("student_options",q(26),1,curriculum,mandate,"NULL",50),/R25_ADMIN_SCOPE_MISMATCH/);
+ run(8,select("student_options",school,1,curriculum,q(99),"NULL",50),/R25_ADMIN_SCOPE_MISMATCH/);
+ run(8,select("context_options",school,1,"NULL",51),/R25_ADMIN_LIST_INVALID/);
+ assert.deepEqual(JSON.parse(run(8,staff)).map(v=>v.userId),[val(approver)]);
+ for(const who of [5,6,7,9])for(const cmd of [contexts,students,staff])run(who,cmd,/R25_CONFIG_DENIED/);
+ for(const query of [contexts,students,staff])exec("BEGIN; SET LOCAL ROLE authenticated; "+claims(8)+query+"; ROLLBACK;",/42501/);
+ assert.deepEqual(JSON.parse(exec(setup+" UPDATE public.schoolnet_school_teacher_subject_assignments SET revoked_at=clock_timestamp(); "+call(8,contexts)+"ROLLBACK;")),[]);
+ assert.deepEqual(JSON.parse(exec(setup+" UPDATE auth.users SET banned_until=clock_timestamp()+interval '1 hour' WHERE id="+student+"; "+call(8,students)+"ROLLBACK;")),[]);
+ assert.deepEqual(JSON.parse(exec(setup+" UPDATE public.schoolnet_school_memberships SET revoked_at=clock_timestamp() WHERE user_id="+approver+"; "+call(8,staff)+"ROLLBACK;")),[]);
+ assert.deepEqual(JSON.parse(run(8,open()+"; "+contexts)),[]);
+ console.log("PASS R25 ADMIN DISCOVERY: exact context, active student and staff, bounded cursor and exclusion of invalid or foreign assignments");
  const result=JSON.parse(run(8,open()));uuid(result.scopeId);uuid(result.policyId);assert.equal(result.specimenOnly,true);
  const rows=JSON.parse(run(8,open()+"; "+list));assert.equal(rows.length,1);assert.equal(rows[0].scopeValid,true);assert.equal(rows[0].caseId,null);uuid(rows[0].policyId);
  run(8,open()+"; "+open(),/R25_ADMIN_SCOPE_EXISTS/);empty();
@@ -72,12 +91,20 @@ export function testCircuitAdmin(x){
 }
 export function testFamilyAdmin(x){
  const {exec,q,lit,school,bid}=x;
- installAdmin(exec,"family");const {run,select}=recipe(x,"family");
+ installAdmin(exec,"family");const {setup,call,run,select}=recipe(x,"family");
  const issue=(who,role,link,days=7)=>select("family_grant",school,lit(bid),q(who),lit(role),link,days,lit("QA family grant"));
  const list=select("family_list",school,lit(bid),"NULL",50);
  const cnt=()=>assert.equal(exec("SELECT count(*) FROM "+n+"school_bulletin_r25_family_grants"),"0");
  cnt();run(7,issue(9,"parent",q(60)),/R25_CONFIG_DENIED/);run(9,list,/R25_ADMIN_DENIED/);
  run(8,issue(62,"parent",q(60)),/R25_FAMILY_UNAVAILABLE/);run(8,issue(5,"student","NULL",8),/R25_FAMILY_GRANT_INVALID/);
+ const recipients=select("recipient_options",school,lit(bid),"NULL",50);
+ const options=JSON.parse(run(8,recipients));assert.deepEqual(options.map(v=>v.recipientId),[val(q(5)),val(q(9))]);assert.equal(options[0].parentLinkId,null);assert.equal(options[1].parentLinkId,val(q(60)));
+ assert.deepEqual(JSON.parse(run(8,select("recipient_options",school,lit(bid),q(9),50))),[]);
+ run(9,recipients,/R25_CONFIG_DENIED/);
+ run(8,select("recipient_options",q(26),lit(bid),"NULL",50),/R25_ADMIN_SCOPE_MISMATCH/);
+ assert.deepEqual(JSON.parse(run(8,issue(9,"parent",q(60))+"; "+recipients)).map(v=>v.recipientId),[val(q(5))]);
+ assert.deepEqual(JSON.parse(exec(setup+" DELETE FROM public.parent_links WHERE id="+q(60)+"; "+call(8,recipients)+"ROLLBACK;")).map(v=>v.recipientId),[val(q(5))]);
+ console.log("PASS R25 ADMIN RECIPIENT OPTIONS: current child and exact parent link, no duplicate grant");
  const granted=JSON.parse(run(8,issue(9,"parent",q(60))));uuid(granted.grantId);
  const items=JSON.parse(run(8,issue(9,"parent",q(60))+"; "+list));assert.equal(items.length,1);assert.equal(items[0].recipientId,val(q(9)));assert.equal(items[0].revokedAt,null);
  const gid="("+list.replace(/^SELECT /,"")+"->0->>'grantId')::uuid";
@@ -110,9 +137,17 @@ export async function openScopeThroughHttp(x){
  const list={p_school:val(school),p_after:null,p_limit:50};
  return withAdminHttp(qa,exec,"scope",async(call,reject)=>{
   assert.deepEqual(await call("scope_list",list),[]);
+  const discover={...list,p_configuration_version:1};
+  const contexts=await call("context_options",discover);assert.equal(contexts.length,1);assert.equal(contexts[0].principalId,args.p_principal);
+  const students={...discover,p_curriculum:contexts[0].curriculumId,p_principal:args.p_principal};
+  assert.deepEqual((await call("student_options",students)).map(v=>v.studentId),[args.p_student]);
+  assert.deepEqual((await call("staff_options",list)).map(v=>v.userId),[args.p_approver]);
+  await reject(7,"context_options",discover);await reject(7,"student_options",students);await reject("service","staff_options",list);
+  await reject(8,"student_options",{...students,p_principal:"a1000000-0000-4000-8000-000000000099"});
   await reject(7,"open_scope",args);await reject(8,"open_scope",{...args,p_days:8});
   const result=await call("open_scope",args);uuid(result.scopeId);uuid(result.policyId);
   const rows=await call("scope_list",list);assert.equal(rows.length,1);assert.equal(rows[0].scopeId,result.scopeId);assert.equal(rows[0].policyId,result.policyId);assert.equal(rows[0].caseId,null);
+  assert.deepEqual(await call("context_options",discover),[]);
   await reject(8,"open_scope",args);
   console.log("PASS R25 REAL ADMIN SCOPE: original JWT, committed scope and policy, exact read, no duplicate");
   return result;
@@ -139,10 +174,13 @@ export async function grantFamilyThroughHttp(x){
  const grant=(who,role,link)=>({p_school:val(school),p_binding:bid,p_recipient:val(q(who)),p_role:role,p_link:link,p_days:7,p_reason:"QA HTTP family grant"});
  return withAdminHttp(qa,exec,"family",async(call,reject)=>{
   assert.deepEqual(await call("family_list",list),[]);
+  const recipients=await call("recipient_options",list);assert.deepEqual(recipients.map(v=>v.recipientId),[val(q(5)),val(q(9))]);assert.equal(recipients[1].parentLinkId,val(q(60)));
+  await reject(7,"recipient_options",list);await reject("service","recipient_options",list);
   await reject(7,"family_grant",grant(9,"parent",val(q(60))));
   await reject(8,"family_grant",grant(62,"parent",val(q(60))));
   const parent=await call("family_grant",grant(9,"parent",val(q(60)))),student=await call("family_grant",grant(5,"student",null));
   const rows=await call("family_list",list);assert.equal(rows.length,2);assert.deepEqual(new Set(rows.map(r=>r.grantId)),new Set([parent.grantId,student.grantId]));
+  assert.deepEqual(await call("recipient_options",list),[]);
   await reject(8,"family_grant",grant(9,"parent",val(q(60))));
   console.log("PASS R25 REAL ADMIN FAMILY: original JWT, exact student and parent grants before publication");
   return {pg:parent.grantId,sg:student.grantId};
