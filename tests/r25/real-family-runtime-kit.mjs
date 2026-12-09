@@ -17,7 +17,7 @@ const pins={
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
  "tests/r25/real-family-runtime-checks.mjs": "0a47defe764bdd13ef08d90c6b1da8d4a9e139d7",
- "tests/r25/admin-lifecycle-disposable.mjs": "7852b7405a0e3dfbd19ce486f83f463a9566d800",
+ "tests/r25/admin-lifecycle-disposable.mjs": "e730369c8d8cea8e5868ea4bc198c508b3a3d366",
  "supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql": "de76e12da412eb513f4a48c03a92da077f45fb31",
  "supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql": "97677da2dffc4b29a5680c4f41936a544a6e17fd",
  "supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql": "98fb3ee89432b0814a77384577355a1b349db29c",

@@ -174,7 +174,7 @@ export async function grantFamilyThroughHttp(x){
  const grant=(who,role,link)=>({p_school:val(school),p_binding:bid,p_recipient:val(q(who)),p_role:role,p_link:link,p_days:7,p_reason:"QA HTTP family grant"});
  return withAdminHttp(qa,exec,"family",async(call,reject)=>{
   assert.deepEqual(await call("family_list",list),[]);
-  const recipients=await call("recipient_options",list);assert.deepEqual(recipients.map(v=>v.recipientId),[val(q(5)),val(q(9))]);assert.equal(recipients[1].parentLinkId,val(q(60)));
+  const recipients=await call("recipient_options",list);assert.deepEqual(recipients.map(v=>v.recipientId),[val(q(5)),val(q(9))].sort());assert.equal(recipients.find(v=>v.recipientId===val(q(9))).parentLinkId,val(q(60)));assert.equal(recipients.find(v=>v.recipientId===val(q(5))).parentLinkId,null);
   await reject(7,"recipient_options",list);await reject("service","recipient_options",list);
   await reject(7,"family_grant",grant(9,"parent",val(q(60))));
   await reject(8,"family_grant",grant(62,"parent",val(q(60))));
