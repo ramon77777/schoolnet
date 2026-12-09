@@ -13,7 +13,7 @@ const closed="schoolnet-r25-family-closed",local="schoolnet-r25-family-local-qa"
 const sourceDir="supabase/proposals/r25-family-edge";
 const pins={
  "tests/r25/pedagogical-writers-disposable.mjs": "84a2ba4bc2304974e510a41af7427e069e27b4c3",
- "tests/r25/scoped-publication-disposable.mjs": "9cdbd39ad41544094b2694078b7a8d3edd96f30a",
+ "tests/r25/scoped-publication-disposable.mjs": "12417cf7c07544f85080aacc28d4bd2877f012e6",
  "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",
  "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",

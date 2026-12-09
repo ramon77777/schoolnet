@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disposable.mjs";
+import {testOperatorCommand} from "./operator-command-disposable.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -51,10 +52,14 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  exec(owner(6,op("authorize",null,50,sha)),/R25_CONFIG_DENIED|R25_BINDING_ACTOR/);
  exec(owner(authz,op("request",null,51,sha)),/R25_TRANSITION_ORDER|R25_BINDING_ACTOR/);
  const family=familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp});
+ const operator=testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,bid,mode,sha,content,wrong});
  const authorized=JSON.parse(exec(owner(authz,op("authorize",null,50,sha))));
+ assert.equal(operator.control(authz).status,"authorized");
+ if(mode==="advanced"){assert.deepEqual(operator.active(operator.control(publisher)),["request"]);assert.deepEqual(operator.active(operator.control(authz)),["cancel"]);}
  if(mode==="advanced")exec(owner(authz,op("request",authorized.eventId,51,sha)),/R25_BINDING_ACTOR/);
  const requested=JSON.parse(exec(owner(publisher,op("request",authorized.eventId,51,sha))));
  assert.equal(requested.sequence,2);
+ if(mode==="advanced")assert.deepEqual(operator.active(operator.control(7)),["finalize"]);
  const close="SELECT schoolnet_private.r25_close_ped_scope("+school+","+lit(registered)+",'QA terminal closure')";
  exec(owner(8,close),/R25_SCOPE_ACTIVE_PUBLICATION/);
  const issue=(body=content,sess=7)=>"SELECT schoolnet_private.r25_issue_receipt("+[school,lit(bid),lit(requested.eventId),approver,session(sess),"extract(epoch from clock_timestamp()+interval '30 minutes')::bigint",q(52),body].join(",")+")";
