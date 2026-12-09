@@ -1,4 +1,4 @@
-import {parsePedPage,parsePedDetail,pedCommand,parsePedMutation,samePedDetail,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "./r25PedagogicalModel";
+import {parsePedPage,parsePedDetail,pedCommand,parsePedMutation,samePedDetail,parsePedAppreciationPage,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "./r25PedagogicalModel";
 import {supabase} from "@/lib/supabaseClient";
 import {SCHOOLNET_R25_RELEASED} from "./r25PublicationRelease";
 import {R25_PROJECT,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,type R25Role,type R25Viewer,type R25Config,type R25Mode,type R25Document} from "./r25PublicationUiModel";
@@ -291,11 +291,23 @@ export async function readR25PedDetail(viewer:R25Viewer,entry:PedEntry,signal:Ab
  const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
  const result=await readPed(token,entry,signal);await verify(viewer,role,token,signal);return result;
 }
+const readAppreciation=(token:string,entry:PedEntry,subjectId:string|null,before:string|null,signal:AbortSignal)=>pedagogicalRpc(token,"appreciation_read",{p_school:entry.schoolId,p_scope:entry.scopeId,p_subject:subjectId,p_before:before},signal).then(v=>parsePedAppreciationPage(v,entry.schoolId,entry.scopeId,subjectId,before));
+export async function readR25PedAppreciation(viewer:R25Viewer,entry:PedEntry,detail:PedDetail,subjectId:string|null,before:string|null,signal:AbortSignal){
+ const role=requirePedEntry(viewer,entry);
+ if(role!=="teacher"||detail.actorRole!=="teacher"||detail.schoolId!==entry.schoolId||detail.scopeId!==entry.scopeId||detail.caseId!==null||(subjectId!==null&&!detail.subjects.some(s=>s.subjectId===subjectId))||(before!==null&&!isUuid(before)))throw Error("PED_INVALID");
+ const token=await session(viewer,role,signal);
+ const result=await readAppreciation(token,entry,subjectId,before,signal);
+ await verify(viewer,role,token,signal);return result;
+}
 export async function executeR25PedAction(viewer:R25Viewer,entry:PedEntry,current:PedDetail,action:PedAction,key:string,signal:AbortSignal){
  const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
  const fresh=await readPed(token,entry,signal);
  if(!samePedDetail(current,fresh))throw Error("CONTROLS_CHANGED");
  const command=pedCommand(fresh,action,key);
+ if(action.kind==="appreciation"){
+  const head=await readAppreciation(token,entry,action.subjectId,null,signal);
+  if(!head.canWrite||(head.current?.eventId??null)!==action.expected||(head.current?.body??null)!==action.previousBody)throw Error("CONTROLS_CHANGED");
+ }
  await verify(viewer,role,token,signal);
  parsePedMutation(await pedagogicalRpc(token,command.endpoint,command.body,signal),fresh,action);
  await verify(viewer,role,token,signal);

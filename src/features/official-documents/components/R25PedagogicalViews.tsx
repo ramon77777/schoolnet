@@ -96,7 +96,7 @@ function Preview({value:p,frozen}:{value:PedPreview;frozen:boolean}){
   <h4 className="font-bold">{frozen?"Conseil de classe figé":"Conseil de classe"}</h4><DecisionValues value={p.council}/><h4 className="font-bold">{frozen?"Assiduité figée":"Assiduité de la projection"}</h4><Attendance value={p.attendance}/>
  </Section>;
 }
-export function R25PedagogicalView({detail:d,disabled,onStage}:{detail:PedDetail;disabled:boolean;onStage:(a:PedAction)=>void}){
+export function R25PedagogicalView({detail:d,disabled,onStage,renderAppreciation}:{detail:PedDetail;disabled:boolean;onStage:(a:PedAction)=>void;renderAppreciation?:(subjectId:string|null,label:string)=>ReactNode}){
  const [ack,setAck]=useState(false);
  const frozen=d.caseId!==null;
  return <div className="min-w-0 space-y-4">
@@ -109,12 +109,13 @@ export function R25PedagogicalView({detail:d,disabled,onStage}:{detail:PedDetail
    <Section title="Identité scolaire"><IdentityValues identity={d.identity}/>{d.actorRole==="approver"&&d.identity.canEdit&&<IdentityForm identity={d.identity} disabled={disabled} onStage={onStage}/>}</Section>
    <Section title="Résultats et visas des matières">
     {d.subjects.map(s=><article key={s.subjectId} className="space-y-2 rounded-xl border border-slate-200 p-3"><h4 className="break-words font-bold">{s.subjectName}</h4><p className="break-words text-sm text-slate-600">{s.teachers.join(", ")||"Enseignant non renseigné"} · {score(s.averageOn20)} / 20 · Coef. {show(s.coefficient)}</p><p className="text-sm">{subjectLabel(s.state)} · <strong>{subjectLabel(s.visaState)}</strong></p>
-     {d.actorRole==="teacher"&&<p className="whitespace-pre-wrap break-words text-sm text-slate-700">{s.appreciation??"Appréciation non renseignée"}</p>}
+     {d.actorRole==="teacher"&&(renderAppreciation?renderAppreciation(s.subjectId,"Appréciation de la matière"): <p className="whitespace-pre-wrap break-words text-sm text-slate-700">{s.appreciation??"Appréciation non renseignée"}</p>)}
      {d.actorRole==="teacher"&&s.canSign&&<button type="button" className="sn-btn-primary" disabled={disabled} onClick={()=>onStage({kind:"visa",subjectId:s.subjectId,action:"signed"})}>Viser la matière</button>}
      {d.actorRole==="teacher"&&s.canRevoke&&<button type="button" className="sn-btn-ghost" disabled={disabled} onClick={()=>onStage({kind:"visa",subjectId:s.subjectId,action:"revoked"})}>Révoquer le visa</button>}
     </article>)}
-    <p className="text-xs text-slate-500">Les résultats et coefficients sont en lecture seule. La saisie autonome des appréciations R2.5 relève du prochain sous-lot.</p>
+    <p className="text-xs text-slate-500">Les résultats et coefficients restent en lecture seule. Toute modification d’une appréciation peut rendre les visas ou le conseil obsolètes.</p>
    </Section>
+   {d.actorRole==="teacher"&&renderAppreciation&&<Section title="Appréciation générale">{renderAppreciation(null,"Synthèse du professeur principal")}</Section>}
    <Section title="Assiduité actuelle"><Attendance value={d.attendance}/></Section>
    <Section title="Conseil de classe"><p className="text-sm font-semibold">{councilLabels[d.council.state]}</p>{d.council.decision&&<DecisionValues value={d.council.decision}/>}
     {d.actorRole==="teacher"&&d.council.canPropose&&<CouncilForm initial={d.council.decision} disabled={disabled} onStage={onStage}/>}

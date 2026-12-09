@@ -53,6 +53,20 @@ try{
  const stale=pedagogical("approver",{state:"submitted",stale:true});assert.match(stale,/L’approbation est bloquée/);assert.doesNotMatch(stale,/>Approuver le bulletin<\/button>/);
  const accepted=pedagogical("approver",{state:"approved"});assert.match(accepted,/Bulletin approuvé/);assert.doesNotMatch(accepted,/>Approuver le bulletin<\/button>/);
  console.log("PASS React SSR: pedagogical role separation, attendance acknowledgement, immutable projection, stale and approved cases");
+ const {R25AppreciationForm}=await server.ssrLoadModule("/src/features/official-documents/components/R25AppreciationEditor.tsx");
+ const appPage={schoolId:id(1),scopeId:id(6),subjectId:id(9),current:null,history:[],nextBefore:null,canWrite:true,specimenOnly:true};
+ const appForm=(p,body,disabled=false)=>renderToStaticMarkup(createElement(R25AppreciationForm,{page:p,body,onBody:()=>{},disabled,onStage:()=>{}}));
+ assert.match(appForm(appPage,""),/<button[^>]*disabled[^>]*>Préparer l’enregistrement<\/button>/);
+ assert.match(appForm(appPage,"Travail satisfaisant"),/>Préparer l’enregistrement<\/button>/);
+ assert.doesNotMatch(appForm(appPage,"Travail satisfaisant"),/<button[^>]*disabled[^>]*>Préparer l’enregistrement<\/button>/);
+ assert.match(appForm(appPage,"a".repeat(1001)),/<button[^>]*disabled[^>]*>Préparer l’enregistrement<\/button>/);
+ assert.doesNotMatch(appForm({...appPage,canWrite:false},"Travail satisfaisant"),/<textarea/);
+ const withHead={...appPage,current:{eventId:id(10),previousId:null,body:"Ancienne version",createdAt:"2026-12-09T12:00:00Z"}};
+ assert.match(appForm(withHead,"Nouvelle version"),/Ancienne version/);
+ assert.match(appForm(withHead,"Ancienne version"),/<button[^>]*disabled[^>]*>Préparer la nouvelle version<\/button>/);
+ const withEditors=(role,options={})=>renderToStaticMarkup(createElement(R25PedagogicalView,{detail:parsePedDetail(rawDetail(role,options),pedEntry(role,options.state??null)),disabled:false,onStage:()=>{},renderAppreciation:(subject,label)=>createElement("div",{"data-appreciation":subject??"general"},label)}));
+ assert.match(withEditors("teacher"),/data-appreciation="general"/);assert.match(withEditors("teacher"),/Appréciation de la matière/);assert.doesNotMatch(withEditors("approver"),/data-appreciation=/);assert.doesNotMatch(withEditors("teacher",{state:"submitted"}),/data-appreciation=/);
+ console.log("PASS React SSR: appreciation creation/update, length guard, read-only and role/frozen separation");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

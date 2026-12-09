@@ -5,6 +5,7 @@ import {actionTitle,pedCommand,PED_PAGE_SIZE,type PedEntry,type PedDetail,type P
 import {type R25Viewer,type R25School} from "../lib/r25PublicationUiModel";
 import {R25Header} from "../components/R25PublicationViews";
 import {R25PedagogicalView} from "../components/R25PedagogicalViews";
+import {R25AppreciationEditor} from "../components/R25AppreciationEditor";
 import {inputClass} from "../lib/r25AdminPresentation";
 
 type Load<T>={data:T|null;error:string|null};
@@ -26,6 +27,7 @@ function ActionReview({action:a,entry,detail:d,disabled,onCancel,onConfirm}:{act
   <h3 className="text-lg font-extrabold text-amber-950">{actionTitle(a)}</h3>
   <p className="break-words text-sm font-semibold text-amber-950">{entry.studentName} · {entry.className} · {entry.periodName} · {entry.schoolYearName}</p>
   {a.kind==="identity"&&<div className="space-y-1 break-words text-sm text-amber-950"><p>Nom officiel : {a.data.officialName}</p><p>Matricule national : {a.data.nationalMatricule??"Non renseigné"}</p><p>Naissance : {a.data.birthDate??"Non renseigné"} · {a.data.birthPlace??"Non renseigné"}</p><p>Référence : {a.data.sourceReference}</p><p>Photo : {a.photoAction==="keep"?"Conserver":a.photoAction==="remove"?"Retirer":"Remplacer"}</p>{a.data.correctionReason&&<p>Motif : {a.data.correctionReason}</p>}</div>}
+  {a.kind==="appreciation"&&<div className="space-y-2 break-words text-sm text-amber-950"><p className="font-semibold">{a.subjectId===null?"Appréciation générale":d.subjects.find(s=>s.subjectId===a.subjectId)?.subjectName}</p>{a.previousBody!==null&&<div><p className="text-xs font-semibold">Version précédente</p><p className="whitespace-pre-wrap">{a.previousBody}</p></div>}<div><p className="text-xs font-semibold">Nouvelle version</p><p className="whitespace-pre-wrap">{a.body}</p></div><p>Les versions précédentes sont conservées. Les visas et le conseil seront revérifiés avant soumission.</p></div>}
   {a.kind==="visa"&&<p className="text-sm text-amber-950">Matière : {d.subjects.find(s=>s.subjectId===a.subjectId)?.subjectName??"Non disponible"}.</p>}
   {a.kind==="council"&&a.decision&&<div className="break-words text-sm text-amber-950"><p>Conseil du {a.decision.councilDate} · {a.decision.reference}</p><p className="whitespace-pre-wrap">{a.decision.appreciation}</p></div>}
   {a.kind==="council"&&a.reason&&<p className="whitespace-pre-wrap break-words text-sm text-amber-950">Motif : {a.reason}</p>}
@@ -66,7 +68,7 @@ function Panel({viewer,entry,onBusy,onRefreshList}:{viewer:R25Viewer;entry:PedEn
   <LoadState record={record} label="Vérification du dossier et des habilitations…"/>
   {notice&&<p role={notice.ok?"status":"alert"} className={"rounded-xl p-3 text-sm "+(notice.ok?"bg-emerald-50 text-emerald-900":"bg-rose-50 text-rose-900")}>{notice.text}</p>}
   {action&&detail&&<div tabIndex={-1} ref={reviewRef} className="focus:outline-none"><ActionReview action={action} entry={entry} detail={detail} disabled={busy} onCancel={()=>setAction(null)} onConfirm={()=>void execute()}/></div>}
-  {detail&&<R25PedagogicalView key={entry.scopeId+"|"+tick} detail={detail} disabled={busy||!!action} onStage={stage}/>}
+  {detail&&<R25PedagogicalView key={entry.scopeId+"|"+tick} detail={detail} disabled={busy||!!action} onStage={stage} renderAppreciation={(subjectId,label)=><R25AppreciationEditor key={subjectId??"general"} viewer={viewer} entry={entry} detail={detail} subjectId={subjectId} label={label} disabled={busy||!!action} onStage={stage}/>}/>}
   {detail&&detail.caseState!==entry.caseState&&<button type="button" className="sn-btn-ghost" disabled={busy||!!action} onClick={onRefreshList}>Actualiser la liste des dossiers</button>}
  </div>;
 }

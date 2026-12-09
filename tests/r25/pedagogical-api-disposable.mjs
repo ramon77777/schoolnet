@@ -2,7 +2,7 @@
 // the real local Supabase runtime with original authenticated user JWTs.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parsePedPage,parsePedDetail} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
+import {parsePedPage,parsePedDetail,parsePedAppreciationPage} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
 const spec={"list":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]},"read":{"sig":"uuid,uuid","params":["p_school","p_scope"]},"identity_write":{"sig":"uuid,uuid,uuid,jsonb,text,text","params":["p_school","p_scope","p_expected","p_data","p_photo_action","p_photo_base64"]},"subject_write":{"sig":"uuid,uuid,uuid,text,text,uuid","params":["p_school","p_scope","p_subject","p_action","p_digest","p_previous"]},"council_write":{"sig":"uuid,uuid,text,uuid,text,jsonb,text","params":["p_school","p_scope","p_action","p_expected_event","p_expected_digest","p_decision","p_reason"]},"submit":{"sig":"uuid,uuid,text,text,boolean","params":["p_school","p_scope","p_key","p_expected_digest","p_ack_unknown"]},"approve":{"sig":"uuid,uuid,uuid,integer,text,text","params":["p_school","p_scope","p_case","p_version","p_key","p_expected_digest"]}},prefix="schoolnet_bulletin_r25_pedagogical_",priv="schoolnet_private.r25_api_pedagogical_";
 spec.appreciation_read={sig:"uuid,uuid,uuid,uuid",params:["p_school","p_scope","p_subject","p_before"]};
 spec.appreciation_write={sig:"uuid,uuid,uuid,uuid,text",params:["p_school","p_scope","p_subject","p_expected","p_body"]};
@@ -34,6 +34,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
    const entry=entries.get(who+"|"+args.p_scope);assert.ok(entry,"The frontend only reads a selected listed scope");
    parsePedDetail(raw,entry);
   }
+  if(name==="appreciation_read")parsePedAppreciationPage(raw,args.p_school,args.p_scope,args.p_subject,args.p_before);
   return raw;
  };
  const reject=async(who,name,args,expected=/42501|PT409|22023/)=>{
