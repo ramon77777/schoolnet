@@ -11,6 +11,8 @@ on:
       - 'supabase/proposals/r25c2b2b_pedagogical_writers_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2b2c_scoped_pdf_publication_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c3b1_family_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25-family-edge/**'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
       - '.github/workflows/schoolnet-v8-r25-config-ci.yml'
@@ -116,3 +118,15 @@ jobs:
           done
           docker exec "$id" pg_isready -U postgres
           SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-writers-disposable.mjs
+  family-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test candidate family download handler and exact server transport
+        run: node --test tests/r25/family-transport.test.mjs
