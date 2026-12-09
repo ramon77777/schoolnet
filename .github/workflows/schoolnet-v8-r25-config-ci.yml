@@ -19,6 +19,7 @@ on:
       - 'src/layouts/DashboardLayout.tsx'
       - 'supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25-publication-edge/**'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C3B2_RUNTIME_2026-12-09.md'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
@@ -143,8 +144,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test candidate family download handler and exact server transport
-        run: node --test tests/r25/family-transport.test.mjs
+      - name: Test family download and publication HTTP handlers
+        run: node --test tests/r25/family-transport.test.mjs tests/r25/publication-transport.test.mjs
   real-family-runtime:
     strategy:
       fail-fast: false
@@ -171,7 +172,7 @@ jobs:
           cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
           supabase start --help
           supabase start -x realtime,postgres-meta,studio,logflare,vector,supavisor,inbucket
-      - name: Real family download on scoped pedagogical publication
+      - name: Real publication Edge and family download on scoped pedagogical source
         env:
           SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
           SCHOOLNET_R25_FULL_CIRCUIT: 'true'

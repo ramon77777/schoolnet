@@ -11,7 +11,12 @@ export const ORIGIN="https://schoolnet-snowy.vercel.app";
 const BUCKET="schoolnet-v2-pilot-private-pdf";
 const closed="schoolnet-r25-family-closed",local="schoolnet-r25-family-local-qa";
 const sourceDir="supabase/proposals/r25-family-edge";
+const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const pins={
+ "supabase/proposals/r25-publication-edge/publication.mjs": "09b93f65e686ad443c3e1e8bfbfb0614e4b978ac",
+ "supabase/proposals/r25-publication-edge/publicationIO.mjs": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
+ "supabase/proposals/r25-publication-edge/index.ts": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
+ "tests/r25/real-publication-runtime-checks.mjs": "32856f26b882731e4b883024a1d9b783e292bc39",
  "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
  "tests/r25/operator-api-disposable.mjs": "7de4746b301d264f37d7f6b6b831f320b7572e73",
  "tests/r25/operator-command-disposable.mjs": "437e65fe0471dd370a3af91c433f91e2caebac08",
@@ -51,7 +56,7 @@ function run(cmd,args,opts={}){
 function config(){
  return readFileSync("tests/s4c3c35-supabase-ci/supabase/config.toml","utf8")
  .replace('project_id = "schoolnet_s4c3c35_full_auth_http_ci"','project_id = "'+PROJECT+'"')
- .replace(/5542([1-4])/g,"5662$1")+"\n"+[closed,local].map(name=>"[functions."+name+"]\nenabled = true\nverify_jwt = true\nentrypoint = \"./functions/"+name+"/index.ts\"\n").join("\n");
+ .replace(/5542([1-4])/g,"5662$1")+"\n"+[closed,local,workerClosed,workerLocal].map(name=>"[functions."+name+"]\nenabled = true\nverify_jwt = true\nentrypoint = \"./functions/"+name+"/index.ts\"\n").join("\n");
 }
 const hostLine='export const EXPECTED_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";';
 function bundles(){
@@ -61,7 +66,9 @@ function bundles(){
  const runtimeTarget='const runtimeUrl=Deno.env.get("SUPABASE_URL")?.replace(/\\/$/,"")??"";\nif(!/^http:\\/\\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(runtimeUrl))throw Error("LOCAL_QA_ONLY");\nexport const EXPECTED_PROJECT=runtimeUrl;';
  const localIO=once(io,hostLine,runtimeTarget),localIndex=once(index,'enabled:Deno.env.get("SCHOOLNET_R25_FAMILY_ENABLED")','enabled:"true"');
  const nodeIO=once(io,hostLine,"export const EXPECTED_PROJECT="+JSON.stringify(API)+";");
- return {[closed]:{"familyDownload.mjs":core,"familyIO.mjs":io,"index.ts":index},[local]:{"familyDownload.mjs":core,"familyIO.mjs":localIO,"index.ts":localIndex},"node-local-qa":{"familyDownload.mjs":core,"familyIO.mjs":nodeIO}};
+ const pc=pinned(workerDir+"/publication.mjs"),pi=pinned(workerDir+"/publicationIO.mjs"),px=pinned(workerDir+"/index.ts");
+ const pli=once(pi,hostLine,runtimeTarget),plx=once(px,'enabled:Deno.env.get("SCHOOLNET_R25_PUBLICATION_ENABLED")','enabled:"true"');
+ return {[closed]:{"familyDownload.mjs":core,"familyIO.mjs":io,"index.ts":index},[local]:{"familyDownload.mjs":core,"familyIO.mjs":localIO,"index.ts":localIndex},"node-local-qa":{"familyDownload.mjs":core,"familyIO.mjs":nodeIO},[workerClosed]:{"publication.mjs":pc,"publicationIO.mjs":pi,"index.ts":px},[workerLocal]:{"publication.mjs":pc,"publicationIO.mjs":pli,"index.ts":plx}};
 }
 function bundleDir(name){return name==="node-local-qa"?join(root(),name):join(root(),"supabase","functions",name);}
 export function stage(){

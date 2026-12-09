@@ -35,6 +35,13 @@ else if(process.argv[2]==="run"){
  helper=once(helper,' const familyAfter=familyPublished(family,published);',' const familyAfter=await familyPublished(family,published);');
  helper=once(helper,' const who=mode==="advanced"?8:publisher;\n assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");',' const who=mode==="advanced"?8:publisher;\n await beforeWithdrawal(familyAfter,()=>assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn"));\n assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");');
  helper=once(helper," familyWithdrawn(familyAfter);"," await familyWithdrawn(familyAfter);");
+ // Use real operator HTTP calls for the committed publication. All original
+ // SQL-only and temporary-ACL assertions ran in testOperatorCommand first.
+ helper=once(helper,'import {testOperatorCommand} from "./operator-command-disposable.mjs";','import {testOperatorCommand} from "./operator-command-disposable.mjs";\nimport {publishThroughEdge} from "./real-publication-runtime-checks.mjs";');
+ const pubStart=helper.indexOf(' const authorized=JSON.parse(exec(owner(authz,op("authorize",null,50,sha))));'),pubEnd=helper.indexOf(' const familyAfter=await familyPublished(family,published);',pubStart);
+ assert.ok(pubStart>=0&&pubEnd>pubStart);
+ helper=helper.slice(0,pubStart)+' const {authorized,requested,published}=await publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha});\n const close="SELECT schoolnet_private.r25_close_ped_scope("+school+","+lit(registered)+",\'QA terminal closure\')";\n'+helper.slice(pubEnd);
+ helper=once(helper,' exec(owner(7,finalize()),/R25_RECEIPT_DENIED|R25_FINAL_TERMINAL/);\n','');
  const root=dirname(fileURLToPath(import.meta.url)),r=join(root,".r25-real-writers-generated.mjs"),h=join(root,".r25-real-publication-generated.mjs");
  const written=[];
  try{
