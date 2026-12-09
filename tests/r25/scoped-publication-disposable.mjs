@@ -3,6 +3,7 @@
  // not the rendered bulletin or real Storage/Edge transport.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disposable.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -49,6 +50,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  const op=(action,prev,k,d=null,why=null)=>"SELECT schoolnet_private.r25_pending_transition("+[school,cid,lit(bid),lit(action),prev===null?"NULL":lit(prev),q(k),d===null?"NULL":lit(d),why===null?"NULL":lit(why)].join(",")+")";
  exec(owner(6,op("authorize",null,50,sha)),/R25_CONFIG_DENIED|R25_BINDING_ACTOR/);
  exec(owner(authz,op("request",null,51,sha)),/R25_TRANSITION_ORDER|R25_BINDING_ACTOR/);
+ const family=familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp});
  const authorized=JSON.parse(exec(owner(authz,op("authorize",null,50,sha))));
  if(mode==="advanced")exec(owner(authz,op("request",authorized.eventId,51,sha)),/R25_BINDING_ACTOR/);
  const requested=JSON.parse(exec(owner(publisher,op("request",authorized.eventId,51,sha))));
@@ -66,6 +68,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  exec("BEGIN; UPDATE public.assessment_submissions SET score=15; "+claims(7)+finalize()+"; ROLLBACK;",/S4G6B_OBSOLETE_SOURCE/);
  assert.equal(exec("SELECT count(*) FROM "+e),"0");
  const published=JSON.parse(exec(owner(7,finalize())));assert.equal(published.action,"published");assert.equal(published.familyAccessEnabled,false);
+ const familyAfter=familyPublished(family,published);
  exec(owner(7,finalize()),/R25_RECEIPT_DENIED|R25_FINAL_TERMINAL/);
  exec(owner(publisher,op("request",authorized.eventId,51,sha)),/R25_FINAL_TERMINAL/);
  exec(owner(8,op("abandon",requested.eventId,53,null,"QA invalid abandon")),/R25_FINAL_TERMINAL/);
@@ -79,6 +82,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  const who=mode==="advanced"?8:publisher;
  assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");
  assert.equal(JSON.parse(exec(owner(who,withdraw))).replayed,true);
+ familyWithdrawn(familyAfter);
  exec(owner(7,close),/R25_CONFIG_DENIED/);
  assert.equal(JSON.parse(exec(owner(8,close))).closed,true);
  assert.equal(JSON.parse(exec(owner(8,close))).replayed,true);
@@ -88,5 +92,5 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  assert.equal(exec("SELECT count(*) FROM "+rr),"1");assert.equal(exec("SELECT count(*) FROM "+z),"1");
  assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publication_events"),"0");
  for(const t of [a,v,e,rr,z])exec("DELETE FROM "+t,/S4D3K_IMMUTABLE|R25_CONFIG_IMMUTABLE/);
- console.log("PASS R25 REAL SQL PUBLICATION: "+mode+", real approved pedagogical source, private PDF manifest and visa writers, exact roster, bounded request and receipt, stale note denied, publish/withdraw, audited close, mode change, no family/API access. Storage/bytes fixtures only.");
+ console.log("PASS R25 REAL SQL PUBLICATION: "+mode+", real approved pedagogical source, private PDF manifest and visa writers, exact roster, bounded request and receipt, stale note denied, publish/withdraw, audited close, mode change, family proof checks, no API access. Storage/bytes fixtures only.");
 }
