@@ -6,6 +6,7 @@ import {readFileSync} from "node:fs";
 import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disposable.mjs";
 import {testOperatorCommand} from "./operator-command-disposable.mjs";
 import {renderQaBulletin} from "./professional-pdf-qa.mjs";
+import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -17,6 +18,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  for(const name of ["r25c1_publication_binding","r25c2a_pending_publication","r25c2b1_final_publication","r25c2b2c_scoped_pdf_publication"])exec(read("supabase/proposals/"+name+"_CANDIDATE_ONLY.sql"));
  assert.equal(exec("SELECT count(*) FROM pg_proc f JOIN pg_namespace s ON s.oid=f.pronamespace CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE s.nspname='schoolnet_private' AND f.proname LIKE 'r25_%' AND has_function_privilege(r,f.oid,'EXECUTE');"),"0");
  for(const t of [a,v,b,e,w,p,rr,z]){assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+t+"'::regclass;"),"t");assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES');"),"0");}
+ installPdfWorker(exec);
  const rendered=renderQaBulletin({exec,owner,cid,ready,mode,verify}),byteLength=rendered.bytes.length;
  const content="decode('"+rendered.bytes.toString("hex")+"','hex')",wrong="decode('"+rendered.wrong.toString("hex")+"','hex')";
  const sha=exec("SELECT encode(sha256("+content+"),'hex')");assert.equal(sha,rendered.sha256);
@@ -32,6 +34,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  const fp=exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+","+byteLength+")");
  exec(owner(7,write("register")),/R25_PDF_OBJECT_CHANGED/);
  exec(owner(7,write("visa",fp)),/R25_PDF_MANIFEST_REQUIRED/);
+ testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp});
  const manifest=JSON.parse(exec(owner(7,write("register",fp))));assert.equal(manifest.replayed,false);assert.equal(manifest.visaId,null);
  assert.equal(JSON.parse(exec(owner(7,write("register",fp)))).replayed,true);
  exec("BEGIN; UPDATE storage.objects SET version='changed'; "+claims(7)+write("visa",fp)+"; ROLLBACK;",/R25_PDF_OBJECT_CHANGED/);

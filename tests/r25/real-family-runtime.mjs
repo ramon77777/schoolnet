@@ -30,7 +30,10 @@ else if(process.argv[2]==="run"){
  assert.ok(storageStart>=0&&storageEnd>storageStart);helper=helper.slice(0,storageStart)+helper.slice(storageEnd);
  const uploadStart=helper.indexOf(' exec("INSERT INTO storage.objects('),uploadEnd=helper.indexOf(" const fp=exec(",uploadStart);
  assert.ok(uploadStart>=0&&uploadEnd>uploadStart);helper=helper.slice(0,uploadStart)+" await qa.upload(path,rendered.bytes);\n"+helper.slice(uploadEnd);
- helper=once(helper,"SET version='changed'","SET version='00000000-0000-4000-8000-000000000077'");
+ helper=once(helper,'import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";','import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";\nimport {openPdfWorkerRecipe} from "./real-pdf-worker-checks.mjs";');
+ const prepStart=helper.indexOf(' const manifest=JSON.parse(exec(owner(7,write("register",fp))));'),prepEnd=helper.indexOf(' // Never permit a legacy artifact/visa',prepStart);
+ assert.ok(prepStart>=0&&prepEnd>prepStart);
+ helper=helper.slice(0,prepStart)+' const {manifest,visa}=await openPdfWorkerRecipe({qa,exec,school,cid,rendered,path,fp});\n assert.equal(JSON.parse(exec(owner(7,write("register",fp)))).replayed,true);\n exec("BEGIN; UPDATE storage.objects SET version=\'00000000-0000-4000-8000-000000000077\'; "+claims(7)+write("visa",fp)+"; ROLLBACK;",/R25_PDF_OBJECT_CHANGED/);\n assert.equal(JSON.parse(exec(owner(7,write("visa",fp)))).replayed,true);\n'+helper.slice(prepEnd);
  helper=once(helper,' const family=familyBefore({exec,',' const family=await familyBefore({qa,path,exec,');
  helper=once(helper,' const familyAfter=familyPublished(family,published);',' const familyAfter=await familyPublished(family,published);');
  helper=once(helper,' const who=mode==="advanced"?8:publisher;\n assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");',' const who=mode==="advanced"?8:publisher;\n await beforeWithdrawal(familyAfter,()=>assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn"));\n assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");');
