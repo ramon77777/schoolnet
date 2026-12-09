@@ -65,7 +65,12 @@ exec(owner(9,withdraw(7,8,adv,pub2.eventId,30)),/R25_WITHDRAW_DENIED/);
 exec("UPDATE public.schoolnet_school_memberships SET revoked_at=clock_timestamp() WHERE school_id="+school(7)+" AND user_id="+person(10)+"; UPDATE public.schoolnet_schools SET status='inactive' WHERE id="+school(7)+";");
 exec(owner(10,withdraw(7,8,adv,pub2.eventId,30)),/R25_WITHDRAW_DENIED/);
 assert.equal(JSON.parse(exec(owner(1,withdraw(7,8,adv,pub2.eventId,30)))).action,"withdrawn");
-for(const t of [events,receipts])for(const s of ["DELETE FROM "+t,"TRUNCATE "+t])exec(s,/R25_CONFIG_IMMUTABLE/);
+for(const t of [events,receipts])exec("DELETE FROM "+t,/R25_CONFIG_IMMUTABLE/);
+// FK RESTRICT fires before the BEFORE TRUNCATE trigger on receipts alone.
+exec("TRUNCATE "+receipts,/0A000: cannot truncate a table referenced in a foreign key constraint/);
+exec("TRUNCATE "+events,/R25_CONFIG_IMMUTABLE/);
+// Even truncating the complete referencing set must be rejected by the trigger.
+exec("TRUNCATE "+events+","+receipts,/R25_CONFIG_IMMUTABLE/);
 assert.equal(exec("SELECT count(*) FROM "+events),"4");
 assert.equal(exec("SELECT count(*) FROM "+receipts),"2");
 assert.equal(exec("SELECT md5(string_agg(case_id::text||action,',' ORDER BY action)) FROM "+old),baseline);
