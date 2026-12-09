@@ -32,7 +32,7 @@ BEGIN
  PERFORM schoolnet_private.r25_admin_context(p_school,true,true);
  -- Serialize scope and policy creation. Failure of either rolls back both.
  PERFORM schoolnet_private.s4g6b25_lock_sources();
- IF EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_r25_pedagogical_scopes s JOIN schoolnet_private.school_bulletin_publication_config_versions v ON v.id=s.configuration_id AND v.school_id=s.school_id WHERE s.school_id=p_school AND v.version=p_configuration_version) THEN RAISE EXCEPTION 'R25_ADMIN_SCOPE_EXISTS' USING ERRCODE='PT409';END IF;
+ IF EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_r25_pedagogical_scopes existing JOIN schoolnet_private.school_bulletin_publication_config_versions v ON v.id=existing.configuration_id AND v.school_id=existing.school_id WHERE existing.school_id=p_school AND v.version=p_configuration_version) THEN RAISE EXCEPTION 'R25_ADMIN_SCOPE_EXISTS' USING ERRCODE='PT409';END IF;
  sid:=schoolnet_private.r25_register_ped_scope(p_school,p_period,p_class,p_student,p_principal,p_approver,p_configuration_version,p_days,p_reason);
  policy_id:=schoolnet_private.r25_ped_activate_policy(p_school,sid);
  SELECT * INTO STRICT s FROM schoolnet_private.school_bulletin_r25_pedagogical_scopes WHERE id=sid AND school_id=p_school;

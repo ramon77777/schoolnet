@@ -18,7 +18,7 @@ const pins={
  "tests/r25/admin-lifecycle-disposable.mjs": "e5b66978ef0b7d383a3d98d31216affcf93e21ae",
  "supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql": "de76e12da412eb513f4a48c03a92da077f45fb31",
  "supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql": "97677da2dffc4b29a5680c4f41936a544a6e17fd",
- "supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql": "3fe27881e0fc1bebc085ef75b996c020273826f4",
+ "supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql": "98fb3ee89432b0814a77384577355a1b349db29c",
  "supabase/proposals/r25-publication-edge/pdfPreparation.mjs": "a5312bd143fa2da27e7bf3a44ed890826ab67e57",
  "supabase/proposals/r25-publication-edge/pdfPreparationIO.mjs": "86e17ca2690ec7ed259de35ecb540151a9603eaa",
  "supabase/proposals/r25-publication-edge/pdfPreparationIndex.ts": "54ac430291a4a9b2a197e17380fb8acffb6bbb12",
