@@ -443,6 +443,7 @@ export const router = createBrowserRouter([
               { path: "school/academic-subjects", element: <LocalSchoolAcademicSubjects /> },
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
               { path: "school/r25-publication-settings", element: <R25PublicationGate role="school_admin" /> },
+              { path: "school/r25-publication", element: <R25PublicationGate role="school_admin" operator /> },
                { path: "school/official-general-averages", element: <LocalSchoolOfficialGeneralAverages /> },
             ],
           },

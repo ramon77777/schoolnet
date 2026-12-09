@@ -82,3 +82,80 @@ export function filterDocuments(rows:R25Document[],query:string){
  return rows.filter(d=>{const text=[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName].join(" ").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");return terms.every(term=>text.includes(term));});
 }
 export const formatR25Date=(s:string)=>new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Abidjan"}).format(new Date(s));
+
+
+// Operator contracts are deliberately independent of family document proofs.
+// A nominated roster is returned by SQL; never infer capabilities from roles.
+export const R25_OPERATOR_PAGE_SIZE=50;
+export const R25_ACTIONS=["publish","authorize","request","finalize","cancel","withdraw"] as const;
+export type R25Action=typeof R25_ACTIONS[number];
+export type R25OperatorStatus="ready"|"authorized"|"requested"|"cancelled"|"abandoned"|"published"|"withdrawn";
+export type R25OperatorEntry={schoolId:string;caseId:string;bindingId:string;mode:R25Mode;configurationVersion:number;caseVersion:number;revision:1;studentName:string;className:string;schoolYearName:string;periodName:string;specimenOnly:true};
+export type R25OperatorControls={schoolId:string;caseId:string;bindingId:string;configurationId:string;configurationVersion:number;caseVersion:number;revision:1;mode:R25Mode;status:R25OperatorStatus;latestPendingId:string|null;publicationId:string|null;windowUntil:string|null;pendingUntil:string|null;sha256:string|null;bytes:number|null;specimenOnly:true;capabilities:Record<R25Action,boolean>};
+const statuses:readonly R25OperatorStatus[]=["ready","authorized","requested","cancelled","abandoned","published","withdrawn"];
+const version=(v:unknown)=>int(v,1,2147483647);
+const entryKeys="schoolId,caseId,bindingId,mode,configurationVersion,caseVersion,revision,studentName,className,schoolYearName,periodName,specimenOnly";
+export function parseOperatorPage(v:unknown,schoolId:string,after:string|null):R25OperatorEntry[]{
+ if(!isUuid(schoolId)||(after!==null&&!isUuid(after))||!Array.isArray(v)||v.length>R25_OPERATOR_PAGE_SIZE||!v.every(x=>obj(x)&&keys(x,entryKeys)&&x.schoolId===schoolId&&isUuid(x.caseId)&&isUuid(x.bindingId)&&isMode(x.mode)&&version(x.configurationVersion)&&version(x.caseVersion)&&x.revision===1&&x.specimenOnly===true&&[x.studentName,x.className,x.schoolYearName,x.periodName].every(s=>label(s))))throw Error("OPERATOR_INVALID");
+ const rows=v as R25OperatorEntry[];
+ if(rows.some((x,i)=>i>0?x.bindingId<=rows[i-1].bindingId:after!==null&&x.bindingId<=after)||new Set(rows.map(x=>x.caseId)).size!==rows.length)throw Error("OPERATOR_INVALID");
+ return rows;
+}
+export function parseOperatorControls(v:unknown,entry:R25OperatorEntry):R25OperatorControls{
+ if(!obj(v)||!keys(v,"schoolId,caseId,bindingId,configurationId,configurationVersion,caseVersion,revision,mode,status,latestPendingId,publicationId,windowUntil,pendingUntil,sha256,bytes,specimenOnly,capabilities")
+ ||!isUuid(v.configurationId)||!statuses.includes(v.status as R25OperatorStatus)
+ ||!obj(v.capabilities)||!keys(v.capabilities,R25_ACTIONS.join(","))||!R25_ACTIONS.every(a=>typeof (v.capabilities as Record<string,unknown>)[a]==="boolean"))throw Error("OPERATOR_INVALID");
+ for(const k of ["schoolId","caseId","bindingId","configurationVersion","caseVersion","revision","mode","specimenOnly"] as const){if(v[k]!==entry[k])throw Error("CONTROLS_CHANGED");}
+ if(![v.latestPendingId,v.publicationId].every(x=>x===null||isUuid(x))||![v.windowUntil,v.pendingUntil].every(x=>x===null||timestamp(x)))throw Error("OPERATOR_INVALID");
+ if(!((v.sha256===null&&v.bytes===null)||(isHash(v.sha256)&&int(v.bytes,500,1048576))))throw Error("OPERATOR_INVALID");
+ const c=v as unknown as R25OperatorControls;
+ const terminal=c.status==="published"||c.status==="withdrawn";
+ if(terminal!==(c.publicationId!==null)||(c.status==="ready")!==(c.latestPendingId===null))throw Error("OPERATOR_INVALID");
+ if(terminal||c.status==="abandoned"){
+  if(c.sha256!==null||R25_ACTIONS.some(a=>a!=="withdraw"&&c.capabilities[a]))throw Error("OPERATOR_INVALID");
+ }
+ const pending=c.status==="authorized"||c.status==="requested",evidence=c.sha256!==null&&c.windowUntil!==null;
+ if(pending&&c.pendingUntil===null)throw Error("OPERATOR_INVALID");
+ const possible:Record<R25Action,boolean>={
+  publish:c.mode==="simplified"&&evidence&&["ready","cancelled","authorized","requested"].includes(c.status),
+  authorize:c.mode==="advanced"&&evidence&&["ready","cancelled"].includes(c.status),
+  request:c.mode==="advanced"&&evidence&&c.status==="authorized",
+  finalize:c.mode==="advanced"&&evidence&&c.status==="requested",
+  cancel:pending&&c.windowUntil!==null,
+  withdraw:c.status==="published",
+ };
+ if(R25_ACTIONS.some(a=>c.capabilities[a]&&!possible[a]))throw Error("OPERATOR_INVALID");
+ if(c.mode==="advanced"&&R25_ACTIONS.filter(a=>c.capabilities[a]).length>1)throw Error("OPERATOR_INVALID");
+ return c;
+}
+export const operatorActions=(c:R25OperatorControls)=>R25_ACTIONS.filter(a=>c.capabilities[a]===true);
+export const operatorStatus=(s:R25OperatorStatus):string=>({ready:"Dossier lié",authorized:"Autorisation enregistrée",requested:"Publication demandée",cancelled:"Autorisation annulée",abandoned:"Circuit abandonné",published:"Spécimen publié",withdrawn:"Spécimen retiré"})[s];
+export const actionName=(a:R25Action):string=>({publish:"Publier le bulletin",authorize:"Autoriser la publication",request:"Demander la publication",finalize:"Finaliser la publication",cancel:"Annuler l’autorisation",withdraw:"Retirer le bulletin"})[a];
+export const needsOperatorReason=(a:R25Action)=>a==="cancel"||a==="withdraw";
+export function sameOperatorControls(a:R25OperatorControls,b:R25OperatorControls){
+ return (Object.keys(a) as (keyof R25OperatorControls)[]).every(k=>k==="capabilities"?R25_ACTIONS.every(action=>a.capabilities[action]===b.capabilities[action]):a[k]===b[k]);
+}
+export function operatorCommand(entry:R25OperatorEntry,controls:R25OperatorControls,action:R25Action,key:string,reason:string){
+ const c=parseOperatorControls(controls,entry);
+ if(!R25_ACTIONS.includes(action)||!c.capabilities[action]||!isUuid(key))throw Error("OPERATOR_ACTION_DENIED");
+ const why=reason.trim(),n=Array.from(why).length,needs=needsOperatorReason(action);
+ if(needs?n<5||n>500:n!==0)throw Error("OPERATOR_REASON_INVALID");
+ const expected=action==="withdraw"?c.publicationId:c.latestPendingId;
+ const common={schoolId:c.schoolId,caseId:c.caseId,bindingId:c.bindingId,action,configurationVersion:c.configurationVersion,caseVersion:c.caseVersion,expectedEventId:expected,operationKey:key};
+ if(action==="publish"||action==="finalize"){
+  if(!isHash(c.sha256)||action==="finalize"&&!isUuid(expected))throw Error("OPERATOR_INVALID");
+  return {kind:"edge" as const,body:{...common,sha256:c.sha256}};
+ }
+ return {kind:"rpc" as const,body:{p_school:common.schoolId,p_case:common.caseId,p_binding:common.bindingId,p_action:action,p_configuration_version:common.configurationVersion,p_case_version:common.caseVersion,p_expected:expected,p_sha:needs?null:c.sha256,p_key:key,p_reason:needs?why:null}};
+}
+export type R25OperatorResult={bindingId:string;caseId:string;eventId:string;action:"published"|"authorize"|"request"|"cancel"|"withdrawn";replayed:boolean};
+export function parseOperatorResult(v:unknown,entry:R25OperatorEntry,action:R25Action):R25OperatorResult{
+ const expected=action==="publish"||action==="finalize"?"published":action==="withdraw"?"withdrawn":action;
+ if(!obj(v)||!keys(v,"bindingId,caseId,eventId,action,replayed")||v.bindingId!==entry.bindingId||v.caseId!==entry.caseId||!isUuid(v.eventId)||v.action!==expected||typeof v.replayed!=="boolean"||(v.replayed&&action!=="publish"))throw Error("PUBLICATION_UNCONFIRMED");
+ return v as unknown as R25OperatorResult;
+}
+export function filterOperatorEntries(rows:R25OperatorEntry[],query:string){
+ const norm=(s:string)=>s.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+ const terms=norm(query.trim()).split(/\s+/).filter(Boolean);
+ return rows.filter(row=>terms.every(term=>norm([row.studentName,row.className,row.periodName,row.schoolYearName,modeName(row.mode)].join(" ")).includes(term)));
+}

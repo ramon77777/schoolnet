@@ -16,5 +16,17 @@ try{
  const history=renderToStaticMarkup(createElement(R25History,{rows:[{configurationId:id(2),version:1,mode:"simplified",actorId:id(3),reason:"QA décision",createdAt:date}],version:1}));assert.match(history,/Version 1/);assert.match(history,/QA décision/);
  const doc={caseId:id(4),publicationId:id(5),revision:1,bytes:1000,schoolName:"École fictive",schoolYearName:"2026-2027",className:"6e A",periodName:"Premier trimestre",studentName:"Élève fictif",publishedAt:date,specimenOnly:true};
  const family=renderToStaticMarkup(createElement(R25FamilyList,{rows:[doc],busy:false,activeId:null,onDownload:()=>{}}));assert.match(family,/Élève fictif/);assert.match(family,/Télécharger le bulletin/);assert.doesNotMatch(family,/https?:\/\//);
+ const {R25OperatorControlView}=await server.ssrLoadModule("/src/features/official-documents/components/R25OperatorPanel.tsx");
+ const caps=(...actions)=>Object.fromEntries(["publish","authorize","request","finalize","cancel","withdraw"].map(a=>[a,actions.includes(a)]));
+ const entry={schoolId:id(1),caseId:id(4),bindingId:id(5),mode:"simplified",configurationVersion:1,caseVersion:3,revision:1,studentName:"Élève fictif",className:"6e A",schoolYearName:"2026-2027",periodName:"Premier trimestre",specimenOnly:true};
+ const ctl={schoolId:entry.schoolId,caseId:entry.caseId,bindingId:entry.bindingId,configurationId:id(2),configurationVersion:1,caseVersion:3,revision:1,mode:"simplified",status:"ready",latestPendingId:null,publicationId:null,windowUntil:date,pendingUntil:null,sha256:"a".repeat(64),bytes:1000,specimenOnly:true,capabilities:caps("publish")};
+ const operator=(row,controls,busy=false)=>renderToStaticMarkup(createElement(R25OperatorControlView,{entry:row,controls,busy,onAction:()=>{}}));
+ const simple=operator(entry,ctl);assert.match(simple,/>Publier le bulletin<\/button>/);assert.doesNotMatch(simple,/>Autoriser la publication<\/button>/);
+ const adv=operator({...entry,mode:"advanced"},{...ctl,mode:"advanced",capabilities:caps("authorize")});assert.match(adv,/>Autoriser la publication<\/button>/);assert.doesNotMatch(adv,/>Publier le bulletin<\/button>/);
+ const pending=operator({...entry,mode:"advanced"},{...ctl,mode:"advanced",status:"requested",latestPendingId:id(7),pendingUntil:date,capabilities:caps("finalize")});assert.match(pending,/>Finaliser la publication<\/button>/);assert.doesNotMatch(pending,/>Demander la publication<\/button>/);
+ const blocked=operator(entry,{...ctl,capabilities:caps()});assert.match(blocked,/Aucune action actuellement autorisée/);assert.doesNotMatch(blocked,/<button/);
+ const retired=operator(entry,{...ctl,status:"withdrawn",latestPendingId:id(7),publicationId:id(8),sha256:null,bytes:null,capabilities:caps()});assert.match(retired,/Le spécimen a été retiré/);assert.doesNotMatch(retired,/<button/);
+ assert.match(operator(entry,ctl,true),/<button[^>]*disabled/);
+ console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

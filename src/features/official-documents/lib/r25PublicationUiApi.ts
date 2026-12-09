@@ -1,6 +1,7 @@
 import {supabase} from "@/lib/supabaseClient";
 import {SCHOOLNET_R25_RELEASED} from "./r25PublicationRelease";
 import {R25_PROJECT,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,type R25Role,type R25Viewer,type R25Config,type R25Mode,type R25Document} from "./r25PublicationUiModel";
+import {isUuid,parseOperatorPage,parseOperatorControls,sameOperatorControls,operatorCommand,parseOperatorResult,R25_OPERATOR_PAGE_SIZE,type R25OperatorEntry,type R25OperatorControls,type R25Action} from "./r25PublicationUiModel";
 export function canOpenR25Ui(user:R25Viewer|null|undefined,role:R25Role){
  return typeof window!=="undefined"&&allowedR25Viewer(user,role)&&r25UiEnabled({released:SCHOOLNET_R25_RELEASED,prod:import.meta.env.PROD,dev:import.meta.env.DEV,origin:window.location.origin,url:String(import.meta.env.VITE_SUPABASE_URL??"")});
 }
@@ -20,12 +21,12 @@ async function session(viewer:R25Viewer,role:R25Role,signal:AbortSignal){
  const token=data.session.access_token;await verify(viewer,role,token,signal);return token;
 }
 const knownErrors=new Set(["R25_CONFIG_VERSION_CONFLICT","R25_CONFIG_UNCHANGED","R25_CONFIG_BOUND_CIRCUIT","R25_PED_ACTIVE_SCOPE","R25_CONFIG_DENIED","R25_FAMILY_UNAVAILABLE"]);
-async function request(token:string,path:string,body:Record<string,unknown>|null,signal:AbortSignal,pdf=false):Promise<unknown>{
+async function request(token:string,path:string,body:Record<string,unknown>|null,signal:AbortSignal,pdf=false,timeoutMs=pdf?60000:20000):Promise<unknown>{
  stop(signal);
  const controller=new AbortController(),abort=()=>controller.abort();
  signal.addEventListener("abort",abort,{once:true});
  if(signal.aborted)abort();
- const timer=window.setTimeout(abort,pdf?60000:20000);
+ const timer=window.setTimeout(abort,timeoutMs);
  try{
   const response=await fetch(R25_PROJECT+path,{method:body===null?"GET":"POST",mode:"cors",cache:"no-store",credentials:"omit",redirect:"error",headers:{apikey:String(import.meta.env.VITE_SUPABASE_ANON_KEY??""),Authorization:"Bearer "+token,"Content-Type":"application/json"},...(body===null?{}:{body:JSON.stringify(body)}),signal:controller.signal});
   if(!response.ok){
@@ -100,4 +101,41 @@ export function r25UiError(cause:unknown){
  if(m==="UNAVAILABLE")return "Ce service R2.5 n’est pas encore disponible.";
  if(m==="R25_FAMILY_UNAVAILABLE")return "Ce bulletin n’est plus disponible pour votre compte.";
  return "Opération non confirmée. Actualisez les informations et vérifiez vos habilitations.";
+}
+
+export async function readR25OperatorPage(viewer:R25Viewer,schoolId:string,after:string|null,signal:AbortSignal){
+ if(!isUuid(schoolId)||(after!==null&&!isUuid(after)))throw Error("OPERATOR_INVALID");
+ const token=await session(viewer,"school_admin",signal);
+ const rows=parseOperatorPage(await rpc(token,"schoolnet_bulletin_r25_operator_list",{p_school:schoolId,p_after:after,p_limit:R25_OPERATOR_PAGE_SIZE},signal),schoolId,after);
+ await verify(viewer,"school_admin",token,signal);return rows;
+}
+const readOperatorControls=(token:string,entry:R25OperatorEntry,signal:AbortSignal)=>rpc(token,"schoolnet_bulletin_r25_operator_controls",{p_school:entry.schoolId,p_case:entry.caseId,p_binding:entry.bindingId},signal).then(v=>parseOperatorControls(v,entry));
+export async function readR25OperatorControls(viewer:R25Viewer,entry:R25OperatorEntry,signal:AbortSignal){
+ const token=await session(viewer,"school_admin",signal);
+ const result=await readOperatorControls(token,entry,signal);
+ await verify(viewer,"school_admin",token,signal);return result;
+}
+export async function executeR25OperatorAction(viewer:R25Viewer,entry:R25OperatorEntry,current:R25OperatorControls,action:R25Action,key:string,reason:string,signal:AbortSignal){
+ // The confirmed command must match freshly returned, server-computed controls.
+ // Do not substitute a new event/version if another actor changed the circuit.
+ operatorCommand(entry,current,action,key,reason);
+ const token=await session(viewer,"school_admin",signal);
+ const fresh=await readOperatorControls(token,entry,signal);
+ if(!sameOperatorControls(current,fresh))throw Error("CONTROLS_CHANGED");
+ const plan=operatorCommand(entry,fresh,action,key,reason);
+ await verify(viewer,"school_admin",token,signal);
+ try{
+  // Exactly one mutation. Browser sends only the narrow command; no bytes,
+  // privileged credential or claimed actor. Any lost response is uncertain.
+  const raw=plan.kind==="edge"?await request(token,"/functions/v1/schoolnet-r25-publication",plan.body,signal,false,95000):await rpc(token,"schoolnet_bulletin_r25_operator_transition",plan.body,signal);
+  const result=parseOperatorResult(raw,entry,action);
+  await verify(viewer,"school_admin",token,signal);return result;
+ }catch{throw Error("PUBLICATION_UNCONFIRMED");}
+}
+export function r25OperatorError(cause:unknown){
+ const m=cause instanceof Error?cause.message:"";
+ if(m==="PUBLICATION_UNCONFIRMED")return "Résultat non confirmé. La commande a pu être enregistrée. Relisez l’état du dossier avant toute nouvelle action ; aucune relance automatique n’a été effectuée.";
+ if(m==="OPERATOR_ACTION_DENIED")return "Cette action n’est plus autorisée pour ce dossier.";
+ if(m==="OPERATOR_REASON_INVALID")return "Renseignez un motif de 5 à 500 caractères.";
+ return r25UiError(cause);
 }

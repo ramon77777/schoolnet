@@ -568,6 +568,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/school/academic-subjects">📚 Matières de mon établissement</NavLink>
             <NavLink className={navItem} to="/app/school/grading-settings">📐 Périodes et coefficients</NavLink>
             {canOpenR25Ui(user,"school_admin")&&<NavLink className={navItem} to="/app/school/r25-publication-settings">⚙️ Mode de publication</NavLink>}
+            {canOpenR25Ui(user,"school_admin")&&<NavLink className={navItem} to="/app/school/r25-publication">📄 Publication R2.5 (test)</NavLink>}
              <NavLink className={navItem} to="/app/school/official-general-averages">📊 Moyennes générales</NavLink>
           </>
         )}
