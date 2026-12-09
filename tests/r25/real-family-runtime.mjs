@@ -27,6 +27,7 @@ else if(process.argv[2]==="run"){
  runner=once(runner,'import {testScopeAdmin} from "./admin-lifecycle-disposable.mjs";','import {testScopeAdmin,openScopeThroughHttp} from "./admin-lifecycle-disposable.mjs";');
  runner=once(runner,'const registered=exec(owner(8,register));','const scopeOpened=await openScopeThroughHttp({qa,exec,school,period,cl,student,mandate,approver});\nconst registered=scopeOpened.scopeId;');
  runner=once(runner,'const pol=exec(owner(8,activate));','const pol=scopeOpened.policyId;');
+ runner=once(runner,'openPedagogicalRecipe({exec,claims,lit,q,school,registered})','openPedagogicalRecipe({qa,exec,claims,lit,q,school,registered})');
  helper=once(helper,'import {testCircuitAdmin} from "./admin-lifecycle-disposable.mjs";','import {testCircuitAdmin,openCircuitThroughHttp} from "./admin-lifecycle-disposable.mjs";');
  helper=once(helper,' const bid=exec(owner(8,bind(authz,publisher)));',' const circuitOpened=await openCircuitThroughHttp({qa,exec,q,school,cid,registered,mode});\n const bid=circuitOpened.bindingId;');
  helper=once(helper,' exec(owner(8,window));',' // Window already committed atomically by the real admin HTTP command.');
