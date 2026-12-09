@@ -14,8 +14,9 @@ const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
+ "supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql": "746bf675b5c274b91529d22b1bd59716fd5811d5",
  "src/features/official-documents/lib/r25PedagogicalModel.ts": "80c21bc09f113fba423c5b17107811fb1776bdb9",
- "tests/r25/pedagogical-api-disposable.mjs": "18dce9d2a1f718cce9f57e958c89d4055d08bd75",
+ "tests/r25/pedagogical-api-disposable.mjs": "436bb9906e8c3170d9a5d8b03ef55da112b4a8e0",
  "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
@@ -42,7 +43,7 @@ const pins={
  "tests/r25/operator-api-disposable.mjs": "dde1f233022d85693ab3af64c078413416ce7929",
  "tests/r25/operator-command-disposable.mjs": "fdd3849db9b86c18e9d975d6e57f9822fa93803a",
  "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
- "tests/r25/pedagogical-writers-disposable.mjs": "7a6422044744c1a086e8ce8491ec704d323eea29",
+ "tests/r25/pedagogical-writers-disposable.mjs": "f52211d4fd0d220fc6af27a476457c206e2e8949",
  "tests/r25/scoped-publication-disposable.mjs": "960b9088671ff6cac65001971f1c9413bf110931",
  "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",

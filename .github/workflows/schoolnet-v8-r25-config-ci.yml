@@ -25,6 +25,7 @@ on:
       - 'supabase/proposals/r25f1a_*_admin_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f1b1_*_discovery_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C3B2_RUNTIME_2026-12-09.md'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
