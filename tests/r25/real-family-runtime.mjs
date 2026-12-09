@@ -24,6 +24,12 @@ else if(process.argv[2]==="run"){
  runner=once(runner,'const priorDef=exec(', 'exec("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC,anon,authenticated,service_role;");\nconst priorDef=exec(');
  runner=once(runner,"import('./scoped-publication-disposable.mjs')","import('./.r25-real-publication-generated.mjs')");
  runner=once(runner," testPublication({exec,"," await testPublication({qa,exec,");
+ runner=once(runner,'import {testScopeAdmin} from "./admin-lifecycle-disposable.mjs";','import {testScopeAdmin,openScopeThroughHttp} from "./admin-lifecycle-disposable.mjs";');
+ runner=once(runner,'const registered=exec(owner(8,register));','const scopeOpened=await openScopeThroughHttp({qa,exec,school,period,cl,student,mandate,approver});\nconst registered=scopeOpened.scopeId;');
+ runner=once(runner,'const pol=exec(owner(8,activate));','const pol=scopeOpened.policyId;');
+ helper=once(helper,'import {testCircuitAdmin} from "./admin-lifecycle-disposable.mjs";','import {testCircuitAdmin,openCircuitThroughHttp} from "./admin-lifecycle-disposable.mjs";');
+ helper=once(helper,' const bid=exec(owner(8,bind(authz,publisher)));',' const circuitOpened=await openCircuitThroughHttp({qa,exec,q,school,cid,registered,mode});\n const bid=circuitOpened.bindingId;');
+ helper=once(helper,' exec(owner(8,window));',' // Window already committed atomically by the real admin HTTP command.');
  helper=once(helper,'import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disposable.mjs";','import {familyBefore,familyPublished,familyWithdrawn,beforeWithdrawal} from "./real-family-runtime-checks.mjs";');
  helper=once(helper,"export function testPublication({exec,","export async function testPublication({qa,exec,");
  const storageStart=helper.indexOf(' exec("CREATE SCHEMA storage;'),storageEnd=helper.indexOf(' exec(cut(pdf,',storageStart);

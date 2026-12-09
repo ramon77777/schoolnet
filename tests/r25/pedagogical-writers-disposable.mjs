@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {readFileSync} from "node:fs";
+import {testScopeAdmin} from "./admin-lifecycle-disposable.mjs";
 assert.equal(process.env.CI,"true");
 const id=process.env.SCHOOLNET_R25_PED_CONTAINER;
 assert.match(id??"",/^[a-f0-9]{64}$/);
@@ -81,6 +82,7 @@ const get=n=>JSON.parse(exec(owner(n,pkg)));
 const register="SELECT schoolnet_private.r25_register_ped_scope("+[school,period,cl,student,mandate,approver,1,7,"'QA explicit specimen'"].join(",")+")";
 const cfg=(v,m)=>"SELECT schoolnet_private.r25_config_set("+school+","+v+","+lit(m)+",'QA config')";
 exec(owner(7,pkg),/R25_PED_SCOPE_DENIED/);exec(owner(8,cfg(0,mode)));exec(owner(7,register),/R25_CONFIG_DENIED/);
+testScopeAdmin({exec,claims,q,lit,school,period,cl,student,mandate,approver});
 const registered=exec(owner(8,register));assert.match(registered,/^[a-f0-9-]{36}$/);
 exec(owner(7,"SELECT schoolnet_private.s4g6a_scope("+args+")"),/S4G6A_PILOT_ONLY/);
 exec(owner(9,pkg),/R25_PED_SCOPE_DENIED/);exec(asRole(7,pkg),/42501/);

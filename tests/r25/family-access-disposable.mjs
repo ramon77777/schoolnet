@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {installFamilyAPI,apiBefore,apiPublished,apiRevoked,apiWithdrawn} from "./family-api-disposable.mjs";
+import {testFamilyAdmin} from "./admin-lifecycle-disposable.mjs";
 export function familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp}){
  const n="schoolnet_private.",g=n+"school_bulletin_r25_family_grants",z=n+"school_bulletin_r25_family_revocations";
  exec(readFileSync("tests/s4g6c3/family-download-fixtures.sql","utf8"));
@@ -22,6 +23,7 @@ export function familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,
  exec(owner(8,grant(other,"parent",link)),/R25_FAMILY_UNAVAILABLE/);
  exec(owner(8,grant(parent,"student")),/R25_FAMILY_UNAVAILABLE/);
  exec(owner(8,grant(student,"student","NULL",8)),/R25_FAMILY_GRANT_INVALID/);
+ testFamilyAdmin({exec,claims,q,lit,school,bid});
  const pg=exec(owner(8,grant(parent,"parent",link))),sg=exec(owner(8,grant(student,"student")));
  assert.match(pg,/^[a-f0-9-]{36}$/);assert.match(sg,/^[a-f0-9-]{36}$/);
  exec(owner(8,grant(parent,"parent",link)),/R25_FAMILY_GRANT_EXISTS/);

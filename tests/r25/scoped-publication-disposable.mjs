@@ -7,6 +7,7 @@ import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disp
 import {testOperatorCommand} from "./operator-command-disposable.mjs";
 import {renderQaBulletin} from "./professional-pdf-qa.mjs";
 import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";
+import {testCircuitAdmin} from "./admin-lifecycle-disposable.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -49,6 +50,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  const bind=(au,pu)=>"SELECT schoolnet_private.r25_bind_case("+[school,cid,3,1,q(au),q(pu),"'QA scope roster'"].join(",")+")";
  exec(owner(7,bind(authz,publisher)),/R25_CONFIG_DENIED/);
  exec(owner(8,mode==="simplified"?bind(40,41):bind(7,7)),/R25_BINDING_SEPARATION/);
+ testCircuitAdmin({exec,claims,q,lit,school,cid,registered,mode});
  const bid=exec(owner(8,bind(authz,publisher)));assert.match(bid,/^[a-f0-9-]{36}$/);
  const window="SELECT schoolnet_private.r25_open_publication_window("+[school,lit(bid),7,"'QA limited window'"].join(",")+")";
  exec(owner(8,window));

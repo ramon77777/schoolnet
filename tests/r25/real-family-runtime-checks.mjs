@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {installFamilyAPI} from "./family-api-disposable.mjs";
+import {installAdmin,grantFamilyThroughHttp} from "./admin-lifecycle-disposable.mjs";
 import {once,ORIGIN} from "./real-family-runtime-kit.mjs";
 const n="schoolnet_private.",g=n+"school_bulletin_r25_family_grants",z=n+"school_bulletin_r25_family_revocations";
 const funcs=[n+"r25_family_api_list()",n+"r25_family_api_proof(uuid,uuid)","public.schoolnet_bulletin_r25_family_list()","public.schoolnet_bulletin_r25_family_download_proof(uuid,uuid)"];
@@ -40,8 +41,8 @@ export async function familyBefore(x){
  installFamilyAPI(exec);
  assert.equal(exec("SELECT (ARRAY['join_collapse_limit=1','from_collapse_limit=1','jit=off']::text[] <@ proconfig) FROM pg_proc WHERE oid='schoolnet_private.r25_family_manifest(uuid,uuid)'::regprocedure;"),"t");
  exec("INSERT INTO public.profiles(id,role,full_name) VALUES("+q(62)+",'parent','QA unrelated parent'); INSERT INTO public.parent_links VALUES("+q(60)+","+q(9)+","+q(5)+");");
- const grant=(who,role,link)=>"SELECT schoolnet_private.r25_family_grant("+[school,lit(bid),q(who),lit(role),link,7,"'QA HTTP family grant'"].join(",")+")";
- const pg=exec(owner(8,grant(9,"parent",q(60)))),sg=exec(owner(8,grant(5,"student","NULL")));
+ installAdmin(exec,"family");
+ const {pg,sg}=await grantFamilyThroughHttp({qa,exec,q,school,bid});
  const ctx={...x,pg,sg,caseId:cid.slice(1,-1)};
  deny(await qa.rpc(5,listName)); // Installed but dormant.
  await withAPI(ctx,async()=>{
