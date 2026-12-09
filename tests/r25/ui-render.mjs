@@ -38,6 +38,10 @@ try{
  assert.match(prep(prepared,{url:"blob:fixture",status:prepared},true,true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
  assert.doesNotMatch(prep({...prepared,visaId:id(10)}),/>Enregistrer le visa administratif<\/button>/);
  console.log("PASS React SSR: preparation denied by default, exact reserved/prepared/visa states and manual preview confirmation");
+ const {R25AdminPick,R25AdminDecision}=await server.ssrLoadModule("/src/features/official-documents/components/R25AdminPublicationViews.tsx");
+ const adminPicker=renderToStaticMarkup(createElement(R25AdminPick,{label:"Destinataire éligible",value:"",options:[{id:id(11),name:"Parent fictif"}],onChange:()=>{}}));assert.match(adminPicker,/Parent fictif/);assert.match(adminPicker,/Sélectionner/);
+ const adminDecision=renderToStaticMarkup(createElement(R25AdminDecision,{title:"Retrait d’urgence",description:"Spécimen fictif",disabled:true,danger:true,onConfirm:()=>{}}));assert.match(adminDecision,/<button[^>]*disabled[^>]*>Retrait d’urgence<\/button>/);assert.doesNotMatch(adminDecision,/type="submit"/);
+ console.log("PASS React SSR: administration explicit selection and disabled decision");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

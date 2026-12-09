@@ -582,6 +582,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/admin/users">👥 Utilisateurs</NavLink>
             <NavLink className={navItem} to="/app/admin/schools">🏫 Établissements</NavLink>
             {canOpenR25Ui(user,"admin")&&<NavLink className={navItem} to="/app/admin/r25-publication-settings">⚙️ Publication des bulletins</NavLink>}
+            {canOpenR25Ui(user,"admin")&&<NavLink className={navItem} to="/app/admin/r25-publication-access">🔐 Habilitations des bulletins (test)</NavLink>}
             <NavLink className={navItem} to="/app/admin/school-invitations">✉ Invitations des écoles</NavLink>
             <NavLink className={navItem} to="/app/admin/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/admin/live" > 🎥 Cours en direct</NavLink>

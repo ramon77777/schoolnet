@@ -456,6 +456,7 @@ export const router = createBrowserRouter([
               { path: "admin/users", element: <AdminUsers /> },
               { path: "admin/schools", element: <AdminSchools /> },
               { path: "admin/r25-publication-settings", element: <R25PublicationGate role="admin" /> },
+              { path: "admin/r25-publication-access", element: <R25PublicationGate role="admin" administration /> },
               { path: "admin/school-invitations", element: <AdminSchoolInvitations /> },
               { path: "admin/classes", element: <AdminClasses /> },
               { path: "admin/live", element: <LiveSessionsPage />,},

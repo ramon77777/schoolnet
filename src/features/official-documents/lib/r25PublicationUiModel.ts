@@ -205,3 +205,146 @@ export function parsePdfMutation(v:unknown,entry:R25PdfEntry,current:R25PdfStatu
 export function mayConfirmPdfVisa(status:R25PdfStatus|null,preview:R25PdfStatus|null,opened:boolean,reviewed:boolean){
  return !!status&&!!preview&&opened&&reviewed&&pdfPreparationActions(status).visa&&samePdfStatus(status,preview);
 }
+
+
+// Super Admin administration: read-only shortlists and exact lifecycle commands.
+// Only server transactions confer permissions; client checks are defense in depth.
+export type R25AdminSchool={id:string;code:string;name:string;status:"active"|"suspended"};
+export type R25AdminContext={schoolId:string;curriculumId:string;configurationVersion:number;schoolYearId:string;classId:string;periodId:string;principalId:string;teacherId:string;teacherName:string;schoolYearName:string;className:string;periodName:string;subjectCount:number;specimenOnly:true};
+export type R25AdminStudent={schoolId:string;curriculumId:string;principalId:string;studentId:string;studentName:string;specimenOnly:true};
+export type R25AdminStaff={schoolId:string;userId:string;name:string;specimenOnly:true};
+export type R25AdminCaseState="submitted"|"approved"|null;
+export type R25AdminScope={schoolId:string;scopeId:string;configurationId:string;configurationVersion:number;mode:R25Mode;schoolYearId:string;classId:string;periodId:string;studentId:string;principalId:string;teacherId:string;approverId:string;studentName:string|null;className:string|null;periodName:string|null;schoolYearName:string|null;validUntil:string;scopeValid:boolean;policyId:string|null;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;specimenOnly:true};
+export type R25AdminCircuit={schoolId:string;scopeId:string;configurationVersion:number;mode:R25Mode;scopeValid:boolean;closed:boolean;validUntil:string;studentId:string;approverId:string;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;bindingId:string|null;authorizerId:string|null;publisherId:string|null;windowUntil:string|null;latestPendingId:string|null;latestPendingAction:"authorize"|"request"|"cancel"|"abandon"|null;latestFinalId:string|null;latestFinalAction:"published"|"withdrawn"|null;specimenOnly:true};
+export type R25AdminRecipient={schoolId:string;bindingId:string;recipientId:string;role:"student"|"parent";parentLinkId:string|null;recipientName:string;specimenOnly:true};
+export type R25AdminGrant={grantId:string;bindingId:string;recipientId:string;recipientName:string|null;role:"student"|"parent";parentLinkId:string|null;validUntil:string;revokedAt:string|null;specimenOnly:true};
+export type R25AdminLists={context_options:R25AdminContext;student_options:R25AdminStudent;staff_options:R25AdminStaff;scope_list:R25AdminScope;recipient_options:R25AdminRecipient;family_list:R25AdminGrant};
+export type R25AdminListKind=keyof R25AdminLists;
+export type R25AdminListContext={schoolId:string;configurationVersion?:number;curriculumId?:string;principalId?:string;bindingId?:string;studentId?:string};
+const adminFail=()=>{throw Error("ADMIN_INVALID");};
+const nullId=(x:unknown)=>x===null||isUuid(x);
+const nullDate=(x:unknown)=>x===null||timestamp(x);
+const nullableLabel=(x:unknown)=>x===null||typeof x==="string"&&x.length<=300;
+const adminIds=(...xs:unknown[])=>xs.every(isUuid);
+const adminCase=(v:Record<string,unknown>)=>v.caseId===null?v.caseVersion===null&&v.caseState===null:isUuid(v.caseId)&&((v.caseState==="submitted"&&v.caseVersion===2)||(v.caseState==="approved"&&v.caseVersion===3));
+const adminFamily=(v:Record<string,unknown>,studentId:string|undefined)=>v.role==="student"?v.recipientId===studentId&&v.parentLinkId===null:v.role==="parent"&&v.recipientId!==studentId&&isUuid(v.parentLinkId);
+export const R25_ADMIN_PAGE_SIZE=50;
+export const R25_ADMIN_LIST_MAX=500;
+const adminCursorKeys:Record<R25AdminListKind,string>={context_options:"curriculumId",student_options:"studentId",staff_options:"userId",scope_list:"scopeId",recipient_options:"recipientId",family_list:"grantId"};
+export function adminCursor<K extends R25AdminListKind>(kind:K,row:R25AdminLists[K]){
+ const value=(row as unknown as Record<string,unknown>)[adminCursorKeys[kind]];
+ if(!isUuid(value))throw Error("ADMIN_INVALID");return value;
+}
+export function parseAdminSchools(v:unknown):R25AdminSchool[]{
+ if(!Array.isArray(v)||v.length>=1000||!v.every(x=>obj(x)&&keys(x,"id,code,name,status")&&isUuid(x.id)&&label(x.code,80)&&label(x.name)&&(x.status==="active"||x.status==="suspended"))||new Set(v.map(x=>x.id)).size!==v.length)throw Error("ADMIN_INVALID");
+ return v;
+}
+export function parseAdminPage<K extends R25AdminListKind>(kind:K,raw:unknown,ctx:R25AdminListContext,after:string|null):R25AdminLists[K][]{
+ if(!isUuid(ctx.schoolId)||(after!==null&&!isUuid(after))||!Array.isArray(raw)||raw.length>R25_ADMIN_PAGE_SIZE)throw Error("ADMIN_INVALID");
+ for(const v of raw){
+  if(!obj(v)||v.specimenOnly!==true||kind!=="family_list"&&v.schoolId!==ctx.schoolId)throw Error("ADMIN_INVALID");
+  let valid=false;
+  switch(kind){
+   case "context_options":
+    valid=keys(v,"schoolId,curriculumId,configurationVersion,schoolYearId,classId,periodId,principalId,teacherId,teacherName,schoolYearName,className,periodName,subjectCount,specimenOnly")&&v.configurationVersion===ctx.configurationVersion&&version(v.configurationVersion)&&adminIds(v.curriculumId,v.schoolYearId,v.classId,v.periodId,v.principalId,v.teacherId)&&[v.teacherName,v.schoolYearName,v.className,v.periodName].every(x=>label(x))&&int(v.subjectCount,1,2);break;
+   case "student_options":
+    valid=keys(v,"schoolId,curriculumId,principalId,studentId,studentName,specimenOnly")&&v.curriculumId===ctx.curriculumId&&v.principalId===ctx.principalId&&adminIds(v.curriculumId,v.principalId,v.studentId)&&label(v.studentName);break;
+   case "staff_options":
+    valid=keys(v,"schoolId,userId,name,specimenOnly")&&isUuid(v.userId)&&label(v.name);break;
+   case "scope_list":
+    valid=keys(v,"schoolId,scopeId,configurationId,configurationVersion,mode,schoolYearId,classId,periodId,studentId,principalId,teacherId,approverId,studentName,className,periodName,schoolYearName,validUntil,scopeValid,policyId,caseId,caseVersion,caseState,specimenOnly")&&adminIds(v.scopeId,v.configurationId,v.schoolYearId,v.classId,v.periodId,v.studentId,v.principalId,v.teacherId,v.approverId)&&version(v.configurationVersion)&&isMode(v.mode)&&[v.studentName,v.className,v.periodName,v.schoolYearName].every(nullableLabel)&&timestamp(v.validUntil)&&typeof v.scopeValid==="boolean"&&nullId(v.policyId)&&adminCase(v);break;
+   case "recipient_options":
+    valid=keys(v,"schoolId,bindingId,recipientId,role,parentLinkId,recipientName,specimenOnly")&&v.bindingId===ctx.bindingId&&adminIds(v.bindingId,v.recipientId,ctx.studentId)&&adminFamily(v,ctx.studentId)&&label(v.recipientName);break;
+   case "family_list":
+    valid=keys(v,"grantId,bindingId,recipientId,recipientName,role,parentLinkId,validUntil,revokedAt,specimenOnly")&&v.bindingId===ctx.bindingId&&adminIds(v.grantId,v.bindingId,v.recipientId,ctx.studentId)&&adminFamily(v,ctx.studentId)&&nullableLabel(v.recipientName)&&timestamp(v.validUntil)&&nullDate(v.revokedAt);break;
+  }
+  if(!valid)adminFail();
+ }
+ const rows=raw as R25AdminLists[K][];
+ let previous=after;
+ for(const row of rows){const cursor=adminCursor(kind,row);if(previous!==null&&cursor<=previous)adminFail();previous=cursor;}
+ return rows;
+}
+export function parseAdminCircuit(raw:unknown,scope:R25AdminScope):R25AdminCircuit{
+ if(!obj(raw)||!keys(raw,"schoolId,scopeId,configurationVersion,mode,scopeValid,closed,validUntil,studentId,approverId,caseId,caseVersion,caseState,bindingId,authorizerId,publisherId,windowUntil,latestPendingId,latestPendingAction,latestFinalId,latestFinalAction,specimenOnly")||raw.specimenOnly!==true)throw Error("ADMIN_INVALID");
+ for(const k of ["schoolId","scopeId","configurationVersion","mode","validUntil","studentId","approverId","caseId","caseVersion","caseState"] as const)if(raw[k]!==scope[k])throw Error("CONTROLS_CHANGED");
+ if(typeof raw.scopeValid!=="boolean"||typeof raw.closed!=="boolean"||!adminCase(raw)||![raw.bindingId,raw.authorizerId,raw.publisherId,raw.latestPendingId,raw.latestFinalId].every(nullId)||!nullDate(raw.windowUntil)||![null,"authorize","request","cancel","abandon"].includes(raw.latestPendingAction as string|null)||![null,"published","withdrawn"].includes(raw.latestFinalAction as string|null))throw Error("ADMIN_INVALID");
+ if((raw.latestPendingId===null)!==(raw.latestPendingAction===null)||(raw.latestFinalId===null)!==(raw.latestFinalAction===null))throw Error("ADMIN_INVALID");
+ if(raw.bindingId===null){if([raw.authorizerId,raw.publisherId,raw.windowUntil,raw.latestPendingId,raw.latestFinalId].some(v=>v!==null))throw Error("ADMIN_INVALID");}
+ else{
+  if(raw.caseState!=="approved"||!isUuid(raw.authorizerId)||!isUuid(raw.publisherId)||!timestamp(raw.windowUntil))throw Error("ADMIN_INVALID");
+  if(raw.mode==="simplified"?raw.approverId!==raw.authorizerId||raw.approverId!==raw.publisherId:new Set([raw.approverId,raw.authorizerId,raw.publisherId]).size!==3)throw Error("ADMIN_INVALID");
+ }
+ if(raw.latestFinalId!==null&&raw.latestPendingAction!=="request")throw Error("ADMIN_INVALID");
+ return raw as unknown as R25AdminCircuit;
+}
+export function sameAdminRow(a:object,b:object){
+ const x=a as Record<string,unknown>,y=b as Record<string,unknown>;
+ return Object.keys(x).length===Object.keys(y).length&&Object.keys(x).every(k=>x[k]===y[k]);
+}
+export function adminCircuitActions(c:R25AdminCircuit,active:boolean){
+ const terminal=c.latestFinalAction==="withdrawn"||c.latestPendingAction==="abandon";
+ return {
+  bind:active&&!c.closed&&c.scopeValid&&c.caseState==="approved"&&c.bindingId===null,
+  grant:active&&!c.closed&&c.scopeValid&&c.bindingId!==null&&!terminal,
+  abandon:active&&!c.closed&&c.bindingId!==null&&c.latestFinalId===null&&!terminal,
+  withdraw:c.bindingId!==null&&c.latestFinalAction==="published",
+  close:active&&!c.closed&&(c.bindingId===null||terminal),
+ };
+}
+type AdminScoped={scope:R25AdminScope;circuit:R25AdminCircuit;school:R25AdminSchool};
+export type R25AdminPlan=
+ |{kind:"open_scope";school:R25AdminSchool;config:R25Config;context:R25AdminContext;student:R25AdminStudent;approver:R25AdminStaff}
+ |(AdminScoped&{kind:"bind_open";authorizer:R25AdminStaff;publisher:R25AdminStaff})
+ |(AdminScoped&{kind:"family_grant";recipient:R25AdminRecipient})
+ |(AdminScoped&{kind:"family_revoke";grant:R25AdminGrant})
+ |(AdminScoped&{kind:"abandon"|"close_scope"|"emergency_withdraw"});
+export function adminCommand(plan:R25AdminPlan,reason:string,days:number,key:string):{endpoint:R25AdminPlan["kind"];body:Record<string,unknown>}{
+ const why=reason.trim(),count=Array.from(why).length,school=plan.school.id,active=plan.school.status==="active";
+ if(!isUuid(school)||count<5||count>500||!isUuid(key))throw Error("ADMIN_COMMAND_INVALID");
+ if(["open_scope","bind_open","family_grant"].includes(plan.kind)&&!int(days,1,7))throw Error("ADMIN_COMMAND_INVALID");
+ const base={p_school:school,p_reason:why};
+ if(plan.kind==="open_scope"){
+  const {config,context,student,approver}=plan;
+  if(!active||!config.configured||!config.canConfigure||!isMode(config.mode)||config.schoolId!==school||!version(config.version)||context.configurationVersion!==config.version||[context.schoolId,student.schoolId,approver.schoolId].some(x=>x!==school)||student.curriculumId!==context.curriculumId||student.principalId!==context.principalId||!adminIds(context.periodId,context.classId,context.principalId,context.teacherId,student.studentId,approver.userId)||approver.userId===context.teacherId)throw Error("ADMIN_COMMAND_INVALID");
+  return {endpoint:plan.kind,body:{...base,p_period:context.periodId,p_class:context.classId,p_student:student.studentId,p_principal:context.principalId,p_approver:approver.userId,p_configuration_version:config.version,p_days:days}};
+ }
+ const {scope,circuit}=plan,c=parseAdminCircuit(circuit,scope),actions=adminCircuitActions(c,active);
+ if(scope.schoolId!==school)throw Error("ADMIN_COMMAND_INVALID");
+ switch(plan.kind){
+  case "bind_open":{
+   const a=plan.authorizer,p=plan.publisher;
+   if(!actions.bind||!scope.policyId||!adminIds(c.caseId,a.userId,p.userId)||a.schoolId!==school||p.schoolId!==school||[a.userId,p.userId].includes(scope.teacherId)||(c.mode==="simplified"?a.userId!==c.approverId||p.userId!==c.approverId:new Set([c.approverId,a.userId,p.userId]).size!==3))throw Error("ADMIN_COMMAND_INVALID");
+   return {endpoint:plan.kind,body:{...base,p_scope:c.scopeId,p_case:c.caseId,p_case_version:c.caseVersion,p_configuration_version:c.configurationVersion,p_authorizer:a.userId,p_publisher:p.userId,p_days:days}};
+  }
+  case "family_grant":{
+   const v=plan.recipient;
+   if(!actions.grant||v.schoolId!==school||v.bindingId!==c.bindingId||!adminIds(v.recipientId,c.bindingId)||!adminFamily(v as unknown as Record<string,unknown>,c.studentId))throw Error("ADMIN_COMMAND_INVALID");
+   return {endpoint:plan.kind,body:{...base,p_binding:c.bindingId,p_recipient:v.recipientId,p_role:v.role,p_link:v.parentLinkId,p_days:days}};
+  }
+  case "family_revoke":
+   if(!c.bindingId||plan.grant.bindingId!==c.bindingId||plan.grant.revokedAt!==null||!isUuid(plan.grant.grantId))throw Error("ADMIN_COMMAND_INVALID");
+   return {endpoint:plan.kind,body:{...base,p_grant:plan.grant.grantId}};
+  case "close_scope":
+   if(!actions.close)throw Error("ADMIN_COMMAND_INVALID");
+   return {endpoint:plan.kind,body:{...base,p_scope:c.scopeId}};
+  case "abandon":
+  case "emergency_withdraw":
+   if(!(plan.kind==="abandon"?actions.abandon:actions.withdraw)||!adminIds(c.caseId,c.bindingId))throw Error("ADMIN_COMMAND_INVALID");
+   return {endpoint:plan.kind,body:{...base,p_case:c.caseId,p_binding:c.bindingId,p_expected:plan.kind==="abandon"?c.latestPendingId:c.latestFinalId,p_key:key}};
+ }
+}
+export function parseAdminMutation(raw:unknown,plan:R25AdminPlan){
+ if(!obj(raw))throw Error("ADMIN_UNCONFIRMED");
+ let valid=false;
+ switch(plan.kind){
+  case "open_scope":valid=keys(raw,"schoolId,scopeId,policyId,configurationVersion,validUntil,specimenOnly")&&raw.schoolId===plan.school.id&&raw.configurationVersion===plan.config.version&&adminIds(raw.scopeId,raw.policyId)&&timestamp(raw.validUntil)&&raw.specimenOnly===true;break;
+  case "bind_open":valid=keys(raw,"schoolId,scopeId,caseId,bindingId,caseVersion,configurationVersion,windowUntil,specimenOnly")&&raw.schoolId===plan.school.id&&raw.scopeId===plan.circuit.scopeId&&raw.caseId===plan.circuit.caseId&&raw.caseVersion===plan.circuit.caseVersion&&raw.configurationVersion===plan.circuit.configurationVersion&&isUuid(raw.bindingId)&&timestamp(raw.windowUntil)&&raw.specimenOnly===true;break;
+  case "family_grant":valid=keys(raw,"grantId,bindingId,recipientId,role,validUntil,specimenOnly")&&raw.bindingId===plan.circuit.bindingId&&raw.recipientId===plan.recipient.recipientId&&raw.role===plan.recipient.role&&isUuid(raw.grantId)&&timestamp(raw.validUntil)&&raw.specimenOnly===true;break;
+  case "family_revoke":valid=keys(raw,"revoked,replayed,grantId")&&raw.revoked===true&&raw.grantId===plan.grant.grantId&&typeof raw.replayed==="boolean";break;
+  case "close_scope":valid=keys(raw,"closed,replayed,scopeId")&&raw.closed===true&&raw.scopeId===plan.scope.scopeId&&typeof raw.replayed==="boolean";break;
+  case "abandon":
+  case "emergency_withdraw":valid=keys(raw,"bindingId,caseId,eventId,action,replayed")&&raw.bindingId===plan.circuit.bindingId&&raw.caseId===plan.circuit.caseId&&isUuid(raw.eventId)&&raw.action===(plan.kind==="abandon"?"abandon":"withdrawn")&&typeof raw.replayed==="boolean";break;
+ }
+ if(!valid)throw Error("ADMIN_UNCONFIRMED");
+}
