@@ -199,7 +199,7 @@ async function adminList<K extends R25AdminListKind>(token:string,kind:K,ctx:R25
   if(kind==="context_options"||kind==="student_options")body.p_configuration_version=ctx.configurationVersion;
   if(kind==="student_options"){body.p_curriculum=ctx.curriculumId;body.p_principal=ctx.principalId;}
   if(kind==="recipient_options"||kind==="family_list")body.p_binding=ctx.bindingId;
-  const batch=parseAdminPage(kind,await adminRpc(token,kind,body,signal),ctx,after);
+  const batch:R25AdminLists[K][]=parseAdminPage<K>(kind,await adminRpc(token,kind,body,signal),ctx,after);
   rows.push(...batch);
   if(rows.length>R25_ADMIN_LIST_MAX)throw Error("ADMIN_LIST_LIMIT");
   if(batch.length<R25_ADMIN_PAGE_SIZE)return rows;
