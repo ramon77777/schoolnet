@@ -4,6 +4,7 @@ import {spawnSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {testScopeAdmin} from "./admin-lifecycle-disposable.mjs";
 import {openPedagogicalRecipe} from "./pedagogical-api-disposable.mjs";
+import {testRevisionSubmission} from "./revision-submission-disposable.mjs";
 assert.equal(process.env.CI,"true");
 const id=process.env.SCHOOLNET_R25_PED_CONTAINER;
 assert.match(id??"",/^[a-f0-9]{64}$/);
@@ -208,6 +209,7 @@ exec(asRole(6,legacy(period,subject,lit(subjectSaved.eventId),"QA blocked after 
 exec(asRole(6,legacy(period,"NULL",lit(generalAgain.eventId),"QA blocked after submit")),/R25_APPRECIATION_LEGACY_BLOCKED/);
 assert.equal((await readPed(7)).sourceMatches,true);
 assert.deepEqual(submittedRead.preview.comments.map(x=>x.body).sort(),["QA synthèse finale","QA travail actualisé"].sort());
+await testRevisionSubmission({exec,claims,lit,q,school,registered,cid,ready,cmd,denyPed,pedReject,core});
 const approve="SELECT schoolnet_private.r25_ped_approve("+cid+",2,'qa-approve-key',"+lit(ready.digest)+")";
 exec(owner(6,approve),/R25_PED_WRITE_DENIED/);exec(owner(9,approve),/R25_PED_WRITE_DENIED/);exec(owner(7,identityWrite),/R25_PED_CASE_ALREADY_SUBMITTED/);
 exec("BEGIN; UPDATE public.assessment_submissions SET score=15; "+claims(7)+approve+"; ROLLBACK;",/R25_PED_SOURCE_CHANGED/);

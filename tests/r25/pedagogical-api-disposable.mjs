@@ -6,6 +6,9 @@ import {parsePedPage,parsePedDetail,parsePedAppreciationPage} from "../../src/fe
 const spec={"list":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]},"read":{"sig":"uuid,uuid","params":["p_school","p_scope"]},"identity_write":{"sig":"uuid,uuid,uuid,jsonb,text,text","params":["p_school","p_scope","p_expected","p_data","p_photo_action","p_photo_base64"]},"subject_write":{"sig":"uuid,uuid,uuid,text,text,uuid","params":["p_school","p_scope","p_subject","p_action","p_digest","p_previous"]},"council_write":{"sig":"uuid,uuid,text,uuid,text,jsonb,text","params":["p_school","p_scope","p_action","p_expected_event","p_expected_digest","p_decision","p_reason"]},"submit":{"sig":"uuid,uuid,text,text,boolean","params":["p_school","p_scope","p_key","p_expected_digest","p_ack_unknown"]},"approve":{"sig":"uuid,uuid,uuid,integer,text,text","params":["p_school","p_scope","p_case","p_version","p_key","p_expected_digest"]}},prefix="schoolnet_bulletin_r25_pedagogical_",priv="schoolnet_private.r25_api_pedagogical_";
 spec.appreciation_read={sig:"uuid,uuid,uuid,uuid",params:["p_school","p_scope","p_subject","p_before"]};
 spec.appreciation_write={sig:"uuid,uuid,uuid,uuid,text",params:["p_school","p_scope","p_subject","p_expected","p_body"]};
+spec.revision_read={sig:"uuid,uuid,integer",params:["p_school","p_scope","p_revision"]};
+spec.revision_decide={sig:"uuid,uuid,uuid,integer,text,text,text,text",params:["p_school","p_scope","p_case","p_version","p_digest","p_action","p_key","p_reason"]};
+spec.revision_submit={sig:"uuid,uuid,uuid,integer,text,text,text,boolean",params:["p_school","p_scope","p_case","p_version","p_previous_digest","p_live_digest","p_key","p_ack_unknown"]};
 const funcs=Object.entries(spec).flatMap(([name,v])=>["public."+prefix+name+"("+v.sig+")",priv+name+"("+v.sig+")"]);
 const grant=funcs.map(f=>"GRANT EXECUTE ON FUNCTION "+f+" TO authenticated;").join(" "),revoke=funcs.map(f=>"REVOKE EXECUTE ON FUNCTION "+f+" FROM authenticated;").join(" ");
 function assertClosed(exec){
@@ -15,6 +18,7 @@ const denial=r=>assert.ok([400,401,403,404,409,422].includes(r.status),"Unexpect
 export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered,qa=null}){
  exec(readFileSync("supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql","utf8"));
  assertClosed(exec);
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY["+funcs.map(f=>"'"+f+"'").join(",")+"]) f JOIN pg_proc p ON p.oid=to_regprocedure(f) JOIN pg_namespace s ON s.oid=p.pronamespace WHERE (s.nspname='public' AND p.prosecdef) OR (s.nspname='schoolnet_private' AND (NOT p.prosecdef OR NOT 'search_path=pg_catalog'=ANY(p.proconfig)))"),"0");
  const core={p_school:school.slice(1,-1),p_scope:registered},list={p_school:core.p_school,p_after:null,p_limit:50};
@@ -44,6 +48,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
  const close=()=>{exec("BEGIN; "+revoke+(qa?" NOTIFY pgrst,'reload schema';":"")+" COMMIT;");assertClosed(exec);};
  await reject(6,"read",core);
  await reject(6,"appreciation_read",{...core,p_subject:null,p_before:null});
+ await reject(6,"revision_read",{...core,p_revision:null});
  await reject(6,"appreciation_write",{...core,p_subject:null,p_expected:null,p_body:"QA denied"});
  exec("BEGIN; GRANT USAGE ON SCHEMA schoolnet_private TO authenticated; "+grant+(qa?" NOTIFY pgrst,'reload schema';":"")+" COMMIT;");
  try{
@@ -57,6 +62,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
   for(const who of [5,8,9,...(qa?["anon","service"]:[])]){
    await reject(who,"read",core);await reject(who,"list",list);
    await reject(who,"appreciation_read",{...core,p_subject:null,p_before:null});
+   await reject(who,"revision_read",{...core,p_revision:null});
    await reject(who,"appreciation_write",{...core,p_subject:null,p_expected:null,p_body:"QA denied"});
   }
   await reject(6,"list",{...list,p_limit:51});
