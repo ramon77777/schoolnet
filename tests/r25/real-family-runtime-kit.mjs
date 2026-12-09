@@ -12,7 +12,12 @@ const BUCKET="schoolnet-v2-pilot-private-pdf";
 const closed="schoolnet-r25-family-closed",local="schoolnet-r25-family-local-qa";
 const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
+const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
+ "supabase/proposals/r25-publication-edge/pdfPreparation.mjs": "a5312bd143fa2da27e7bf3a44ed890826ab67e57",
+ "supabase/proposals/r25-publication-edge/pdfPreparationIO.mjs": "86e17ca2690ec7ed259de35ecb540151a9603eaa",
+ "supabase/proposals/r25-publication-edge/pdfPreparationIndex.ts": "54ac430291a4a9b2a197e17380fb8acffb6bbb12",
+ "tests/r25/real-pdf-preparation-checks.mjs": "562e6cba7b1b1171e2616bb66fea8da300b6bb06",
  "tests/r25/real-pdf-worker-checks.mjs": "94c868a45d53db53764df08df95748c87bf436a2",
  "tests/r25/pdf-worker-disposable.mjs": "b2974ecde7e8b6551e17eb7138eb091fba00b5df",
  "supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql": "c448aeb4a39cea70c9528ff8021fd5390555e4e7",
@@ -62,7 +67,7 @@ function run(cmd,args,opts={}){
 function config(){
  return readFileSync("tests/s4c3c35-supabase-ci/supabase/config.toml","utf8")
  .replace('project_id = "schoolnet_s4c3c35_full_auth_http_ci"','project_id = "'+PROJECT+'"')
- .replace(/5542([1-4])/g,"5662$1")+"\n"+[closed,local,workerClosed,workerLocal].map(name=>"[functions."+name+"]\nenabled = true\nverify_jwt = true\nentrypoint = \"./functions/"+name+"/index.ts\"\n").join("\n");
+ .replace(/5542([1-4])/g,"5662$1")+"\n"+[closed,local,workerClosed,workerLocal,prepClosed,prepLocal].map(name=>"[functions."+name+"]\nenabled = true\nverify_jwt = true\nentrypoint = \"./functions/"+name+"/index.ts\"\n").join("\n");
 }
 const hostLine='export const EXPECTED_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";';
 function bundles(){
@@ -74,7 +79,11 @@ function bundles(){
  const nodeIO=once(io,hostLine,"export const EXPECTED_PROJECT="+JSON.stringify(API)+";");
  const pc=pinned(workerDir+"/publication.mjs"),pi=pinned(workerDir+"/publicationIO.mjs"),px=pinned(workerDir+"/index.ts");
  const pli=once(pi,hostLine,runtimeTarget),plx=once(px,'enabled:Deno.env.get("SCHOOLNET_R25_PUBLICATION_ENABLED")','enabled:"true"');
- return {[closed]:{"familyDownload.mjs":core,"familyIO.mjs":io,"index.ts":index},[local]:{"familyDownload.mjs":core,"familyIO.mjs":localIO,"index.ts":localIndex},"node-local-qa":{"familyDownload.mjs":core,"familyIO.mjs":nodeIO},[workerClosed]:{"publication.mjs":pc,"publicationIO.mjs":pi,"index.ts":px},[workerLocal]:{"publication.mjs":pc,"publicationIO.mjs":pli,"index.ts":plx}};
+ const prep=pinned(workerDir+"/pdfPreparation.mjs"),prepIO=pinned(workerDir+"/pdfPreparationIO.mjs");
+ const prepIndex=once(pinned(workerDir+"/pdfPreparationIndex.ts"),"../r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs","./schoolnetR25ProfessionalPdf.mjs");
+ const pdfRenderer=pinned("supabase/proposals/r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs");
+ const localPrepIO=once(prepIO,hostLine,runtimeTarget),localPrepIndex=once(prepIndex,'enabled:Deno.env.get("SCHOOLNET_R25_PDF_PREPARATION_ENABLED")','enabled:"true"');
+ return {[prepClosed]:{"publication.mjs":pc,"pdfPreparation.mjs":prep,"pdfPreparationIO.mjs":prepIO,"index.ts":prepIndex,"schoolnetR25ProfessionalPdf.mjs":pdfRenderer},[prepLocal]:{"publication.mjs":pc,"pdfPreparation.mjs":prep,"pdfPreparationIO.mjs":localPrepIO,"index.ts":localPrepIndex,"schoolnetR25ProfessionalPdf.mjs":pdfRenderer},[closed]:{"familyDownload.mjs":core,"familyIO.mjs":io,"index.ts":index},[local]:{"familyDownload.mjs":core,"familyIO.mjs":localIO,"index.ts":localIndex},"node-local-qa":{"familyDownload.mjs":core,"familyIO.mjs":nodeIO},[workerClosed]:{"publication.mjs":pc,"publicationIO.mjs":pi,"index.ts":px},[workerLocal]:{"publication.mjs":pc,"publicationIO.mjs":pli,"index.ts":plx}};
 }
 function bundleDir(name){return name==="node-local-qa"?join(root(),name):join(root(),"supabase","functions",name);}
 export function stage(){
@@ -197,5 +206,6 @@ export async function openLocalFixture(){
  assert.equal(denied.status,403);assert.equal(denied.headers.get("access-control-allow-origin"),null);
  for(const n of [null,"bad"])assert.equal((await callEdge(n,probe)).status,401);
  console.log("PASS genuine GoTrue accounts, local private Storage and real Edge Runtime; exact hosted bundle fails closed");
- return {exec,q,session,claims,user,upload,rpc,callEdge,assertPrivate,duringRead,get bytes(){return bytes;}};
+ function rememberPreparedBytes(rendered){assert.equal(bytes,null);assert.ok(rendered instanceof Uint8Array&&rendered.length>=500&&rendered.length<=1048576);bytes=new Uint8Array(rendered);}
+ return {exec,q,session,claims,user,upload,rememberPreparedBytes,rpc,callEdge,assertPrivate,duringRead,get bytes(){return bytes;}};
 }

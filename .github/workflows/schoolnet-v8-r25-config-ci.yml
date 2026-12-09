@@ -159,8 +159,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test family download and publication HTTP handlers
-        run: node --test tests/r25/family-transport.test.mjs tests/r25/publication-transport.test.mjs
+      - name: Test preparation, publication and family HTTP handlers
+        run: node --test tests/r25/family-transport.test.mjs tests/r25/publication-transport.test.mjs tests/r25/pdf-preparation-transport.test.mjs
   real-family-runtime:
     strategy:
       fail-fast: false
@@ -192,7 +192,7 @@ jobs:
           cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
           supabase start --help
           supabase start -x realtime,postgres-meta,studio,logflare,vector,supavisor,inbucket
-      - name: Real publication Edge and family download on scoped pedagogical source
+      - name: Real PDF preparation, publication and family download on scoped source
         env:
           SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
           SCHOOLNET_R25_FULL_CIRCUIT: 'true'
