@@ -47,5 +47,5 @@ test("shared operation lock, fresh controls, single mutation, temporary PDF only
  assert.match(panel,/function beginPdf\(\)\{if\(running\.current/);assert.match(panel,/if\(reload\)setTick/);assert.match(panel,/disabled=\{busy\|\|!controls\}/);
  assert.match(view,/URL\.revokeObjectURL/);assert.match(view,/URL\.createObjectURL/);assert.match(view,/if\(!begin\(\)\)return/);assert.match(view,/mayConfirmPdfVisa\(current,preview\?\.status/);
  assert.doesNotMatch(view,/localStorage|sessionStorage|setInterval|worker_commit|\/storage\/v1/);
- assert.match(release,/SCHOOLNET_R25_RELEASED\s*=\s*false/);
+ assert.match(release,/SCHOOLNET_R25_RELEASED\s*(?::\s*boolean)?\s*=\s*false/);
 });
