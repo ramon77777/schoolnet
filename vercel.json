@@ -21,7 +21,8 @@
       "feature/schoolnet-v8-s4d1-attendance-overview-20261130": false,
       "release/schoolnet-v8-consolidation-20261208": false,
       "feature/schoolnet-v8-s4e1-timetable-20261208": false,
-      "fix/schoolnet-school-invite-isolation-20261208": false
+      "fix/schoolnet-school-invite-isolation-20261208": false,
+      "release/schoolnet-v8-r2-pilot-20261208": false
     }
   }
 }

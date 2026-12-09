@@ -43,10 +43,32 @@ export function buildEdgePackages(read=p=>readFileSync(p,"utf8")){
   bundle(FAMILY,[file("index.ts",files.get(FAMILY+"/index.ts")),file("familyDownload.mjs",shared)])
  ];
 }
+// Production packaging: the only additional reviewed transformation is replacing
+// the exact legacy loopback allowlist in each transport by the official origin.
+// No changes to authentication, receipts, Storage, SQL, source scope or bytes.
+export const PRODUCTION_ORIGIN="https://schoolnet-snowy.vercel.app";
+export function buildProductionEdgePackages(read){
+ const original='const ORIGINS=new Set(["http://localhost:5173","http://127.0.0.1:5173"]);';
+ const replacement='const ORIGINS=new Set(["'+PRODUCTION_ORIGIN+'"]);';
+ return buildEdgePackages(read).map(bundle=>{
+  let changed=0;
+  const files=bundle.files.map(f=>{
+   if(!["publicationTransport.mjs","familyDownload.mjs"].includes(f.name))return f;
+   assert.equal(f.content.split(original).length,2,"Unexpected CORS source");
+   const content=f.content.replace(original,replacement);
+   assert.ok(!content.includes("http://localhost:5173")&&!content.includes("http://127.0.0.1:5173"));
+   changed++;
+   return {...f,content};
+  });
+  assert.equal(changed,bundle.name===PUBLICATION?2:1);
+  return {...bundle,files,sha256:sha("sha256",JSON.stringify(files))};
+ });
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const mode=process.argv[2];
- assert.ok(["manifest","publication","family"].includes(mode),"Select manifest/publication/family. Output only, no deployment.");
- const bundles=buildEdgePackages();
+ const requested=process.argv[2];
+ assert.ok(["manifest","publication","family","production-manifest","production-publication","production-family"].includes(requested),"Select explicit bundle mode. Output only, no deployment.");
+ const production=requested.startsWith("production-"),mode=production?requested.slice(11):requested;
+ const bundles=production?buildProductionEdgePackages():buildEdgePackages();
  const value=mode==="manifest"?bundles.map(({name,entrypoint_path,verify_jwt,files,sha256})=>({name,entrypoint_path,verify_jwt,files:files.map(f=>({name:f.name,sha256:sha("sha256",f.content)})),sha256})):bundles[mode==="publication"?0:1];
  process.stdout.write(JSON.stringify(value,null,2)+"\n");
 }

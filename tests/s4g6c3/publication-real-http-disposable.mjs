@@ -11,11 +11,11 @@ import {pathToFileURL} from "node:url";
 import {randomUUID,randomBytes,createHash} from "node:crypto";
 import {createClient} from "@supabase/supabase-js";
 import {verifyDownload} from "../../supabase/functions/schoolnet-pilot-family-download/familyDownload.mjs";
-import {buildEdgePackages} from "../../scripts/schoolnet-v8-s4g6c-edge-package.mjs";
+import {buildProductionEdgePackages,PRODUCTION_ORIGIN} from "../../scripts/schoolnet-v8-s4g6c-edge-package.mjs";
 
 assert.equal(process.env.CI,"true");
 const apiPort=process.env.SCHOOLNET_C3_LOCAL_API_PORT??"55421";assert.ok(["55421","56521"].includes(apiPort));
-const API="http://127.0.0.1:"+apiPort,PUB="http://127.0.0.1:55826",DOWNLOAD="http://127.0.0.1:55827",ORIGIN="http://localhost:5173";
+const API="http://127.0.0.1:"+apiPort,PUB="http://127.0.0.1:55826",DOWNLOAD="http://127.0.0.1:55827",ORIGIN=PRODUCTION_ORIGIN;
 const BUCKET="schoolnet-v2-pilot-private-pdf";
 const cwd=resolve("tests/s4c3c35-supabase-ci"),container="supabase_db_schoolnet_s4c3c35_full_auth_http_ci";
 function run(cmd,args,opts={}){
@@ -195,7 +195,7 @@ test("C3 integrated: genuine sessions, private rendered PDF, authorize/request/f
  const secretValues=[env.ANON_KEY,env.SERVICE_ROLE_KEY,...roles.map(([u])=>u.token)];
  function launch(name,port){
   const dir=join(temp,name);mkdirSync(dir,{recursive:true});
-  const bundle=buildEdgePackages().find(b=>b.name===name);assert.ok(bundle&&bundle.verify_jwt);
+  const bundle=buildProductionEdgePackages().find(b=>b.name===name);assert.ok(bundle&&bundle.verify_jwt);
   for(const {name:f,content} of bundle.files){
    let body=local(content);
    if(f==="index.ts")body=body.replace('https://anttmbhaphkhmkoqsofd.supabase.co',API).replace("Deno.serve(create",`Deno.serve({hostname:"127.0.0.1",port:${port}},create`);

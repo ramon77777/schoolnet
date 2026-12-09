@@ -92,15 +92,36 @@ export function buildPackage(read) {
  }
  const close=functions.map(f=>"REVOKE ALL ON FUNCTION "+f+" FROM PUBLIC,anon,authenticated,service_role;").join("\n");
  const open=grants.map(([f,r])=>"GRANT EXECUTE ON FUNCTION "+f+" TO "+r+";").join("\n");
+ // Trigger dependencies must be removed before functions returning table row types.
+ const triggers=[...body.matchAll(/^CREATE TRIGGER ([a-z_0-9]+) [^\n]*? ON ([a-z_0-9]+\.[a-z_0-9]+)\b/gm)].map(m=>[m[1],m[2]]);
+ assert.equal(triggers.length,7);
+ assert.ok(triggers.every(([,table])=>tables.includes(table)));
+ // Not a data recovery/restore. Only an empty, never-used dormant package.
+ // Locks prohibit inserts between the emptiness check and removal. RESTRICT
+ // refuses external dependencies; transaction rollback restores any removed object.
+ const removeEmpty="LOCK TABLE "+tables.join(",")+" IN ACCESS EXCLUSIVE MODE;\n"+
+ verify(false)+
+ "DO $empty$ DECLARE x text; used boolean; BEGIN\n"+
+ " FOREACH x IN ARRAY "+arr(tables)+" LOOP\n"+
+ " EXECUTE format('SELECT EXISTS(SELECT 1 FROM %s)',x::regclass) INTO used;\n"+
+ " IF used THEN RAISE EXCEPTION 'S4G6C_NONEMPTY_NO_UNINSTALL'; END IF;\n"+
+ " END LOOP; END $empty$;\n"+
+ triggers.map(([name,table])=>"DROP TRIGGER "+name+" ON "+table+" RESTRICT;\n").join("")+
+ "DROP FUNCTION "+functions.join(",")+" RESTRICT;\n"+
+ "DROP TABLE "+tables.join(",")+" RESTRICT;\n"+
+ preflight;
+
  return {tables,functions,grants,
   install:transaction(preflight+body+"\n"+close+"\n"+verify(false)),
   activate:transaction(verify(false)+open+"\n"+verify(true)),
   suspend:transaction(close+"\n"+verify(false)),
+  uninstallEmpty:transaction(removeEmpty),
+  verifyPreinstall:"BEGIN READ ONLY;\n"+preflight+"COMMIT;\n",
   verifyDormant:"BEGIN READ ONLY;\n"+verify(false)+"COMMIT;\n",
   verifyActive:"BEGIN READ ONLY;\n"+verify(true)+"COMMIT;\n"};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
  const mode=process.argv[2];
- assert.ok(["install","activate","suspend","verifyDormant","verifyActive"].includes(mode),"Choose an explicit SQL output mode. No execution.");
+ assert.ok(["install","activate","suspend","uninstallEmpty","verifyPreinstall","verifyDormant","verifyActive"].includes(mode),"Choose an explicit SQL output mode. No execution.");
  process.stdout.write(buildPackage()[mode]);
 }

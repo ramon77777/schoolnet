@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {buildPackage} from "../../scripts/schoolnet-v8-s4g6c-release-package.mjs";
+import {buildRoster} from "../../scripts/schoolnet-v8-r2-actor-roster.mjs";
 assert.equal(process.env.CI,"true");
 const id=process.env.SCHOOLNET_LOCK_QA_CONTAINER;
 assert.match(id??"",/^[a-f0-9]{64}$/);
@@ -61,12 +62,61 @@ assert.equal(installed(),0);
 exec(db,"REVOKE ALL ON FUNCTION schoolnet_private.s4d3k_immutable(),schoolnet_private.s4g1_principal_effective(uuid),schoolnet_private.s4g4_student_current(uuid,uuid,uuid,uuid),schoolnet_private.s4g4b_has_grant(uuid,uuid,text),schoolnet_private.s4g6a_scope(uuid,uuid,uuid,uuid),schoolnet_private.s4g6b_object_fingerprint(text,integer),schoolnet_private.s4g6b25_approved_source(uuid),schoolnet_private.s4g6b25_lock_sources(),schoolnet_private.s4g6b25_session(boolean) FROM PUBLIC,anon,authenticated,service_role;");
 denied(pack.install.replace(/\nCOMMIT;\s*$/,"\nDO $failure$ BEGIN RAISE EXCEPTION 'QA_ATOMIC_ABORT'; END $failure$;\nCOMMIT;"),/QA_ATOMIC_ABORT/);
 assert.equal(installed(),0);
+// Exact preinstall and physical removal drill before any actor receives rights.
+exec(db,pack.verifyPreinstall);
+const baseline=()=>exec(db,[
+ "SELECT n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid)),coalesce(p.proacl::text,'') FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','schoolnet_private','schoolnet_pdf_worker_private') ORDER BY 1,2,3",
+ "SELECT n.nspname,c.relname,c.relkind,c.relrowsecurity,coalesce(c.relacl::text,'') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','schoolnet_private','schoolnet_pdf_worker_private') ORDER BY 1,2",
+ "SELECT n.nspname,c.relname,k.conname,pg_get_constraintdef(k.oid) FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','schoolnet_private','schoolnet_pdf_worker_private') ORDER BY 1,2,3",
+ "SELECT 'old_case',count(*),md5(coalesce(string_agg(to_jsonb(x)::text,'|' ORDER BY to_jsonb(x)::text),'')) FROM schoolnet_private.school_bulletin_v2_cases x",
+ "SELECT 'old_pdf',count(*),md5(coalesce(string_agg(to_jsonb(x)::text,'|' ORDER BY to_jsonb(x)::text),'')) FROM schoolnet_private.school_bulletin_v2_pdf_artifacts x",
+ "SELECT 'old_visa',count(*),md5(coalesce(string_agg(to_jsonb(x)::text,'|' ORDER BY to_jsonb(x)::text),'')) FROM schoolnet_private.school_bulletin_v2_pilot_visas x"
+].join(";\n")+";\n");
+const originalCatalog=baseline();
+exec(db,pack.install);assert.equal(installed(),7);
+exec(db,pack.verifyDormant);
+denied(pack.verifyPreinstall,/S4G6C_RELATION_COLLISION/);
+// An external view is a deliberate dependency: RESTRICT must refuse removal.
+exec(db,"CREATE VIEW public.qa_r2_dependency AS SELECT count(*) FROM "+pack.tables[0]+";");
+denied(pack.uninstallEmpty,/2BP01/);
+assert.equal(installed(),7);exec(db,pack.verifyDormant);
+exec(db,"DROP VIEW public.qa_r2_dependency;");
+exec(db,pack.uninstallEmpty);assert.equal(installed(),0);
+exec(db,pack.verifyPreinstall);assert.equal(baseline(),originalCatalog);
+console.log("PASS: R2_EMPTY_UNINSTALL_RESTRICT_AND_BASELINE");
 exec(db,pack.install);assert.equal(installed(),7);
 exec(db,pack.verifyDormant);
 denied("SET ROLE authenticated; SELECT public.schoolnet_bulletin_v2_pilot_my_published_bulletins();",/42501/);
 denied(pack.install,/S4G6C_RELATION_COLLISION/);
 assert.equal(installed(),7);
+// New roster drill only, before original lifecycle. All fixture changes rollback.
+const aa="00000000-0000-4000-8000-000000000101", pp="00000000-0000-4000-8000-000000000102", pr="00000000-0000-4000-8000-000000000103";
+const cfg={authorizer:aa,publisher:pp,parent:pr,decisionReference:"QA fixture decision",days:7};
+assert.throws(()=>buildRoster({...cfg,publisher:aa}),/Distinct/);
+assert.throws(()=>buildRoster({...cfg,days:8}),/seven days/);
+assert.throws(()=>buildRoster({...cfg,parent:"bad"}),/UUID/);
+assert.throws(()=>buildRoster({...cfg,decisionReference:"QA $roster$"}),/reference/);
+let seed=read("tests/s4g6c2/authorization-qa.sql");
+const cut=seed.indexOf(" INSERT INTO schoolnet_private.school_bulletin_v2_publication_mandates(");
+assert.ok(cut>0);
+seed=seed.slice(0,cut).replace("authorizer uuid:=gen_random_uuid();publisher uuid:=gen_random_uuid();","authorizer uuid:='"+aa+"';publisher uuid:='"+pp+"';");
+assert.ok(seed.includes("authorizer uuid:='"+aa+"'"));
+seed+="\n INSERT INTO schoolnet_private.school_bulletin_v2_pilot_visas(id,artifact_id,actor_id,case_version,pdf_sha256) VALUES(visa,art,approver,11,sha);\n INSERT INTO public.profiles VALUES('"+pr+"','parent');\n INSERT INTO auth.users(id) VALUES('"+pr+"'),(stu);\n INSERT INTO public.parent_links VALUES(gen_random_uuid(),'"+pr+"',stu);\n END $qa$;\n";
+const inner=x=>x.replace(/^BEGIN;\n/,"").replace(/COMMIT;\n$/,"");
+const roster=inner(buildRoster(cfg)), wrongParent=inner(buildRoster({...cfg,parent:"00000000-0000-4000-8000-000000000104"}));
+const begin="BEGIN;\nALTER TABLE auth.users ADD COLUMN email_confirmed_at timestamptz, ADD COLUMN is_anonymous boolean DEFAULT false;\n"+seed+"\nUPDATE auth.users SET email_confirmed_at=clock_timestamp();\n";
+denied(begin+wrongParent+"\nROLLBACK;",/P0002/);
+denied(begin+"UPDATE auth.users SET banned_until=clock_timestamp()+interval '1 day' WHERE id='"+aa+"';\n"+roster+"\nROLLBACK;",/R2_ROSTER_ADMIN_ACCOUNT/);
+denied(begin+"INSERT INTO public.schoolnet_school_memberships VALUES(gen_random_uuid(),gen_random_uuid(),'"+aa+"','school_admin','active',clock_timestamp(),NULL);\n"+roster+"\nROLLBACK;",/R2_ROSTER_CROSS_SCHOOL/);
+denied(begin+"UPDATE storage.objects SET version='qa-changed' WHERE version='R3';\n"+roster+"\nROLLBACK;",/R2_ROSTER_PDF_VISA/);
+const out=exec(db,begin+roster+"\nSELECT count(*)||':'||(SELECT count(*) FROM schoolnet_private.school_bulletin_v2_family_test_access) FROM schoolnet_private.school_bulletin_v2_publication_mandates;\nROLLBACK;");
+assert.match(out,/3:2/);assert.equal(exec(db,"SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publication_mandates;").trim(),"0");
+denied(begin+roster+roster+"\nROLLBACK;",/R2_ROSTER_NOT_EMPTY/);
+exec(db,pack.verifyDormant);
+console.log("PASS: R2_ROSTER_3_MANDATES_2_FAMILY_DORMANT_AND_DENIALS");
 exec(db,pack.activate);exec(db,pack.verifyActive);
+denied(pack.uninstallEmpty,/S4G6C_FUNCTION_ACL/);
+exec(db,pack.verifyActive);
 denied(pack.activate,/S4G6C_FUNCTION_ACL/);
 console.log("PASS: source pin, atomic failure, installation dormant, role denial, collision and explicit activation.");
 // Deliberate synthetic binary sample, exactly 1000 bytes; not a valid rendered
@@ -95,6 +145,9 @@ const preserved=()=>exec(db,["schoolnet_private.school_bulletin_v2_cases","schoo
 const before=preserved();
 assert.ok(Number(exec(db,"SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publication_events;").trim())>0);
 exec(db,pack.suspend);exec(db,pack.verifyDormant);assert.equal(preserved(),before);
+denied(pack.uninstallEmpty,/S4G6C_NONEMPTY_NO_UNINSTALL/);
+assert.equal(installed(),7);assert.equal(preserved(),before);
+console.log("PASS: R2_NONEMPTY_HISTORY_PROTECTED");
 denied("SET ROLE authenticated; SELECT schoolnet_private.s4g6c_api_family_list();",/42501/);
 denied("SET ROLE authenticated; SELECT public.schoolnet_bulletin_v2_pilot_my_published_bulletins();",/42501/);
 exec(db,pack.suspend);assert.equal(preserved(),before);
