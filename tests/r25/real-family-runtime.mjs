@@ -10,6 +10,8 @@ if(process.argv[2]==="stage"){stage();}
 else if(process.argv[2]==="run"){
  assert.ok(["simplified","advanced"].includes(process.env.SCHOOLNET_R25_PED_MODE));
  assert.equal(process.env.SCHOOLNET_R25_FULL_CIRCUIT,"true");
+ pinned("tests/r25/pedagogical-api-disposable.mjs");
+ pinned("src/features/official-documents/lib/r25PedagogicalModel.ts");
  let runner=pinned("tests/r25/pedagogical-writers-disposable.mjs"),helper=pinned("tests/r25/scoped-publication-disposable.mjs");
  const start=runner.indexOf("const id=process.env.SCHOOLNET_R25_PED_CONTAINER;"),end=runner.indexOf("const school=q(1)",start);
  assert.ok(start>=0&&end>start);

@@ -104,7 +104,7 @@ export function parsePedDetail(raw:unknown,entry:PedEntry):PedDetail{
 export type PedAction={kind:"identity";data:PedIdentityInput;photoAction:"keep"|"remove"|"replace";photoBase64:string|null}|{kind:"visa";subjectId:string;action:"signed"|"revoked"}|{kind:"council";action:"proposed"|"confirmed"|"returned";decision:PedDecision|null;reason:string|null}|{kind:"submit";ack:boolean}|{kind:"approve"};
 function identityData(v:PedIdentityInput,hasRecord:boolean):PedIdentityInput{
  const o=object(v);exact(o,"officialName,nationalMatricule,birthDate,birthPlace,schoolGender,repeatingStatus,sourceReference,correctionReason");
- const field=(v:unknown,max:number,min=1)=>{const s=str(v,max,min).trim();if(/[\x00-\x1f\x7f]/.test(s))fail();return s;};
+ const field=(v:unknown,max:number,min=1)=>{const s=str(v,max,min).trim();if(Array.from(s,c=>c.charCodeAt(0)).some(n=>n<=31||n===127))fail();return s;};
  const optional=(v:unknown,max:number)=>v===null?null:field(v,max);
  if(hasRecord?v.correctionReason===null:v.correctionReason!==null)fail();
  return {officialName:field(v.officialName,150),nationalMatricule:optional(v.nationalMatricule,64),birthDate:v.birthDate===null?null:date(v.birthDate),birthPlace:optional(v.birthPlace,150),schoolGender:v.schoolGender===null?null:one(v.schoolGender,["male","female"] as const),repeatingStatus:v.repeatingStatus===null?null:one(v.repeatingStatus,["yes","no"] as const),sourceReference:field(v.sourceReference,120,3),correctionReason:v.correctionReason===null?null:field(v.correctionReason,500,5)};

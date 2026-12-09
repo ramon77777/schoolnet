@@ -14,7 +14,8 @@ const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
- "tests/r25/pedagogical-api-disposable.mjs": "de70933bad3937a7b299aec8c098264197911d5a",
+ "src/features/official-documents/lib/r25PedagogicalModel.ts": "80c21bc09f113fba423c5b17107811fb1776bdb9",
+ "tests/r25/pedagogical-api-disposable.mjs": "18dce9d2a1f718cce9f57e958c89d4055d08bd75",
  "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
