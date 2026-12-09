@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import R25PdfPreparationPanel from "./R25PdfPreparationPanel";
 import {executeR25OperatorAction,readR25OperatorControls,r25OperatorError} from "../lib/r25PublicationUiApi";
 import {actionName,formatR25Date,modeName,needsOperatorReason,operatorActions,operatorCommand,operatorStatus,type R25Action,type R25OperatorControls,type R25OperatorEntry,type R25Viewer} from "../lib/r25PublicationUiModel";
 const explanation:Record<R25Action,string>={
@@ -23,6 +24,7 @@ export function R25OperatorControlView({entry,controls,busy,onAction}:{entry:R25
  </section>;
 }
 export default function R25OperatorPanel({viewer,entry,onBusy}:{viewer:R25Viewer;entry:R25OperatorEntry;onBusy:(value:boolean)=>void}){
+ const [pdfEpoch,setPdfEpoch]=useState(0);
  const [tick,setTick]=useState(0),[loaded,setLoaded]=useState<{tick:number;controls:R25OperatorControls|null;error:string|null}|null>(null);
  const [action,setAction]=useState<R25Action|null>(null),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState<{ok:boolean;text:string}|null>(null);
  const life=useRef<AbortController|null>(null),running=useRef(false);
@@ -32,7 +34,9 @@ export default function R25OperatorPanel({viewer,entry,onBusy}:{viewer:R25Viewer
   return()=>c.abort();
  },[viewer,entry,tick]);
  const record=loaded?.tick===tick?loaded:null,controls=record?.controls??null;
- function refresh(){if(!running.current){setAction(null);setReason("");setTick(v=>v+1);}}
+ function refresh(){if(!running.current){setAction(null);setReason("");setPdfEpoch(v=>v+1);setTick(v=>v+1);}}
+ function beginPdf(){if(running.current||action!==null||!controls||["published","withdrawn","abandoned"].includes(controls.status))return false;running.current=true;setBusy(true);onBusy(true);setNotice(null);return true;}
+ function finishPdf(reload:boolean,outcome:{ok:boolean;text:string}|null){running.current=false;setBusy(false);onBusy(false);if(outcome)setNotice(outcome);if(reload)setTick(v=>v+1);}
  function choose(next:R25Action){if(!running.current&&controls?.capabilities[next]){setAction(next);setReason("");setNotice(null);}}
  const valid=!!controls&&!!action&&controls.capabilities[action]&&(!needsOperatorReason(action)||(Array.from(reason.trim()).length>=5&&Array.from(reason.trim()).length<=500));
  async function commit(){
@@ -52,6 +56,7 @@ export default function R25OperatorPanel({viewer,entry,onBusy}:{viewer:R25Viewer
   {notice&&<p role={notice.ok?"status":"alert"} className={notice.ok?"rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950":"rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"}>{notice.text}</p>}
   {!record&&<p role="status" className="sn-card p-5 text-sm text-slate-600">Vérification des droits et du dossier…</p>}
   {record?.error&&<p role="alert" className="sn-card p-5 text-sm text-rose-800">{record.error}</p>}
+  {action===null&&loaded?.controls&&!["published","withdrawn","abandoned"].includes(loaded.controls.status)&&<R25PdfPreparationPanel key={pdfEpoch} viewer={viewer} entry={entry} disabled={busy||!controls} begin={beginPdf} finish={finishPdf}/>}
   {controls&&<R25OperatorControlView entry={entry} controls={controls} busy={busy||action!==null} onAction={choose}/>}
   {action&&controls&&<section aria-label="Confirmation de la décision" className="space-y-4 rounded-2xl border border-amber-300 bg-amber-50 p-5">
    <h3 className="text-lg font-extrabold text-amber-950">Confirmer : {actionName(action)}</h3><p className="break-words text-sm font-semibold text-amber-950">{entry.studentName} · {entry.className} · {entry.periodName} · {entry.schoolYearName}</p><p className="text-sm leading-6 text-amber-950">{explanation[action]}</p>

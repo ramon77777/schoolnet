@@ -159,3 +159,49 @@ export function filterOperatorEntries(rows:R25OperatorEntry[],query:string){
  const terms=norm(query.trim()).split(/\s+/).filter(Boolean);
  return rows.filter(row=>terms.every(term=>norm([row.studentName,row.className,row.periodName,row.schoolYearName,modeName(row.mode)].join(" ")).includes(term)));
 }
+
+
+// The preparation Edge is an independent, nominative approver gate.
+// A successful status read is not a storage availability proof.
+export type R25PdfStatus={caseId:string;caseVersion:number;artifactId:string|null;visaId:string|null;sha256:string|null;bytes:number|null;specimenOnly:true};
+export type R25PdfAction="status"|"prepare"|"preview"|"visa";
+export type R25PdfMutation="prepare"|"visa";
+type R25PdfEntry=Pick<R25OperatorEntry,"schoolId"|"caseId"|"caseVersion"|"revision"|"specimenOnly">;
+const pdfStatusKeys="caseId,caseVersion,artifactId,visaId,sha256,bytes,specimenOnly";
+export function parsePdfStatus(v:unknown,entry:R25PdfEntry):R25PdfStatus{
+ if(!obj(v)||!keys(v,pdfStatusKeys)||!isUuid(entry.schoolId)||!isUuid(entry.caseId)||!version(entry.caseVersion)||entry.revision!==1||entry.specimenOnly!==true||v.caseId!==entry.caseId||v.caseVersion!==entry.caseVersion||v.specimenOnly!==true
+ ||!(v.artifactId===null||isUuid(v.artifactId))||!(v.visaId===null||isUuid(v.visaId))
+ ||!((v.sha256===null&&v.bytes===null)||(isHash(v.sha256)&&int(v.bytes,500,1048576)))
+ ||(v.artifactId!==null&&v.sha256===null)||(v.visaId!==null&&v.artifactId===null))throw Error("PDF_INVALID");
+ return {caseId:entry.caseId,caseVersion:entry.caseVersion,artifactId:v.artifactId as string|null,visaId:v.visaId as string|null,sha256:v.sha256 as string|null,bytes:v.bytes as number|null,specimenOnly:true};
+}
+export function samePdfStatus(a:R25PdfStatus,b:R25PdfStatus){
+ return a.caseId===b.caseId&&a.caseVersion===b.caseVersion&&a.artifactId===b.artifactId&&a.visaId===b.visaId&&a.sha256===b.sha256&&a.bytes===b.bytes&&a.specimenOnly===b.specimenOnly;
+}
+export function pdfPreparationActions(status:R25PdfStatus){
+ return {prepare:status.artifactId===null,preview:status.artifactId!==null,visa:status.artifactId!==null&&status.visaId===null};
+}
+export function pdfPreparationCommand(entry:R25PdfEntry,action:R25PdfAction,status:R25PdfStatus|null=null){
+ if(!isUuid(entry.schoolId)||!isUuid(entry.caseId)||!version(entry.caseVersion)||entry.revision!==1||entry.specimenOnly!==true||!["status","prepare","preview","visa"].includes(action))throw Error("PDF_INVALID");
+ const common={schoolId:entry.schoolId,caseId:entry.caseId,caseVersion:entry.caseVersion,action};
+ if(action==="status")return common;
+ const c=parsePdfStatus(status,entry),allowed=pdfPreparationActions(c);
+ if(!allowed[action])throw Error("PDF_ACTION_DENIED");
+ if(action==="prepare")return common;
+ if(!isUuid(c.artifactId)||!isHash(c.sha256)||!int(c.bytes,500,1048576))throw Error("PDF_INVALID");
+ return {...common,artifactId:c.artifactId,sha256:c.sha256,bytes:c.bytes};
+}
+export function parsePdfMutation(v:unknown,entry:R25PdfEntry,current:R25PdfStatus,action:R25PdfMutation):R25PdfStatus{
+ const c=parsePdfStatus(current,entry);
+ pdfPreparationCommand(entry,action,c);
+ if(!obj(v)||!keys(v,pdfStatusKeys+",action,replayed")||v.action!==(action==="prepare"?"register":"visa")||typeof v.replayed!=="boolean")throw Error("PDF_RESULT_UNCONFIRMED");
+ const {action:_action,replayed:_replayed,...status}=v;
+ // Access both fields above, but do not retain the mutable transport flags.
+ void _action;void _replayed;
+ const result=parsePdfStatus(status,entry);
+ if(!result.artifactId||(c.sha256!==null&&(c.sha256!==result.sha256||c.bytes!==result.bytes))||(action==="visa"&&(result.artifactId!==c.artifactId||result.visaId===null)))throw Error("PDF_RESULT_UNCONFIRMED");
+ return result;
+}
+export function mayConfirmPdfVisa(status:R25PdfStatus|null,preview:R25PdfStatus|null,opened:boolean,reviewed:boolean){
+ return !!status&&!!preview&&opened&&reviewed&&pdfPreparationActions(status).visa&&samePdfStatus(status,preview);
+}

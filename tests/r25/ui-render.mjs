@@ -27,6 +27,17 @@ try{
  const blocked=operator(entry,{...ctl,capabilities:caps()});assert.match(blocked,/Aucune action actuellement autorisée/);assert.doesNotMatch(blocked,/<button/);
  const retired=operator(entry,{...ctl,status:"withdrawn",latestPendingId:id(7),publicationId:id(8),sha256:null,bytes:null,capabilities:caps()});assert.match(retired,/Le spécimen a été retiré/);assert.doesNotMatch(retired,/<button/);
  assert.match(operator(entry,ctl,true),/<button[^>]*disabled/);
+ const {R25PdfPreparationView}=await server.ssrLoadModule("/src/features/official-documents/components/R25PdfPreparationPanel.tsx");
+ const empty={caseId:entry.caseId,caseVersion:3,artifactId:null,visaId:null,sha256:null,bytes:null,specimenOnly:true},prepared={...empty,artifactId:id(9),sha256:"a".repeat(64),bytes:8354};
+ const prep=(status,preview=null,opened=false,reviewed=false,disabled=false)=>renderToStaticMarkup(createElement(R25PdfPreparationView,{entry,status,preview,opened,reviewed,disabled,pending:null,onStatus:()=>{},onPrepare:()=>{},onPreview:()=>{},onOpened:()=>{},onReviewed:()=>{},onVisa:()=>{}}));
+ const closedPrep=prep(null);assert.match(closedPrep,/Vérifier l’accès à la préparation/);assert.doesNotMatch(closedPrep,/>Générer le bulletin PDF<\/button>/);
+ assert.match(prep(empty),/>Générer le bulletin PDF<\/button>/);assert.doesNotMatch(prep(empty),/>Enregistrer le visa administratif<\/button>/);
+ assert.match(prep({...empty,sha256:"a".repeat(64),bytes:8354}),/Reprendre la génération du PDF/);
+ const awaiting=prep(prepared);assert.match(awaiting,/>Consulter le bulletin PDF<\/button>/);assert.match(awaiting,/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
+ const reviewedPrep=prep(prepared,{url:"blob:fixture",status:prepared},true,true);assert.match(reviewedPrep,/Ouvrir le PDF dans un nouvel onglet/);assert.match(reviewedPrep,/<button[^>]*>Enregistrer le visa administratif<\/button>/);assert.doesNotMatch(reviewedPrep,/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
+ assert.match(prep(prepared,{url:"blob:fixture",status:prepared},true,true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
+ assert.doesNotMatch(prep({...prepared,visaId:id(10)}),/>Enregistrer le visa administratif<\/button>/);
+ console.log("PASS React SSR: preparation denied by default, exact reserved/prepared/visa states and manual preview confirmation");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

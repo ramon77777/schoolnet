@@ -2,6 +2,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {SCHOOLNET_R25_RELEASED} from "./r25PublicationRelease";
 import {R25_PROJECT,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,type R25Role,type R25Viewer,type R25Config,type R25Mode,type R25Document} from "./r25PublicationUiModel";
 import {isUuid,parseOperatorPage,parseOperatorControls,sameOperatorControls,operatorCommand,parseOperatorResult,R25_OPERATOR_PAGE_SIZE,type R25OperatorEntry,type R25OperatorControls,type R25Action} from "./r25PublicationUiModel";
+import {parsePdfStatus,samePdfStatus,pdfPreparationCommand,parsePdfMutation,type R25PdfStatus,type R25PdfMutation} from "./r25PublicationUiModel";
 export function canOpenR25Ui(user:R25Viewer|null|undefined,role:R25Role){
  return typeof window!=="undefined"&&allowedR25Viewer(user,role)&&r25UiEnabled({released:SCHOOLNET_R25_RELEASED,prod:import.meta.env.PROD,dev:import.meta.env.DEV,origin:window.location.origin,url:String(import.meta.env.VITE_SUPABASE_URL??"")});
 }
@@ -137,5 +138,47 @@ export function r25OperatorError(cause:unknown){
  if(m==="PUBLICATION_UNCONFIRMED")return "Résultat non confirmé. La commande a pu être enregistrée. Relisez l’état du dossier avant toute nouvelle action ; aucune relance automatique n’a été effectuée.";
  if(m==="OPERATOR_ACTION_DENIED")return "Cette action n’est plus autorisée pour ce dossier.";
  if(m==="OPERATOR_REASON_INVALID")return "Renseignez un motif de 5 à 500 caractères.";
+ return r25UiError(cause);
+}
+
+const pdfPreparationPath="/functions/v1/schoolnet-r25-pdf-preparation";
+const readPdfStatus=(token:string,entry:R25OperatorEntry,signal:AbortSignal)=>request(token,pdfPreparationPath,pdfPreparationCommand(entry,"status"),signal,false,45000).then(v=>parsePdfStatus(v,entry));
+export async function readR25PdfPreparation(viewer:R25Viewer,entry:R25OperatorEntry,signal:AbortSignal){
+ const token=await session(viewer,"school_admin",signal);
+ const status=await readPdfStatus(token,entry,signal);
+ await verify(viewer,"school_admin",token,signal);return status;
+}
+export async function executeR25PdfPreparation(viewer:R25Viewer,entry:R25OperatorEntry,current:R25PdfStatus,action:R25PdfMutation,signal:AbortSignal){
+ pdfPreparationCommand(entry,action,current);
+ const token=await session(viewer,"school_admin",signal),fresh=await readPdfStatus(token,entry,signal);
+ if(!samePdfStatus(current,fresh))throw Error("CONTROLS_CHANGED");
+ const command=pdfPreparationCommand(entry,action,fresh);
+ await verify(viewer,"school_admin",token,signal);
+ try{
+  // One explicit mutation only; no privileged credentials or client bytes.
+  const result=parsePdfMutation(await request(token,pdfPreparationPath,command,signal,false,180000),entry,fresh,action);
+  await verify(viewer,"school_admin",token,signal);
+  return result;
+ }catch{throw Error("PDF_RESULT_UNCONFIRMED");}
+}
+export async function previewR25PreparedPdf(viewer:R25Viewer,entry:R25OperatorEntry,current:R25PdfStatus,signal:AbortSignal):Promise<Blob>{
+ pdfPreparationCommand(entry,"preview",current);
+ const token=await session(viewer,"school_admin",signal),fresh=await readPdfStatus(token,entry,signal);
+ if(!samePdfStatus(current,fresh))throw Error("CONTROLS_CHANGED");
+ const raw=await request(token,pdfPreparationPath,pdfPreparationCommand(entry,"preview",fresh),signal,true,120000);
+ if(!(raw instanceof ArrayBuffer)||raw.byteLength!==fresh.bytes||raw.byteLength<500||new TextDecoder().decode(new Uint8Array(raw,0,5))!=="%PDF-")throw Error("PDF_INVALID");
+ const sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)),n=>n.toString(16).padStart(2,"0")).join("");
+ if(sha!==fresh.sha256)throw Error("PDF_INVALID");
+ const after=await readPdfStatus(token,entry,signal);
+ if(!samePdfStatus(fresh,after))throw Error("CONTROLS_CHANGED");
+ await verify(viewer,"school_admin",token,signal);
+ return new Blob([raw],{type:"application/pdf"});
+}
+export function r25PdfPreparationError(cause:unknown){
+ const m=cause instanceof Error?cause.message:"";
+ if(m==="PDF_RESULT_UNCONFIRMED")return "Résultat non confirmé. Une réservation, un fichier ou une décision a pu être enregistré. Relisez l’état avant toute nouvelle action. Aucune relance automatique.";
+ if(m==="PDF_INVALID")return "Le fichier ou ses références ne correspondent pas au dossier. Aucun aperçu ni visa n’est autorisé.";
+ if(m==="PDF_ACTION_DENIED")return "Cette action n’est pas disponible pour ce dossier.";
+ if(m==="SERVER_REFUSED")return "Préparation indisponible pour ce dossier. Seul l’approbateur habilité d’un dossier valide peut y accéder.";
  return r25UiError(cause);
 }
