@@ -1,7 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Link} from "react-router-dom";
 import {R25Header} from "../components/R25PublicationViews";
-import {R25AdminCircuitSummary,R25AdminDecision,R25AdminPick,displayName,inputClass,selectLabel} from "../components/R25AdminPublicationViews";
+import {R25AdminCircuitSummary,R25AdminDecision,R25AdminPick} from "../components/R25AdminPublicationViews";
+import {displayName,inputClass,selectLabel} from "../lib/r25AdminPresentation";
 import {readR25AdminSchools,readR25AdminScopes,readR25AdminOpening,readR25AdminStudents,readR25AdminStaff,readR25AdminCircuit,readR25AdminRecipients,readR25AdminGrants,executeR25Admin,r25AdminError} from "../lib/r25PublicationUiApi";
 import {adminCircuitActions,formatR25Date,modeName,type R25Viewer,type R25AdminSchool,type R25AdminScope,type R25AdminContext,type R25AdminCircuit,type R25AdminPlan} from "../lib/r25PublicationUiModel";
 type Load<T>={data:T|null;error:string|null};

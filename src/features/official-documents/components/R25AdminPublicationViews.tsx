@@ -1,8 +1,6 @@
 import {useState} from "react";
 import {formatR25Date,modeName,type R25AdminCircuit,type R25AdminScope} from "../lib/r25PublicationUiModel";
-export const displayName=(v:string|null)=>v?.trim()||"Nom non renseigné";
-export const selectLabel=(name:string|null,id:string)=>displayName(name)+" · "+id.slice(-8);
-export const inputClass="mt-1 w-full min-w-0 rounded-xl border border-slate-300 bg-white p-3 text-sm";
+import {displayName,inputClass} from "../lib/r25AdminPresentation";
 export function R25AdminPick({label,value,options,onChange,disabled=false}:{label:string;value:string;options:{id:string;name:string}[];onChange:(v:string)=>void;disabled?:boolean}){
  return <label className="block min-w-0 text-sm font-semibold text-slate-700">{label}<select className={inputClass} value={value} disabled={disabled||options.length===0} onChange={e=>onChange(e.target.value)}><option value="">— Sélectionner —</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>{options.length===0&&<span className="mt-1 block text-xs font-normal text-slate-500">Aucune option disponible.</span>}</label>;
 }
