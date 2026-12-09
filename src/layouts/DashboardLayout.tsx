@@ -20,6 +20,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { getDefaultPathByRole } from "@/lib/auth";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
 import {canOpenPublicationPilot} from "@/features/official-documents/lib/hostedPublicationApi";
+import {canOpenR25Ui} from "@/features/official-documents/lib/r25PublicationUiApi";
 import usePendingPublicRequestsCount from "@/features/enrollments/hooks/usePendingPublicRequestsCount";
 import { useMessagingNotifications } from "@/features/messaging/hooks/useMessagingNotifications";
 import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
@@ -274,6 +275,7 @@ export default function DashboardLayout() {
               📄 Mes bulletins
             </NavLink>
             {canOpenPublicationPilot(user,"student")&&<NavLink className={navItem} to="/app/student/published-bulletins">📄 Bulletins publiés (test)</NavLink>}
+            {canOpenR25Ui(user,"student")&&<NavLink className={navItem} to="/app/student/r25-bulletins">📄 Bulletins R2.5 (test)</NavLink>}
 
             <NavLink
               className={navItem}
@@ -374,6 +376,7 @@ export default function DashboardLayout() {
               📄 Bulletins
             </NavLink>
             {canOpenPublicationPilot(user,"parent")&&<NavLink className={navItem} to="/app/parent/published-bulletins">📄 Bulletins publiés (test)</NavLink>}
+            {canOpenR25Ui(user,"parent")&&<NavLink className={navItem} to="/app/parent/r25-bulletins">📄 Bulletins R2.5 (test)</NavLink>}
 
             <NavLink
               className={navItem}
@@ -564,6 +567,7 @@ export default function DashboardLayout() {
              <NavLink className={navItem} to="/app/school/assessments">🧪 Évaluations officielles</NavLink>
             <NavLink className={navItem} to="/app/school/academic-subjects">📚 Matières de mon établissement</NavLink>
             <NavLink className={navItem} to="/app/school/grading-settings">📐 Périodes et coefficients</NavLink>
+            {canOpenR25Ui(user,"school_admin")&&<NavLink className={navItem} to="/app/school/r25-publication-settings">⚙️ Mode de publication</NavLink>}
              <NavLink className={navItem} to="/app/school/official-general-averages">📊 Moyennes générales</NavLink>
           </>
         )}
@@ -576,6 +580,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/admin/dashboard">📊 Tableau de bord</NavLink>
             <NavLink className={navItem} to="/app/admin/users">👥 Utilisateurs</NavLink>
             <NavLink className={navItem} to="/app/admin/schools">🏫 Établissements</NavLink>
+            {canOpenR25Ui(user,"admin")&&<NavLink className={navItem} to="/app/admin/r25-publication-settings">⚙️ Publication des bulletins</NavLink>}
             <NavLink className={navItem} to="/app/admin/school-invitations">✉ Invitations des écoles</NavLink>
             <NavLink className={navItem} to="/app/admin/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/admin/live" > 🎥 Cours en direct</NavLink>

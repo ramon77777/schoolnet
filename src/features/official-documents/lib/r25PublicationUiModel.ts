@@ -1,0 +1,84 @@
+// Strict contracts for the actual R2.5 configuration and family SQL facades.
+// UI role checks do not replace server authorization.
+export const R25_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";
+export const R25_ORIGIN="https://schoolnet-snowy.vercel.app";
+export type R25Role="admin"|"school_admin"|"parent"|"student";
+export type R25Viewer={id:string;role:string;isDemo?:boolean};
+export type R25Mode="simplified"|"advanced";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const HASH=/^[0-9a-f]{64}$/;
+export const isUuid=(v:unknown):v is string=>typeof v==="string"&&UUID.test(v);
+const isHash=(v:unknown):v is string=>typeof v==="string"&&HASH.test(v);
+const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
+const keys=(v:Record<string,unknown>,expected:string)=>Object.keys(v).sort().join(",")===expected.split(",").sort().join(",");
+const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
+const label=(v:unknown,max=300):v is string=>typeof v==="string"&&v.trim().length>0&&v.length<=max;
+const timestamp=(v:unknown):v is string=>typeof v==="string"&&v.length<=45&&/^\d{4}-\d{2}-\d{2}T/.test(v)&&Number.isFinite(Date.parse(v));
+export const isMode=(v:unknown):v is R25Mode=>v==="simplified"||v==="advanced";
+export function r25UiEnabled(env:{released:boolean;prod:boolean;dev:boolean;origin:string;url:string}){
+ return env.released===true&&env.prod===true&&!env.dev&&env.origin===R25_ORIGIN&&env.url.replace(/\/$/,"")===R25_PROJECT;
+}
+export function allowedR25Viewer(user:R25Viewer|null|undefined,role:R25Role){
+ return !!user&&!user.isDemo&&user.role===role&&isUuid(user.id)&&["admin","school_admin","parent","student"].includes(role);
+}
+export const modeName=(mode:R25Mode|null)=>mode==="simplified"?"Mode simplifié":mode==="advanced"?"Mode avancé":"Non configuré";
+export type R25School={id:string;code:string;name:string;status:"active"};
+export function parseSchools(value:unknown):R25School[]{
+ if(!Array.isArray(value)||value.length>=1000||!value.every(v=>obj(v)&&keys(v,"id,code,name,status")&&isUuid(v.id)&&label(v.code,80)&&label(v.name,300)&&v.status==="active"))throw Error("SCHOOLS_INVALID");
+ const rows=value as R25School[];
+ if(new Set(rows.map(v=>v.id)).size!==rows.length)throw Error("SCHOOLS_INVALID");
+ return rows;
+}
+export function allowedSchools(schools:R25School[],memberships:unknown,userId:string){
+ if(!isUuid(userId)||!Array.isArray(memberships)||memberships.length>=1000||!memberships.every(v=>obj(v)&&keys(v,"school_id,user_id,member_role,status,revoked_at")&&isUuid(v.school_id)&&v.user_id===userId&&v.member_role==="school_admin"&&v.status==="active"&&v.revoked_at===null))throw Error("SCHOOLS_INVALID");
+ const ids=new Set(memberships.map(v=>v.school_id));
+ return schools.filter(s=>ids.has(s.id));
+}
+export type R25Config={schoolId:string;configured:boolean;configurationId:string|null;version:number;mode:R25Mode|null;configuredAt:string|null;canConfigure:boolean};
+export function parseConfig(v:unknown,schoolId:string,role:"admin"|"school_admin"):R25Config{
+ if(!isUuid(schoolId)||!obj(v)||!keys(v,"schoolId,configured,configurationId,version,mode,configuredAt,canConfigure")||v.schoolId!==schoolId||v.canConfigure!==(role==="admin")||typeof v.configured!=="boolean")throw Error("CONFIG_INVALID");
+ if(v.configured){
+  if(!isUuid(v.configurationId)||!int(v.version,1,2147483647)||!isMode(v.mode)||!timestamp(v.configuredAt))throw Error("CONFIG_INVALID");
+ }else if(v.configurationId!==null||v.version!==0||v.mode!==null||v.configuredAt!==null)throw Error("CONFIG_INVALID");
+ return v as unknown as R25Config;
+}
+export type R25HistoryRow={configurationId:string;version:number;mode:R25Mode;actorId:string;reason:string;createdAt:string};
+export function parseHistory(v:unknown,current:R25Config):R25HistoryRow[]{
+ if(!current.canConfigure||!Array.isArray(v)||v.length>20||!v.every(row=>obj(row)&&keys(row,"configurationId,version,mode,actorId,reason,createdAt")&&isUuid(row.configurationId)&&int(row.version,1,2147483647)&&isMode(row.mode)&&isUuid(row.actorId)&&label(row.reason,1000)&&Array.from(row.reason.trim()).length>=5&&Array.from(row.reason.trim()).length<=500&&timestamp(row.createdAt)))throw Error("HISTORY_INVALID");
+ const rows=v as R25HistoryRow[];
+ if(!current.configured){if(rows.length)throw Error("CONFIG_CHANGED");return rows;}
+ const first=rows[0];
+ if(!first||first.configurationId!==current.configurationId||first.version!==current.version||first.mode!==current.mode||first.createdAt!==current.configuredAt||rows.length!==Math.min(20,current.version)||new Set(rows.map(row=>row.configurationId)).size!==rows.length||rows.some((row,i)=>row.version!==current.version-i))throw Error("CONFIG_CHANGED");
+ return rows;
+}
+export function configurationCommand(current:R25Config,mode:unknown,reason:string){
+ const why=reason.trim(),n=Array.from(why).length;
+ if(!current.canConfigure||!isUuid(current.schoolId)||!int(current.version,0,2147483646)||!isMode(mode)||current.mode===mode||n<5||n>500)throw Error("CONFIG_COMMAND_INVALID");
+ return {p_school:current.schoolId,p_expected_version:current.version,p_mode:mode,p_reason:why};
+}
+export function validateConfigurationWrite(v:unknown,current:R25Config,mode:R25Mode):R25Config{
+ const next=parseConfig(v,current.schoolId,"admin");
+ if(!next.configured||next.version!==current.version+1||next.mode!==mode||next.configurationId===current.configurationId)throw Error("CONFIG_CHANGED");
+ return next;
+}
+export function sameConfig(a:R25Config,b:R25Config){
+ return a.schoolId===b.schoolId&&a.configured===b.configured&&a.configurationId===b.configurationId&&a.version===b.version&&a.mode===b.mode&&a.configuredAt===b.configuredAt&&a.canConfigure===b.canConfigure;
+}
+export type R25Document={caseId:string;publicationId:string;revision:1;bytes:number;schoolName:string;schoolYearName:string;className:string;periodName:string;studentName:string;publishedAt:string;specimenOnly:true};
+export function parseDocuments(v:unknown):R25Document[]{
+ if(!Array.isArray(v)||v.length>500||!v.every(d=>obj(d)&&keys(d,"caseId,publicationId,revision,bytes,schoolName,schoolYearName,className,periodName,studentName,publishedAt,specimenOnly")&&isUuid(d.caseId)&&isUuid(d.publicationId)&&d.revision===1&&int(d.bytes,500,1048576)&&d.specimenOnly===true&&[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName].every(s=>label(s))&&timestamp(d.publishedAt)))throw Error("DOCUMENTS_INVALID");
+ const rows=v as R25Document[];
+ if(new Set(rows.map(d=>d.publicationId)).size!==rows.length||new Set(rows.map(d=>d.caseId)).size!==rows.length)throw Error("DOCUMENTS_INVALID");
+ return rows;
+}
+export type R25Proof={caseId:string;publicationId:string;revision:1;schoolId:string;schoolYearId:string;classId:string;periodId:string;sourceDigest:string;sha256:string;bytes:number;fingerprint:string;specimenOnly:true};
+export function parseProof(v:unknown,doc:R25Document):R25Proof{
+ if(!obj(v)||!keys(v,"caseId,publicationId,revision,schoolId,schoolYearId,classId,periodId,sourceDigest,sha256,bytes,fingerprint,specimenOnly")||v.caseId!==doc.caseId||v.publicationId!==doc.publicationId||v.revision!==1||v.bytes!==doc.bytes||v.specimenOnly!==true||![v.schoolId,v.schoolYearId,v.classId,v.periodId].every(isUuid)||![v.sourceDigest,v.sha256,v.fingerprint].every(isHash))throw Error("PROOF_INVALID");
+ return v as unknown as R25Proof;
+}
+export function sameProof(a:R25Proof,b:R25Proof){return (Object.keys(a) as (keyof R25Proof)[]).every(k=>a[k]===b[k]);}
+export function filterDocuments(rows:R25Document[],query:string){
+ const terms=query.trim().toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
+ return rows.filter(d=>{const text=[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName].join(" ").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");return terms.every(term=>text.includes(term));});
+}
+export const formatR25Date=(s:string)=>new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Abidjan"}).format(new Date(s));
