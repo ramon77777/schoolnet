@@ -8,6 +8,7 @@ on:
       - 'supabase/proposals/r25c2a_pending_publication_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2b1_final_publication_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2b2a_pedagogical_source_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2b2b_pedagogical_writers_CANDIDATE_ONLY.sql'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
       - '.github/workflows/schoolnet-v8-r25-config-ci.yml'
@@ -84,3 +85,31 @@ jobs:
           done
           docker exec "$id" pg_isready -U postgres
           SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-disposable.mjs
+  pedagogical-writers:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [simplified, advanced]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Real scoped writers on original physical constraints
+        shell: bash
+        env:
+          SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-writers-disposable.mjs
