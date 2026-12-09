@@ -43,11 +43,13 @@ jobs:
           set -euo pipefail
           id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
           trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
           for i in {1..60}; do
-            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          docker exec "$id" pg_isready -U postgres
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
           SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/configuration-disposable.mjs
           SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/binding-disposable.mjs
           SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/pending-disposable.mjs
@@ -68,11 +70,13 @@ jobs:
           set -euo pipefail
           id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
           trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
           for i in {1..60}; do
-            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          docker exec "$id" pg_isready -U postgres
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
           SCHOOLNET_R25_COMPAT_CONTAINER="$id" node tests/r25/coexistence-disposable.mjs
   live-pedagogical-source:
     runs-on: ubuntu-latest
@@ -90,11 +94,13 @@ jobs:
           set -euo pipefail
           id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
           trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
           for i in {1..60}; do
-            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          docker exec "$id" pg_isready -U postgres
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
           SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-disposable.mjs
   pedagogical-writers:
     strategy:
@@ -119,11 +125,13 @@ jobs:
           set -euo pipefail
           id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
           trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
           for i in {1..60}; do
-            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          docker exec "$id" pg_isready -U postgres
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
           SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-writers-disposable.mjs
   family-transport:
     runs-on: ubuntu-latest
