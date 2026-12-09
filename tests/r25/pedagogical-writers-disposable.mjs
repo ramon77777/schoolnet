@@ -133,3 +133,9 @@ assert.equal(exec("SELECT md5(pg_get_functiondef('schoolnet_private.s4g6a_scope(
 assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='schoolnet_private' AND p.proname LIKE 'r25_%' AND has_function_privilege(r,p.oid,'EXECUTE');"),"0");
 assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN unnest(ARRAY['schoolnet_private.school_bulletin_v2_policy_versions','schoolnet_private.school_bulletin_v2_snapshots','schoolnet_private.school_bulletin_v2_cases','schoolnet_private.school_bulletin_v2_events','schoolnet_private.school_bulletin_v2_subject_visa_events','schoolnet_private.school_bulletin_v2_council_events','schoolnet_private.school_student_identity_events']) t WHERE has_table_privilege(r,t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,t,'SELECT,INSERT,UPDATE,REFERENCES');"),"0");
 console.log("PASS R25 PHYSICAL WRITERS: "+mode+", exact original DDL, scoped policy/identity/subject/council, actual submission, immutable JSONB and approval, stale source denied, API dormant");
+
+// Opt-in integrated SQL recipe; the original writer assertions above stay unchanged.
+if(process.env.SCHOOLNET_R25_FULL_CIRCUIT==='true'){
+ const {testPublication}=await import('./scoped-publication-disposable.mjs');
+ testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig});
+}

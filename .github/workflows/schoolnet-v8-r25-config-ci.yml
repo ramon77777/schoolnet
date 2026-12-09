@@ -9,6 +9,7 @@ on:
       - 'supabase/proposals/r25c2b1_final_publication_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2b2a_pedagogical_source_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2b2b_pedagogical_writers_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2b2c_scoped_pdf_publication_CANDIDATE_ONLY.sql'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
       - '.github/workflows/schoolnet-v8-r25-config-ci.yml'
@@ -103,6 +104,7 @@ jobs:
         shell: bash
         env:
           SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
+          SCHOOLNET_R25_FULL_CIRCUIT: 'true'
         run: |
           set -euo pipefail
           id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
