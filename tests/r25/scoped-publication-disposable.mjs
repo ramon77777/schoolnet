@@ -1,10 +1,11 @@
 // SQL integration only: exact historical PDF/publication DDL; real scope,
- // source and byte checks. Object metadata and bytes are synthetic fixtures,
- // not the rendered bulletin or real Storage/Edge transport.
+ // source and real rendered bytes. Disconnected Storage metadata is synthetic;
+ // real Storage/Edge jobs use the exact rendered PDF through the same contract.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disposable.mjs";
 import {testOperatorCommand} from "./operator-command-disposable.mjs";
+import {renderQaBulletin} from "./professional-pdf-qa.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -16,18 +17,19 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  for(const name of ["r25c1_publication_binding","r25c2a_pending_publication","r25c2b1_final_publication","r25c2b2c_scoped_pdf_publication"])exec(read("supabase/proposals/"+name+"_CANDIDATE_ONLY.sql"));
  assert.equal(exec("SELECT count(*) FROM pg_proc f JOIN pg_namespace s ON s.oid=f.pronamespace CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE s.nspname='schoolnet_private' AND f.proname LIKE 'r25_%' AND has_function_privilege(r,f.oid,'EXECUTE');"),"0");
  for(const t of [a,v,b,e,w,p,rr,z]){assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+t+"'::regclass;"),"t");assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES');"),"0");}
- const content="convert_to('%PDF-1.4'||repeat('X',987)||'%%EOF','UTF8')",wrong="convert_to('%PDF-1.4'||repeat('Y',987)||'%%EOF','UTF8')";
- const sha=exec("SELECT encode(sha256("+content+"),'hex')");
+ const rendered=renderQaBulletin({exec,owner,cid,ready,mode,verify}),byteLength=rendered.bytes.length;
+ const content="decode('"+rendered.bytes.toString("hex")+"','hex')",wrong="decode('"+rendered.wrong.toString("hex")+"','hex')";
+ const sha=exec("SELECT encode(sha256("+content+"),'hex')");assert.equal(sha,rendered.sha256);
  const path=exec("SELECT schoolnet_private.r25_pdf_path(c,"+lit(ready.digest)+","+lit(sha)+") FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.id="+cid);
- assert.match(path,/^r25\//);assert.equal(exec("SELECT octet_length("+content+")"),"1000");
+ assert.match(path,/^r25\//);assert.equal(exec("SELECT octet_length("+content+")"),String(byteLength));
  const fakefp="a".repeat(64);
  const write=(action,fp=fakefp,body=content)=>"SELECT schoolnet_private.r25_pdf_write("+cid+",3,"+lit(action)+","+lit(sha)+","+lit(fp)+","+body+")";
  exec(owner(6,write("register")),/R25_PED_WRITE_DENIED/);
  exec(asRole(7,write("register")),/42501/);
  exec(owner(7,write("register",fakefp,wrong)),/R25_PDF_INVALID/);
  exec(owner(7,write("register")),/R25_PDF_PRIVATE_OBJECT/);
- exec("INSERT INTO storage.objects(bucket_id,name,version,updated_at,metadata,is_delete_marker) VALUES('schoolnet-v2-pilot-private-pdf',"+lit(path)+",'qa-v1',clock_timestamp(),'{\"size\":1000,\"mimetype\":\"application/pdf\"}',false);");
- const fp=exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+",1000)");
+ exec("INSERT INTO storage.objects(bucket_id,name,version,updated_at,metadata,is_delete_marker) VALUES('schoolnet-v2-pilot-private-pdf',"+lit(path)+",'qa-v1',clock_timestamp(),'{\"size\":"+byteLength+",\"mimetype\":\"application/pdf\"}',false);");
+ const fp=exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+","+byteLength+")");
  exec(owner(7,write("register")),/R25_PDF_OBJECT_CHANGED/);
  exec(owner(7,write("visa",fp)),/R25_PDF_MANIFEST_REQUIRED/);
  const manifest=JSON.parse(exec(owner(7,write("register",fp))));assert.equal(manifest.replayed,false);assert.equal(manifest.visaId,null);
@@ -97,5 +99,5 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  assert.equal(exec("SELECT count(*) FROM "+rr),"1");assert.equal(exec("SELECT count(*) FROM "+z),"1");
  assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_publication_events"),"0");
  for(const t of [a,v,e,rr,z])exec("DELETE FROM "+t,/S4D3K_IMMUTABLE|R25_CONFIG_IMMUTABLE/);
- console.log("PASS R25 REAL SQL PUBLICATION: "+mode+", real approved pedagogical source, private PDF manifest and visa writers, exact roster, bounded request and receipt, stale note denied, publish/withdraw, audited close, mode change, family proof checks, no API access. Storage/bytes fixtures only.");
+ console.log("PASS R25 REAL SQL PUBLICATION: "+mode+", real approved pedagogical source, private PDF manifest and visa writers, exact roster, bounded request and receipt, stale note denied, publish/withdraw, audited close, mode change, family proof checks, no API access. Real rendered bytes; disconnected metadata fixture.");
 }

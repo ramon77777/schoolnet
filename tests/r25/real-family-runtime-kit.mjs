@@ -13,16 +13,19 @@ const closed="schoolnet-r25-family-closed",local="schoolnet-r25-family-local-qa"
 const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const pins={
+ "tests/r25/family-access-disposable.mjs": "ef966c01344261a9eafef6008cf88f7428c222ea",
+ "tests/r25/professional-pdf-qa.mjs": "14d6daf929c0b41b0c702293a58d2bc595336a07",
+ "supabase/proposals/r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs": "fd80a40f973ca8181c928dce8fef6505eaa7195b",
  "supabase/proposals/r25-publication-edge/publication.mjs": "09b93f65e686ad443c3e1e8bfbfb0614e4b978ac",
  "supabase/proposals/r25-publication-edge/publicationIO.mjs": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
  "supabase/proposals/r25-publication-edge/index.ts": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
  "tests/r25/real-publication-runtime-checks.mjs": "d4586b8d79616d81524f47afe2e7e90511d0a204",
  "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
- "tests/r25/operator-api-disposable.mjs": "7de4746b301d264f37d7f6b6b831f320b7572e73",
- "tests/r25/operator-command-disposable.mjs": "437e65fe0471dd370a3af91c433f91e2caebac08",
+ "tests/r25/operator-api-disposable.mjs": "dde1f233022d85693ab3af64c078413416ce7929",
+ "tests/r25/operator-command-disposable.mjs": "fdd3849db9b86c18e9d975d6e57f9822fa93803a",
  "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
  "tests/r25/pedagogical-writers-disposable.mjs": "84a2ba4bc2304974e510a41af7427e069e27b4c3",
- "tests/r25/scoped-publication-disposable.mjs": "12417cf7c07544f85080aacc28d4bd2877f012e6",
+ "tests/r25/scoped-publication-disposable.mjs": "52558978911223ac91e9d2ba8eafe97c2bf55a46",
  "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",
  "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
@@ -135,13 +138,14 @@ export async function openLocalFixture(){
  assert.ok(bucket.ok,"Local private bucket creation failed: "+bucket.status);
  assert.equal(exec("SELECT public FROM storage.buckets WHERE id="+lit(BUCKET)),"f");
  // File bytes are a bounded fixture, not a professional rendered bulletin.
- const bytes=new TextEncoder().encode("%PDF-1.4"+"X".repeat(987)+"%%EOF");
- async function upload(path){
+ let bytes=null;
+ async function upload(path,rendered){
+  assert.equal(bytes,null,"Only one fixture upload");assert.ok(rendered instanceof Uint8Array&&rendered.length>=500&&rendered.length<=1048576);bytes=new Uint8Array(rendered);
   assert.match(path,/^r25\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/revision-1-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/);
   const url="/storage/v1/object/"+BUCKET+"/"+path;
   const res=await http(url,{method:"POST",headers:{...authHeaders(env.SERVICE_ROLE_KEY,env.SERVICE_ROLE_KEY),"Content-Type":"application/pdf","x-upsert":"false"},body:bytes});
   assert.ok(res.ok,"Actual Storage upload failed: "+res.status);await res.json();
-  assert.equal(exec("SELECT count(*) FROM storage.objects WHERE bucket_id="+lit(BUCKET)+" AND name="+lit(path)+" AND metadata->>'size'='1000' AND metadata->>'mimetype'='application/pdf'"),"1");
+  assert.equal(exec("SELECT count(*) FROM storage.objects WHERE bucket_id="+lit(BUCKET)+" AND name="+lit(path)+" AND metadata->>'size'="+lit(String(bytes.length))+" AND metadata->>'mimetype'='application/pdf'"),"1");
  }
  const rpc=async(n,name,body={})=>{
   const key=n==="service"?env.SERVICE_ROLE_KEY:env.ANON_KEY,token=n==="service"?key:n==="anon"?key:user(n).token;
@@ -190,5 +194,5 @@ export async function openLocalFixture(){
  assert.equal(denied.status,403);assert.equal(denied.headers.get("access-control-allow-origin"),null);
  for(const n of [null,"bad"])assert.equal((await callEdge(n,probe)).status,401);
  console.log("PASS genuine GoTrue accounts, local private Storage and real Edge Runtime; exact hosted bundle fails closed");
- return {exec,q,session,claims,user,upload,rpc,callEdge,assertPrivate,duringRead,bytes};
+ return {exec,q,session,claims,user,upload,rpc,callEdge,assertPrivate,duringRead,get bytes(){return bytes;}};
 }

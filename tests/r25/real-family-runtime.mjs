@@ -29,7 +29,7 @@ else if(process.argv[2]==="run"){
  const storageStart=helper.indexOf(' exec("CREATE SCHEMA storage;'),storageEnd=helper.indexOf(' exec(cut(pdf,',storageStart);
  assert.ok(storageStart>=0&&storageEnd>storageStart);helper=helper.slice(0,storageStart)+helper.slice(storageEnd);
  const uploadStart=helper.indexOf(' exec("INSERT INTO storage.objects('),uploadEnd=helper.indexOf(" const fp=exec(",uploadStart);
- assert.ok(uploadStart>=0&&uploadEnd>uploadStart);helper=helper.slice(0,uploadStart)+" await qa.upload(path);\n"+helper.slice(uploadEnd);
+ assert.ok(uploadStart>=0&&uploadEnd>uploadStart);helper=helper.slice(0,uploadStart)+" await qa.upload(path,rendered.bytes);\n"+helper.slice(uploadEnd);
  helper=once(helper,"SET version='changed'","SET version='00000000-0000-4000-8000-000000000077'");
  helper=once(helper,' const family=familyBefore({exec,',' const family=await familyBefore({qa,path,exec,');
  helper=once(helper,' const familyAfter=familyPublished(family,published);',' const familyAfter=await familyPublished(family,published);');
@@ -47,6 +47,6 @@ else if(process.argv[2]==="run"){
  try{
   for(const [path,content] of [[r,runner],[h,helper]]){writeFileSync(path,content,{flag:"wx"});written.push(path);}
   await import(pathToFileURL(r).href);
-  console.log("PASS R25 REAL SUPABASE FAMILY HTTP: "+process.env.SCHOOLNET_R25_PED_MODE+"; actual Auth/PostgREST/Storage/Edge, true pedagogical/publication chain; file fixture, no hosted data or access.");
+  console.log("PASS R25 REAL SUPABASE FAMILY HTTP: "+process.env.SCHOOLNET_R25_PED_MODE+"; actual Auth/PostgREST/Storage/Edge, true pedagogical/publication chain; actual rendered PDF, no hosted data or access.");
  }finally{for(const path of written.reverse())unlinkSync(path);}
 }else throw Error("Use stage or run");

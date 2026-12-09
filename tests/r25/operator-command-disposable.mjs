@@ -7,8 +7,9 @@ export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,b
  const controls="SELECT schoolnet_private.r25_operator_controls("+[school,cid,lit(bid)].join(",")+")";
  const control=who=>JSON.parse(exec(owner(who,controls)));
  const active=c=>Object.keys(c.capabilities).filter(k=>c.capabilities[k]);
+ const byteLength=Number(exec("SELECT octet_length("+content+")"));
  const ctl=control(7);
- assert.equal(ctl.mode,mode);assert.equal(ctl.status,"ready");assert.equal(ctl.sha256,sha);assert.equal(ctl.bytes,1000);
+ assert.equal(ctl.mode,mode);assert.equal(ctl.status,"ready");assert.equal(ctl.sha256,sha);assert.equal(ctl.bytes,byteLength);
  assert.equal(ctl.latestPendingId,null);assert.equal(ctl.publicationId,null);assert.equal(ctl.specimenOnly,true);
  assert.deepEqual(active(ctl),mode==="simplified"?["publish"]:[]);
  if(mode==="advanced"){assert.deepEqual(active(control(40)),["authorize"]);assert.deepEqual(active(control(41)),[]);}

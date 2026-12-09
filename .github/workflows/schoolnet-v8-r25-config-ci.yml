@@ -20,6 +20,7 @@ on:
       - 'supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25-publication-edge/**'
+      - 'supabase/proposals/r25-professional-pdf/**'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C3B2_RUNTIME_2026-12-09.md'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
@@ -117,6 +118,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install PDF inspection and raster tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          pdfinfo -v
       - name: Real scoped writers on original physical constraints
         shell: bash
         env:
@@ -134,6 +140,14 @@ jobs:
           done
           docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
           SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-writers-disposable.mjs
+      - name: Retain fictional PDF and raster previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r25-professional-sql-${{ matrix.mode }}
+          path: ${{ runner.temp }}/schoolnet-r25-pdf-preview/
+          if-no-files-found: ignore
+          retention-days: 7
   family-transport:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -163,6 +177,11 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
+      - name: Install PDF inspection and raster tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          pdfinfo -v
       - name: Stage pinned bundles in an isolated local project
         run: node tests/r25/real-family-runtime.mjs stage
       - name: Start dedicated local Supabase stack (Auth, PostgREST, Storage, Edge)
@@ -177,6 +196,14 @@ jobs:
           SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
           SCHOOLNET_R25_FULL_CIRCUIT: 'true'
         run: node tests/r25/real-family-runtime.mjs run
+      - name: Retain fictional PDF and raster previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r25-professional-http-${{ matrix.mode }}
+          path: ${{ runner.temp }}/schoolnet-r25-pdf-preview/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Stop only the dedicated local test stack
         if: always()
         shell: bash

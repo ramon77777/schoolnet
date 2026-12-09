@@ -11,6 +11,7 @@ export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha
  const worker=query=>"SET LOCAL ROLE service_role; SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',true); "+query+"; RESET ROLE;";
  const run=(who,query,denial)=>exec(setup+call(who,query)+"ROLLBACK;",denial);
  const service=(query,denial)=>exec(setup+worker(query)+"ROLLBACK;",denial);
+ const byteLength=Number(exec("SELECT octet_length("+content+")"));
  const list="SELECT "+pub+"operator_list("+school+",NULL,50)";
  const controls="SELECT "+pub+"operator_controls("+[school,cid,lit(bid)].join(",")+")";
  const args=[school,cid,lit(bid)],expected="NULL",key=q(80);
@@ -42,7 +43,7 @@ export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha
  const empty=()=>assert.deepEqual(JSON.parse(exec(count)),{pending:0,final:0,receipts:0,commands:0});
  if(mode==="simplified"){
   assert.deepEqual(JSON.parse(run(40,list)),[]);
-  const file=JSON.parse(run(7,proof()));assert.equal(file.sha256,sha);assert.equal(file.bytes,1000);assert.equal(file.specimenOnly,true);assert.equal(file.replayed,false);assert.equal(file.operationKey,key.slice(1,-1));assert.equal(Object.hasOwn(file,"objectPath"),false);
+  const file=JSON.parse(run(7,proof()));assert.equal(file.sha256,sha);assert.equal(file.bytes,byteLength);assert.equal(file.specimenOnly,true);assert.equal(file.replayed,false);assert.equal(file.operationKey,key.slice(1,-1));assert.equal(Object.hasOwn(file,"objectPath"),false);
   run(7,proof("publish",expected,key,2),/R25_OPERATOR_CHANGED/);
   run(7,proof("publish",q(99)),/R25_OPERATOR_CHANGED/);
   run(40,proof(),/R25_OPERATOR_DENIED/);
@@ -70,7 +71,7 @@ export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha
   const remember=(name,sql)=>"SELECT set_config('qa."+name+"',("+sql+"),true);";
   const aId="current_setting('qa.authorized')::uuid",rId="current_setting('qa.requested')::uuid";
   const flow=setup+call(40,auth)+remember("authorized",prev.slice(1,-1).replace("SELECT id ","SELECT id::text "))+call(41,transition("request",aId,q(81),lit(sha)))+remember("requested",reqId.slice(1,-1).replace("SELECT id ","SELECT id::text "));
-  const file=JSON.parse(exec(flow+call(7,proof("finalize",rId,q(82)))+"ROLLBACK;"));assert.equal(file.action,"finalize");assert.equal(file.bytes,1000);
+  const file=JSON.parse(exec(flow+call(7,proof("finalize",rId,q(82)))+"ROLLBACK;"));assert.equal(file.action,"finalize");assert.equal(file.bytes,byteLength);
   exec(flow+call(40,proof("finalize",rId,q(82)))+"ROLLBACK;",/R25_BINDING_ACTOR/);
   const result=JSON.parse(exec(flow+worker(invoke("finalize",rId,q(82)))+"ROLLBACK;"));assert.equal(result.action,"published");assert.equal(result.replayed,false);
   const tally=JSON.parse(exec(flow+worker(invoke("finalize",rId,q(82)))+count+"; ROLLBACK;"));assert.deepEqual(tally,{pending:2,final:1,receipts:1,commands:0});
