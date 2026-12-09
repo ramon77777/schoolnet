@@ -74,7 +74,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  if(mode==="advanced"){
   exec(owner(authz,withdraw),/R25_WITHDRAW_DENIED/);
   exec("UPDATE public.schoolnet_school_memberships SET revoked_at=clock_timestamp() WHERE school_id="+school+" AND user_id="+q(publisher));
-  exec(owner(publisher,withdraw),/R25_WITHDRAW_DENIED/);
+  exec(owner(publisher,withdraw),/42501: R25_BINDING_MEMBERSHIP/);
  }else exec(owner(40,withdraw),/R25_WITHDRAW_DENIED/);
  const who=mode==="advanced"?8:publisher;
  assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");
