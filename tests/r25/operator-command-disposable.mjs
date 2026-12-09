@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {testOperatorAPI} from "./operator-api-disposable.mjs";
 export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,bid,mode,sha,content,wrong}){
  const n="schoolnet_private.",pending=n+"school_bulletin_publication_pending_events",events=n+"school_bulletin_publication_final_events",receipts=n+"school_bulletin_publication_receipts",commands=n+"school_bulletin_r25_simplified_commands";
  exec(readFileSync("supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql","utf8"));
@@ -51,5 +52,6 @@ export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,b
   assert.deepEqual(resume,{pending:2,final:1,receipts:1,commands:1});empty();
  }
  console.log("PASS R25 OPERATOR COMMAND: "+mode+", nominated controls, dormant ACL, atomic simplified command, replay and rollback, advanced separation");
+ testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha,content,wrong,control});
  return {controls,control,active};
 }

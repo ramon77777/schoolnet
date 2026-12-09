@@ -18,6 +18,7 @@ on:
       - 'src/routes/router.tsx'
       - 'src/layouts/DashboardLayout.tsx'
       - 'supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C3B2_RUNTIME_2026-12-09.md'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'

@@ -12,6 +12,10 @@ const BUCKET="schoolnet-v2-pilot-private-pdf";
 const closed="schoolnet-r25-family-closed",local="schoolnet-r25-family-local-qa";
 const sourceDir="supabase/proposals/r25-family-edge";
 const pins={
+ "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
+ "tests/r25/operator-api-disposable.mjs": "7de4746b301d264f37d7f6b6b831f320b7572e73",
+ "tests/r25/operator-command-disposable.mjs": "437e65fe0471dd370a3af91c433f91e2caebac08",
+ "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
  "tests/r25/pedagogical-writers-disposable.mjs": "84a2ba4bc2304974e510a41af7427e069e27b4c3",
  "tests/r25/scoped-publication-disposable.mjs": "12417cf7c07544f85080aacc28d4bd2877f012e6",
  "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
