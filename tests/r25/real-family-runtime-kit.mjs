@@ -1,0 +1,180 @@
+// CI-only local Supabase/Edge fixture. No hosted URL or credentials can be used.
+import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import {readFileSync,writeFileSync,mkdirSync,realpathSync,existsSync} from "node:fs";
+import {join,resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {createHash,randomUUID,randomBytes} from "node:crypto";
+export const PROJECT="schoolnet_r25_family_runtime_ci";
+export const API="http://127.0.0.1:56621";
+export const ORIGIN="https://schoolnet-snowy.vercel.app";
+const BUCKET="schoolnet-v2-pilot-private-pdf";
+const closed="schoolnet-r25-family-closed",local="schoolnet-r25-family-local-qa";
+const sourceDir="supabase/proposals/r25-family-edge";
+const pins={
+ "tests/r25/pedagogical-writers-disposable.mjs": "84a2ba4bc2304974e510a41af7427e069e27b4c3",
+ "tests/r25/scoped-publication-disposable.mjs": "9cdbd39ad41544094b2694078b7a8d3edd96f30a",
+ "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
+ "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",
+ "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
+ "supabase/proposals/r25-family-edge/index.ts": "f677847ee04e2eabe849b41e79a8160859709495",
+ "supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql": "844fd8dc3ce6fe246e1a6375b602f967ab67c7f3",
+ "supabase/proposals/r25c3b1_family_api_CANDIDATE_ONLY.sql": "feecdba884d3529b8f1f65e528889201cb29e5f3"
+};
+export const lit=s=>"'"+String(s).replaceAll("'","''")+"'";
+export function root(){
+ assert.equal(process.env.CI,"true");
+ const parent=realpathSync(process.env.RUNNER_TEMP);
+ const path=join(parent,"schoolnet-r25-family-runtime-ci");
+ assert.equal(resolve(path),path);
+ return path;
+}
+export function pinned(path){
+ assert.ok(Object.hasOwn(pins,path),"Unpinned input "+path);
+ const raw=readFileSync(path);
+ assert.equal(createHash("sha1").update("blob "+raw.length+"\0").update(raw).digest("hex"),pins[path],"Review changed source: "+path);
+ return raw.toString("utf8");
+}
+export function once(s,from,to){
+ assert.equal(s.split(from).length,2,"Unexpected QA adaptation: "+from.slice(0,100));
+ return s.replace(from,()=>to);
+}
+function run(cmd,args,opts={}){
+ const p=spawnSync(cmd,args,{encoding:"utf8",timeout:60000,maxBuffer:8_000_000,...opts});
+ assert.equal(p.status,0,"Local command failed: "+cmd+" "+String(p.stderr??"").slice(0,1200));
+ return p.stdout.trim();
+}
+function config(){
+ return readFileSync("tests/s4c3c35-supabase-ci/supabase/config.toml","utf8")
+ .replace('project_id = "schoolnet_s4c3c35_full_auth_http_ci"','project_id = "'+PROJECT+'"')
+ .replace(/5542([1-4])/g,"5662$1")+"\n"+[closed,local].map(name=>"[functions."+name+"]\nenabled = true\nverify_jwt = true\nentrypoint = \"./functions/"+name+"/index.ts\"\n").join("\n");
+}
+const hostLine='export const EXPECTED_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";';
+function bundles(){
+ const core=pinned(sourceDir+"/familyDownload.mjs"),io=pinned(sourceDir+"/familyIO.mjs"),index=pinned(sourceDir+"/index.ts");
+ // ONLY the target and explicit enable flag differ in the local QA copy.
+ // Runtime URL must be local and the production-bound package remains exact.
+ const runtimeTarget='const runtimeUrl=Deno.env.get("SUPABASE_URL")?.replace(/\\/$/,"")??"";\nif(!/^http:\\/\\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(runtimeUrl))throw Error("LOCAL_QA_ONLY");\nexport const EXPECTED_PROJECT=runtimeUrl;';
+ const localIO=once(io,hostLine,runtimeTarget),localIndex=once(index,'enabled:Deno.env.get("SCHOOLNET_R25_FAMILY_ENABLED")','enabled:"true"');
+ const nodeIO=once(io,hostLine,"export const EXPECTED_PROJECT="+JSON.stringify(API)+";");
+ return {[closed]:{"familyDownload.mjs":core,"familyIO.mjs":io,"index.ts":index},[local]:{"familyDownload.mjs":core,"familyIO.mjs":localIO,"index.ts":localIndex},"node-local-qa":{"familyDownload.mjs":core,"familyIO.mjs":nodeIO}};
+}
+function bundleDir(name){return name==="node-local-qa"?join(root(),name):join(root(),"supabase","functions",name);}
+export function stage(){
+ assert.ok(!existsSync(root()),"Refuse reuse of an existing stack");
+ mkdirSync(join(root(),"supabase"),{recursive:true});
+ writeFileSync(join(root(),"supabase","config.toml"),config(),{flag:"wx"});
+ for(const [name,files] of Object.entries(bundles())){
+  mkdirSync(bundleDir(name),{recursive:true});
+  for(const [file,body] of Object.entries(files))writeFileSync(join(bundleDir(name),file),body,{flag:"wx"});
+  console.log(name+" bundle SHA-256 "+createHash("sha256").update(JSON.stringify(files)).digest("hex"));
+ }
+ console.log("PASS pinned exact candidate + explicit local-only variants, isolated temp project, verify_jwt=true");
+}
+function verifyStage(){
+ assert.equal(readFileSync(join(root(),"supabase","config.toml"),"utf8"),config());
+ for(const [name,files] of Object.entries(bundles()))for(const [file,body] of Object.entries(files))assert.equal(readFileSync(join(bundleDir(name),file),"utf8"),body);
+}
+export async function openLocalFixture(){
+ verifyStage();
+ const names=run("docker",["ps","--format","{{.Names}}"]).split(/\r?\n/);
+ const db="supabase_db_"+PROJECT,edge="supabase_edge_runtime_"+PROJECT;
+ for(const name of [db,edge,"supabase_auth_"+PROJECT,"supabase_rest_"+PROJECT,"supabase_storage_"+PROJECT])assert.ok(names.includes(name),"Missing dedicated local service "+name);
+ const env=Object.fromEntries(run("supabase",["status","-o","env"],{cwd:root()}).split(/\r?\n/).map(l=>l.match(/^([A-Z_]+)="?([^"]*)"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));
+ assert.equal(env.API_URL,API);assert.ok(env.ANON_KEY&&env.SERVICE_ROLE_KEY&&env.ANON_KEY!==env.SERVICE_ROLE_KEY);
+ const runtimeEnv=JSON.parse(run("docker",["inspect","--format","{{json .Config.Env}}",edge]));
+ const runtimeUrl=runtimeEnv.find(s=>s.startsWith("SUPABASE_URL="))?.slice("SUPABASE_URL=".length);
+ assert.match(runtimeUrl??"",/^http:\/\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\.0\.0\.1|localhost)(?::[0-9]+)?\/?$/);
+ const ips=Object.values(JSON.parse(run("docker",["inspect","--format","{{json .NetworkSettings.Networks}}",edge]))).map(n=>n.IPAddress).filter(Boolean);
+ assert.equal(ips.length,1);assert.match(ips[0],/^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})$/);
+ const direct="http://"+ips[0]+":8081";
+ function exec(sql,denial){
+  const p=spawnSync("docker",["exec","-i",db,"psql","-X","-qAt","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose"],{input:sql,encoding:"utf8",timeout:60000,maxBuffer:8_000_000});
+  if(denial){assert.notEqual(p.status,0,"Expected SQL denial");assert.match(p.stderr,denial);return;}
+  assert.equal(p.status,0,String(p.stderr??"").slice(0,2500));return p.stdout.trim().split("\n").at(-1);
+ }
+ assert.equal(exec("SELECT CASE WHEN to_regclass('public.profiles') IS NULL AND to_regnamespace('schoolnet_private') IS NULL AND (SELECT count(*) FROM auth.users)=0 THEN 'PRISTINE' ELSE 'NOT_PRISTINE' END;"),"PRISTINE");
+ assert.equal(exec("SELECT count(*) FROM storage.objects;"),"0");
+ const authHeaders=(token,key=env.ANON_KEY)=>({apikey:key,Authorization:"Bearer "+token});
+ const http=(path,opts={})=>fetch(API+path,{...opts,redirect:"error",signal:AbortSignal.timeout(30000)});
+ const jsonBody=body=>({body:JSON.stringify(body),"Content-Type":"application/json"});
+ const accounts=new Map();
+ for(const n of [5,6,7,8,9,40,41,62]){
+  const email="qa-"+randomUUID()+"@example.test",password=randomBytes(24).toString("hex");
+  const admin=await http("/auth/v1/admin/users",{method:"POST",headers:{...authHeaders(env.SERVICE_ROLE_KEY,env.SERVICE_ROLE_KEY),"Content-Type":"application/json"},body:JSON.stringify({email,password,email_confirm:true})});
+  assert.ok(admin.ok,"Local GoTrue account creation failed: "+admin.status);await admin.json();
+  const login=await http("/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:env.ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+  assert.ok(login.ok,"Local GoTrue login failed: "+login.status);
+  const data=await login.json(),token=data.access_token;
+  assert.equal(typeof token,"string");assert.equal(token.split(".").length,3);
+  const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
+  assert.equal(claims.role,"authenticated");assert.equal(claims.sub,data.user.id);
+  assert.match(claims.session_id??"",/^[a-f0-9-]{36}$/);
+  assert.equal(exec("SELECT count(*) FROM auth.sessions WHERE id="+lit(claims.session_id)+" AND user_id="+lit(claims.sub)),"1");
+  accounts.set(n,{token,claims});
+ }
+ const user=n=>{assert.ok(accounts.has(n));return accounts.get(n);};
+ const q=n=>lit(accounts.get(n)?.claims.sub??("a1000000-0000-4000-8000-"+String(n).padStart(12,"0")));
+ const session=n=>lit(user(n).claims.session_id);
+ const claims=n=>"SELECT set_config('request.jwt.claims',"+lit(JSON.stringify(user(n).claims))+",true);";
+ const bucket=await http("/storage/v1/bucket",{method:"POST",headers:{...authHeaders(env.SERVICE_ROLE_KEY,env.SERVICE_ROLE_KEY),"Content-Type":"application/json"},body:JSON.stringify({id:BUCKET,name:BUCKET,public:false,file_size_limit:1048576,allowed_mime_types:["application/pdf"]})});
+ assert.ok(bucket.ok,"Local private bucket creation failed: "+bucket.status);
+ assert.equal(exec("SELECT public FROM storage.buckets WHERE id="+lit(BUCKET)),"f");
+ // File bytes are a bounded fixture, not a professional rendered bulletin.
+ const bytes=new TextEncoder().encode("%PDF-1.4"+"X".repeat(987)+"%%EOF");
+ async function upload(path){
+  assert.match(path,/^r25\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/revision-1-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/);
+  const url="/storage/v1/object/"+BUCKET+"/"+path;
+  const res=await http(url,{method:"POST",headers:{...authHeaders(env.SERVICE_ROLE_KEY,env.SERVICE_ROLE_KEY),"Content-Type":"application/pdf","x-upsert":"false"},body:bytes});
+  assert.ok(res.ok,"Actual Storage upload failed: "+res.status);await res.json();
+  assert.equal(exec("SELECT count(*) FROM storage.objects WHERE bucket_id="+lit(BUCKET)+" AND name="+lit(path)+" AND metadata->>'size'='1000' AND metadata->>'mimetype'='application/pdf'"),"1");
+ }
+ const rpc=async(n,name,body={})=>{
+  const key=n==="service"?env.SERVICE_ROLE_KEY:env.ANON_KEY,token=n==="service"?key:n==="anon"?key:user(n).token;
+  const res=await http("/rest/v1/rpc/"+name,{method:"POST",headers:{...authHeaders(token,key),"Content-Type":"application/json","Content-Profile":"public","Accept-Profile":"public"},body:JSON.stringify(body)});
+  return {status:res.status,data:await res.json().catch(()=>null)};
+ };
+ const callEdge=(n,input,{name=local,origin=ORIGIN,raw=false,method="POST"}={})=>{
+  const url=raw?direct+"/"+name:API+"/functions/v1/"+name;
+  return fetch(url,{method,headers:{Origin:origin,apikey:env.ANON_KEY,...(n===null?{}:{Authorization:"Bearer "+(n==="bad"?"not-a-jwt":user(n).token)}),...(method==="POST"?{"Content-Type":"application/json"}:{})},...(method==="POST"?{body:JSON.stringify(input)}:{}),redirect:"error",signal:AbortSignal.timeout(90000)});
+ };
+ async function assertPrivate(n,path){
+  for(const route of ["authenticated","public"]){
+   const res=await http("/storage/v1/object/"+route+"/"+BUCKET+"/"+path,{headers:n==="anon"?authHeaders(env.ANON_KEY):authHeaders(user(n).token)});
+   assert.ok([400,401,403,404].includes(res.status),"Direct private Storage access must be denied: "+res.status);
+  }
+ }
+ const core=await import(pathToFileURL(join(bundleDir("node-local-qa"),"familyDownload.mjs")).href);
+ const adapter=await import(pathToFileURL(join(bundleDir("node-local-qa"),"familyIO.mjs")).href);
+ async function duringRead(n,input,change){
+  let reads=0;
+  const io=adapter.createFamilyIO({url:API,anon:env.ANON_KEY,service:env.SERVICE_ROLE_KEY,enabled:"true",fetchImpl:async(url,opts)=>{
+   assert.ok(url.startsWith(API+"/"),"Nonlocal request");
+   const res=await fetch(url,opts);
+   if(url.includes("/storage/v1/object/authenticated/")){
+    assert.equal(res.status,200);
+    const body=await res.arrayBuffer();
+    assert.equal(body.byteLength,bytes.length);assert.equal(++reads,1);
+    // Commit actual revocation/withdrawal after reading the private bytes,
+    // before the handler can perform its second user/proof validation.
+    change();
+    return new Response(body,{status:res.status,headers:res.headers});
+   }
+   return res;
+  }});
+  const response=await core.createFamilyDownloadHandler(io)(new Request(API+"/local-race",{method:"POST",headers:{Origin:ORIGIN,Authorization:"Bearer "+user(n).token,"Content-Type":"application/json"},body:JSON.stringify(input)}));
+  assert.equal(reads,1);assert.equal(response.status,403);assert.doesNotMatch(response.headers.get("content-type")??"",/application\/pdf/);
+  assert.deepEqual(await response.json(),{error:"BULLETIN_UNAVAILABLE"});
+ }
+ const probe={caseId:randomUUID(),publicationId:randomUUID()};
+ const exact=await callEdge(5,probe,{name:closed});
+ assert.equal(exact.status,403,"Exact production-bound candidate must fail closed locally");
+ assert.deepEqual(await exact.json(),{error:"BULLETIN_UNAVAILABLE"});
+ const preflight=await callEdge(5,probe,{raw:true,method:"OPTIONS"});
+ assert.equal(preflight.status,204);assert.equal(preflight.headers.get("access-control-allow-origin"),ORIGIN);
+ const denied=await callEdge(5,probe,{raw:true,origin:"https://untrusted.example"});
+ assert.equal(denied.status,403);assert.equal(denied.headers.get("access-control-allow-origin"),null);
+ for(const n of [null,"bad"])assert.equal((await callEdge(n,probe)).status,401);
+ console.log("PASS genuine GoTrue accounts, local private Storage and real Edge Runtime; exact hosted bundle fails closed");
+ return {exec,q,session,claims,user,upload,rpc,callEdge,assertPrivate,duringRead,bytes};
+}
