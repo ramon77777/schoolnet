@@ -16,7 +16,7 @@ const pins={
  "supabase/proposals/r25-publication-edge/publication.mjs": "09b93f65e686ad443c3e1e8bfbfb0614e4b978ac",
  "supabase/proposals/r25-publication-edge/publicationIO.mjs": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
  "supabase/proposals/r25-publication-edge/index.ts": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
- "tests/r25/real-publication-runtime-checks.mjs": "32856f26b882731e4b883024a1d9b783e292bc39",
+ "tests/r25/real-publication-runtime-checks.mjs": "d4586b8d79616d81524f47afe2e7e90511d0a204",
  "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
  "tests/r25/operator-api-disposable.mjs": "7de4746b301d264f37d7f6b6b831f320b7572e73",
  "tests/r25/operator-command-disposable.mjs": "437e65fe0471dd370a3af91c433f91e2caebac08",

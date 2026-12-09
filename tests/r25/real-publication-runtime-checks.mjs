@@ -44,7 +44,8 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
   }
   const first=await controls(7);assert.equal(first.status,"ready");assert.equal(first.mode,mode);
   deny(await qa.rpc(5,pub+"operator_list",query));deny(await qa.rpc("anon",pub+"operator_controls",params));deny(await qa.rpc("service",pub+"operator_controls",params));
-  const closed=await edge(7,input,{name:"schoolnet-r25-publication-closed"});assert.equal(closed.status,403);
+  // A syntactically valid probe must reach the exact bundle project guard.
+  const closed=await edge(7,{...input,action:"publish"},{name:"schoolnet-r25-publication-closed"});assert.equal(closed.status,403);
   assert.equal((await edge(7,input,{raw:true,method:"OPTIONS"})).status,204);
   assert.equal((await edge(7,input,{raw:true,origin:"https://untrusted.example"})).status,403);
   for(const who of [null,"bad"])assert.equal((await edge(who)).status,401);
