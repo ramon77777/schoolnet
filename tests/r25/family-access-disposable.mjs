@@ -43,14 +43,15 @@ export function familyPublished(x,published){
  exec(owner(9,check({...pp,bytes:999})),/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; DELETE FROM public.parent_links WHERE id="+link+"; "+claims(9)+check()+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; DELETE FROM public.parent_links WHERE id="+link+"; INSERT INTO public.parent_links VALUES("+q(63)+","+parent+","+student+"); "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
- exec("BEGIN; UPDATE public.schoolnet_schools SET status='inactive' WHERE id="+school+"; "+claims(5)+check()+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
- exec("BEGIN; UPDATE public.schoolnet_school_student_class_assignments SET revoked_at=clock_timestamp() WHERE student_id="+student+"; "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
+ exec("BEGIN; UPDATE public.schoolnet_schools SET status='suspended' WHERE id="+school+"; "+claims(5)+check()+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
+ exec("BEGIN; UPDATE public.schoolnet_school_student_class_assignments SET status='revoked',revoked_at=clock_timestamp() WHERE student_id="+student+"; "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; UPDATE auth.users SET banned_until=clock_timestamp()+interval '1 hour' WHERE id="+student+"; "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; DELETE FROM auth.sessions WHERE id="+session(9)+"; "+claims(9)+query+"; ROLLBACK;",/S4G6B25_SESSION_DENIED/);
  exec("BEGIN; UPDATE auth.users SET is_anonymous=true WHERE id="+parent+"; "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; UPDATE auth.users SET raw_app_meta_data='{\"schoolnet_no_email_student\":true}' WHERE id="+student+"; "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  // The enabled no-email account is allowed, but suspended/disabled is not.
  exec("BEGIN; UPDATE auth.users SET raw_app_meta_data='{\"schoolnet_no_email_student\":true}' WHERE id="+student+"; INSERT INTO public.schoolnet_student_no_email_requests VALUES("+student+",'enabled',now()); "+claims(9)+query+"; ROLLBACK;");
+ exec("BEGIN; UPDATE auth.users SET raw_app_meta_data='{\"schoolnet_no_email_student\":true}' WHERE id="+student+"; INSERT INTO public.schoolnet_student_no_email_requests VALUES("+student+",'revoked',now()); "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; UPDATE storage.objects SET version='tampered'; "+claims(5)+check()+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; UPDATE storage.buckets SET public=true; "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  const revoke="SELECT schoolnet_private.r25_family_revoke("+school+","+lit(pg)+",'QA family revocation')";
