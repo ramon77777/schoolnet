@@ -8,6 +8,7 @@ on:
       - 'supabase/proposals/r25c2a_pending_publication_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2b1_final_publication_CANDIDATE_ONLY.sql'
       - 'tests/r25/**'
+      - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
       - '.github/workflows/schoolnet-v8-r25-config-ci.yml'
   workflow_dispatch:
 permissions:
@@ -38,3 +39,25 @@ jobs:
           SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/binding-disposable.mjs
           SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/pending-disposable.mjs
           SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/final-disposable.mjs
+  legacy-coexistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test old R2 lifecycle and exact constraints alongside dormant R2.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          SCHOOLNET_R25_COMPAT_CONTAINER="$id" node tests/r25/coexistence-disposable.mjs
