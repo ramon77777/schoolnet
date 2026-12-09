@@ -8,6 +8,10 @@ export function familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,
  exec(readFileSync("tests/s4g6c3/family-download-fixtures.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql","utf8"));
  installFamilyAPI(exec);
+ // Scoped planner settings must be present; no security or timeout settings
+ // changed. The list must materialize the proof once per eligible record.
+ assert.equal(exec("SELECT (ARRAY['join_collapse_limit=1','from_collapse_limit=1','jit=off']::text[] <@ proconfig) FROM pg_proc WHERE oid='schoolnet_private.r25_family_manifest(uuid,uuid)'::regprocedure;"),"t");
+ assert.equal(exec("SELECT position('WITH manifests AS MATERIALIZED' in pg_get_functiondef('schoolnet_private.r25_family_list()'::regprocedure))>0;"),"t");
  for(const t of [g,z]){assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+t+"'::regclass;"),"t");assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES');"),"0");}
  assert.equal(exec("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE n.nspname='schoolnet_private' AND p.proname LIKE 'r25_family_%' AND has_function_privilege(r,p.oid,'EXECUTE');"),"0");
  const link=q(60),otherLink=q(61),parent=q(9),student=q(5),other=q(62),grant=(person,role,l="NULL",days=7)=>"SELECT schoolnet_private.r25_family_grant("+[school,lit(bid),person,lit(role),l,days,"'QA family pilot access'"].join(",")+")";

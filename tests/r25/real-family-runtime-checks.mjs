@@ -16,15 +16,15 @@ function acl(exec,open){
 const deny=r=>assert.ok([400,401,403,404,409,422].includes(r.status),"Unexpected HTTP denial status "+r.status);
 async function pdfDenied(r){deny(r);assert.doesNotMatch(r.headers.get("content-type")??"",/application\/pdf/);}
 async function list(x,who){
- const r=await x.qa.rpc(who,listName);assert.equal(r.status,200,"Family list HTTP "+r.status+" "+String(r.data?.code??"")+" "+String(r.data?.message??""));assert.ok(Array.isArray(r.data));return r.data;
+ const started=performance.now();const r=await x.qa.rpc(who,listName);const elapsed=Math.round(performance.now()-started);assert.equal(r.status,200,"Family list HTTP "+r.status+" "+String(r.data?.code??"")+" "+String(r.data?.message??""));assert.ok(Array.isArray(r.data));assert.ok(elapsed<7000,"Family list must complete below the API statement budget: "+elapsed+"ms");console.log("QA family list "+elapsed+"ms, "+r.data.length+" item(s)");return r.data;
 }
 async function withAPI(x,body){
  acl(x.exec,true);
  try{
   // PostgREST schema-cache reload is asynchronous; retry only stale schema.
   for(let i=0;i<30;i++){
-   const r=await x.qa.rpc(5,listName);
-   if(r.status===200)break;
+   const started=performance.now();const r=await x.qa.rpc(5,listName);
+   if(r.status===200){const elapsed=Math.round(performance.now()-started);assert.ok(elapsed<7000,"First family list exceeds API latency budget: "+elapsed+"ms");console.log("QA first family list "+elapsed+"ms, "+r.data.length+" item(s)");break;}
    assert.ok(r.data?.code==="PGRST202"||r.status===404,"Unexpected local API status "+r.status+" "+String(r.data?.message??""));
    assert.ok(i<29,"PostgREST schema reload did not complete");
    await new Promise(r=>setTimeout(r,500));
@@ -38,6 +38,7 @@ export async function familyBefore(x){
  exec(once(fixture,"ALTER TABLE auth.users ADD COLUMN raw_app_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb;\n",""));
  exec(readFileSync("supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql","utf8"));
  installFamilyAPI(exec);
+ assert.equal(exec("SELECT (ARRAY['join_collapse_limit=1','from_collapse_limit=1','jit=off']::text[] <@ proconfig) FROM pg_proc WHERE oid='schoolnet_private.r25_family_manifest(uuid,uuid)'::regprocedure;"),"t");
  exec("INSERT INTO public.profiles(id,role,full_name) VALUES("+q(62)+",'parent','QA unrelated parent'); INSERT INTO public.parent_links VALUES("+q(60)+","+q(9)+","+q(5)+");");
  const grant=(who,role,link)=>"SELECT schoolnet_private.r25_family_grant("+[school,lit(bid),q(who),lit(role),link,7,"'QA HTTP family grant'"].join(",")+")";
  const pg=exec(owner(8,grant(9,"parent",q(60)))),sg=exec(owner(8,grant(5,"student","NULL")));
@@ -62,7 +63,7 @@ export async function familyPublished(x,published){
   for(const who of [5,9]){
    const items=await list(x,who);assert.equal(items.length,1);assert.equal(items[0].publicationId,input.publicationId);
    for(const field of ["sha256","fingerprint","objectPath","schoolId","sourceDigest"])assert.equal(Object.hasOwn(items[0],field),false);
-   const p=await qa.rpc(who,proofName,body);assert.equal(p.status,200);assert.equal(p.data.sha256,x.sha);assert.equal(p.data.bytes,qa.bytes.length);
+   const started=performance.now();const p=await qa.rpc(who,proofName,body);const elapsed=Math.round(performance.now()-started);assert.equal(p.status,200,"Family proof HTTP "+p.status+" "+String(p.data?.message??""));assert.ok(elapsed<7000,"Family proof exceeds API latency budget: "+elapsed+"ms");console.log("QA family proof "+elapsed+"ms");assert.equal(p.data.sha256,x.sha);assert.equal(p.data.bytes,qa.bytes.length);
    if(proof)assert.deepEqual(p.data,proof);proof=p.data;
    const r=await qa.callEdge(who,input);
    assert.equal(r.status,200,"Actual local Edge download "+r.status);assert.match(r.headers.get("content-type")??"",/^application\/pdf/);
@@ -70,6 +71,11 @@ export async function familyPublished(x,published){
    assert.equal(r.headers.get("x-content-type-options"),"nosniff");assert.deepEqual(new Uint8Array(await r.arrayBuffer()),qa.bytes);
    await qa.assertPrivate(who,x.path);
   }
+  // After the first actual HTTP successes, record a server-side timing with
+  // the same authenticated context; do not warm the plan before the HTTP test.
+  const plan=exec("BEGIN; SET LOCAL ROLE authenticated; "+x.claims(5)+"EXPLAIN (ANALYZE,BUFFERS,SETTINGS) SELECT public.schoolnet_bulletin_r25_family_download_proof("+x.cid+","+x.lit(published.eventId)+"); ROLLBACK;");
+  assert.match(plan,/^Execution Time: [0-9.]+ ms$/);
+  console.log("QA family proof SQL "+plan);
   for(const who of [6,7,8,40,41,62]){
    deny(await qa.rpc(who,proofName,body));
    await pdfDenied(await qa.callEdge(who,input));

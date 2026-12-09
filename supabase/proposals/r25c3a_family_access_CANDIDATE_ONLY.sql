@@ -115,8 +115,12 @@ REVOKE ALL ON FUNCTION schoolnet_private.r25_family_revoke(uuid,uuid,text) FROM 
 -- dependence on a teacher's continuing appointment after publication.
 -- Expiration/closure of the bounded specimen, suspension, withdrawal, removal
 -- of recipient rights or link and changed storage all fail closed.
+-- The point lookup joins 17 relations by immutable IDs. Preserve explicit
+-- join order starting at the requested case; prevent expensive planner search
+-- and JIT compilation for this small, security-sensitive read. Function-local
+-- settings only: do not raise statement_timeout or change database defaults.
 CREATE FUNCTION schoolnet_private.r25_family_manifest(p_case uuid,p_publication uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' AS $f$
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog SET timezone='UTC' SET join_collapse_limit=1 SET from_collapse_limit=1 SET jit=off AS $f$
  SELECT jsonb_build_object('caseId',c.id,'publicationId',e.id,'revision',b.document_revision,
  'schoolId',c.school_id,'schoolYearId',c.school_year_id,'classId',c.class_id,'periodId',c.period_id,
  'sourceDigest',p.source_digest,'sha256',p.pdf_sha256,'bytes',p.bytes,'fingerprint',p.object_fingerprint,
@@ -174,8 +178,19 @@ BEGIN
  IF current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN RAISE EXCEPTION 'R25_CONFIG_ISOLATION' USING ERRCODE='PT409';END IF;
  PERFORM schoolnet_private.s4g6b25_session(false);
  IF NOT EXISTS(SELECT 1 FROM public.profiles p JOIN auth.users u ON u.id=p.id WHERE p.id=who AND p.role::text IN ('parent','student') AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<clock_timestamp()) AND NOT coalesce(u.is_anonymous,false) AND u.email_confirmed_at IS NOT NULL) THEN RAISE EXCEPTION 'R25_FAMILY_UNAVAILABLE' USING ERRCODE='42501';END IF;
- SELECT coalesce(jsonb_agg(x.j ORDER BY x.j->>'publishedAt' DESC,x.j->>'caseId'),'[]'::jsonb) INTO result
- FROM (SELECT schoolnet_private.r25_family_manifest(b.case_id,e.id) AS j FROM schoolnet_private.school_bulletin_r25_family_grants g JOIN schoolnet_private.school_bulletin_publication_bindings b ON b.id=g.binding_id JOIN schoolnet_private.school_bulletin_publication_final_events e ON e.binding_id=b.id AND e.action='published' WHERE g.recipient_id=who AND g.valid_until>statement_timestamp() AND NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_r25_family_revocations z WHERE z.grant_id=g.id)) x WHERE x.j IS NOT NULL;
+ -- A materialized result prevents expansion of the expensive manifest call
+ -- into the NULL filter, aggregate sort keys and aggregate argument. Exactly
+ -- the same caller-specific candidates and predicates; one proof per row.
+ WITH manifests AS MATERIALIZED (
+  SELECT schoolnet_private.r25_family_manifest(b.case_id,e.id) AS j
+  FROM schoolnet_private.school_bulletin_r25_family_grants g
+  JOIN schoolnet_private.school_bulletin_publication_bindings b ON b.id=g.binding_id
+  JOIN schoolnet_private.school_bulletin_publication_final_events e ON e.binding_id=b.id AND e.action='published'
+  WHERE g.recipient_id=who AND g.valid_until>statement_timestamp()
+  AND NOT EXISTS(SELECT 1 FROM schoolnet_private.school_bulletin_r25_family_revocations z WHERE z.grant_id=g.id)
+ )
+ SELECT coalesce(jsonb_agg(j ORDER BY j->>'publishedAt' DESC,j->>'caseId'),'[]'::jsonb) INTO result
+ FROM manifests WHERE j IS NOT NULL;
  PERFORM schoolnet_private.s4g6b25_session(false);
  -- Family screen only needs safe labels and document reference, not digests or scope identifiers.
  RETURN coalesce((SELECT jsonb_agg(j-ARRAY['schoolId','schoolYearId','classId','periodId','sourceDigest','sha256','fingerprint'] ORDER BY j->>'publishedAt' DESC,j->>'caseId') FROM jsonb_array_elements(result) j),'[]'::jsonb);

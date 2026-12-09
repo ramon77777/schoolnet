@@ -18,7 +18,7 @@ const pins={
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",
  "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
  "supabase/proposals/r25-family-edge/index.ts": "f677847ee04e2eabe849b41e79a8160859709495",
- "supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql": "844fd8dc3ce6fe246e1a6375b602f967ab67c7f3",
+ "supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql": "9ba187f980fed78ff31ea441d08c907a0758c221",
  "supabase/proposals/r25c3b1_family_api_CANDIDATE_ONLY.sql": "feecdba884d3529b8f1f65e528889201cb29e5f3"
 };
 export const lit=s=>"'"+String(s).replaceAll("'","''")+"'";
@@ -72,6 +72,7 @@ export function stage(){
  console.log("PASS pinned exact candidate + explicit local-only variants, isolated temp project, verify_jwt=true");
 }
 function verifyStage(){
+ for(const path of Object.keys(pins))pinned(path);
  assert.equal(readFileSync(join(root(),"supabase","config.toml"),"utf8"),config());
  for(const [name,files] of Object.entries(bundles()))for(const [file,body] of Object.entries(files))assert.equal(readFileSync(join(bundleDir(name),file),"utf8"),body);
 }
@@ -95,6 +96,8 @@ export async function openLocalFixture(){
  }
  assert.equal(exec("SELECT CASE WHEN to_regclass('public.profiles') IS NULL AND to_regnamespace('schoolnet_private') IS NULL AND (SELECT count(*) FROM auth.users)=0 THEN 'PRISTINE' ELSE 'NOT_PRISTINE' END;"),"PRISTINE");
  assert.equal(exec("SELECT count(*) FROM storage.objects;"),"0");
+ console.log("QA local planner settings "+exec("SELECT jsonb_object_agg(name,setting) FROM pg_settings WHERE name IN ('jit','join_collapse_limit','from_collapse_limit','statement_timeout','geqo_threshold');"));
+ console.log("QA local role timeouts "+exec("SELECT jsonb_object_agg(rolname,rolconfig) FROM pg_roles WHERE rolname IN ('anon','authenticated','authenticator');"));
  const authHeaders=(token,key=env.ANON_KEY)=>({apikey:key,Authorization:"Bearer "+token});
  const http=(path,opts={})=>fetch(API+path,{...opts,redirect:"error",signal:AbortSignal.timeout(30000)});
  const jsonBody=body=>({body:JSON.stringify(body),"Content-Type":"application/json"});
