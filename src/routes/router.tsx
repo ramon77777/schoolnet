@@ -409,6 +409,7 @@ export const router = createBrowserRouter([
                 element: <TeacherReportCards />,
               },
               { path: "teacher/bulletin-preparation", element: <TeacherBulletinPreparation /> },
+              { path: "teacher/r25-pedagogical", element: <R25PublicationGate role="teacher" pedagogical /> },
               {
                 path: "teacher/messages",
                 element: <MessagingPage />,
@@ -444,6 +445,7 @@ export const router = createBrowserRouter([
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
               { path: "school/r25-publication-settings", element: <R25PublicationGate role="school_admin" /> },
               { path: "school/r25-publication", element: <R25PublicationGate role="school_admin" operator /> },
+              { path: "school/r25-pedagogical", element: <R25PublicationGate role="school_admin" pedagogical /> },
                { path: "school/official-general-averages", element: <LocalSchoolOfficialGeneralAverages /> },
             ],
           },

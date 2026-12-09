@@ -1,3 +1,4 @@
+import {parsePedPage,parsePedDetail,pedCommand,parsePedMutation,samePedDetail,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "./r25PedagogicalModel";
 import {supabase} from "@/lib/supabaseClient";
 import {SCHOOLNET_R25_RELEASED} from "./r25PublicationRelease";
 import {R25_PROJECT,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,type R25Role,type R25Viewer,type R25Config,type R25Mode,type R25Document} from "./r25PublicationUiModel";
@@ -265,4 +266,37 @@ export function r25AdminError(cause:unknown){
  if(m==="ADMIN_LIST_LIMIT")return "La liste dépasse la limite de 500 éléments. Aucune sélection partielle n’est autorisée.";
  if(m==="ADMIN_INVALID"||m==="ADMIN_COMMAND_INVALID")return "Les références ou la décision ne correspondent pas au circuit attendu. Relisez les données.";
  return r25UiError(cause);
+}
+
+type PedViewerRole="teacher"|"school_admin";
+const pedRole=(viewer:R25Viewer):PedViewerRole=>{if(viewer.role!=="teacher"&&viewer.role!=="school_admin")throw Error("UNAVAILABLE");return viewer.role;};
+export async function readR25PedSchools(viewer:R25Viewer,signal:AbortSignal){
+ const role=pedRole(viewer),token=await session(viewer,role,signal);
+ const schools=parseSchools(await request(token,"/rest/v1/schoolnet_schools?select=id,code,name,status&status=eq.active&order=name.asc&limit=1000",null,signal));
+ const raw=await request(token,"/rest/v1/schoolnet_school_memberships?select=school_id,user_id,member_role,status,revoked_at&user_id=eq."+encodeURIComponent(viewer.id)+"&member_role=eq."+role+"&status=eq.active&revoked_at=is.null&limit=1000",null,signal);
+ if(!Array.isArray(raw)||raw.length>=1000||!raw.every(v=>v&&typeof v==="object"&&Object.keys(v).sort().join(",")==="member_role,revoked_at,school_id,status,user_id"&&isUuid(v.school_id)&&v.user_id===viewer.id&&v.member_role===role&&v.status==="active"&&v.revoked_at===null))throw Error("PED_INVALID");
+ const ids=new Set(raw.map(v=>v.school_id as string));
+ await verify(viewer,role,token,signal);return schools.filter(s=>ids.has(s.id));
+}
+const pedagogicalRpc=(token:string,name:string,body:Record<string,unknown>,signal:AbortSignal)=>rpc(token,"schoolnet_bulletin_r25_pedagogical_"+name,body,signal);
+export async function readR25PedPage(viewer:R25Viewer,schoolId:string,after:string|null,signal:AbortSignal){
+ if(!isUuid(schoolId)||(after!==null&&!isUuid(after)))throw Error("PED_INVALID");
+ const role=pedRole(viewer),token=await session(viewer,role,signal);
+ const rows=parsePedPage(await pedagogicalRpc(token,"list",{p_school:schoolId,p_after:after,p_limit:PED_PAGE_SIZE},signal),schoolId,role==="teacher"?"teacher":"approver",after);
+ await verify(viewer,role,token,signal);return rows;
+}
+const readPed=(token:string,entry:PedEntry,signal:AbortSignal)=>pedagogicalRpc(token,"read",{p_school:entry.schoolId,p_scope:entry.scopeId},signal).then(v=>parsePedDetail(v,entry));
+const requirePedEntry=(viewer:R25Viewer,entry:PedEntry)=>{const role=pedRole(viewer);if(entry.actorRole!==(role==="teacher"?"teacher":"approver"))throw Error("PED_INVALID");return role;};
+export async function readR25PedDetail(viewer:R25Viewer,entry:PedEntry,signal:AbortSignal){
+ const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
+ const result=await readPed(token,entry,signal);await verify(viewer,role,token,signal);return result;
+}
+export async function executeR25PedAction(viewer:R25Viewer,entry:PedEntry,current:PedDetail,action:PedAction,key:string,signal:AbortSignal){
+ const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
+ const fresh=await readPed(token,entry,signal);
+ if(!samePedDetail(current,fresh))throw Error("CONTROLS_CHANGED");
+ const command=pedCommand(fresh,action,key);
+ await verify(viewer,role,token,signal);
+ parsePedMutation(await pedagogicalRpc(token,command.endpoint,command.body,signal),fresh,action);
+ await verify(viewer,role,token,signal);
 }

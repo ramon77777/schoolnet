@@ -509,6 +509,7 @@ export default function DashboardLayout() {
             >
               📝 Appréciations
             </NavLink>
+            {canOpenR25Ui(user,"teacher")&&<NavLink className={navItem} to="/app/teacher/r25-pedagogical">📋 Préparation des bulletins R2.5 (test)</NavLink>}
 
             <NavLink
               className={navItem}
@@ -569,6 +570,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/school/grading-settings">📐 Périodes et coefficients</NavLink>
             {canOpenR25Ui(user,"school_admin")&&<NavLink className={navItem} to="/app/school/r25-publication-settings">⚙️ Mode de publication</NavLink>}
             {canOpenR25Ui(user,"school_admin")&&<NavLink className={navItem} to="/app/school/r25-publication">📄 Publication R2.5 (test)</NavLink>}
+            {canOpenR25Ui(user,"school_admin")&&<NavLink className={navItem} to="/app/school/r25-pedagogical">📋 Approbation pédagogique R2.5 (test)</NavLink>}
              <NavLink className={navItem} to="/app/school/official-general-averages">📊 Moyennes générales</NavLink>
           </>
         )}

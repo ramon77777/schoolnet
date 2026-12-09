@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {parsePedPage,parsePedDetail,pedCommand,parsePedMutation,samePedDetail} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
+import {allowedR25Viewer} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
+import {id,date,hash,entry,identityInput,councilDecision,rawDetail} from "./pedagogical-ui-fixture.mjs";
+const detail=(role,options)=>parsePedDetail(rawDetail(role,options),entry(role,options?.state??null));
+test("nominated list, exact scope, actor and bounded cursor",()=>{
+ const row=entry();
+ assert.equal(allowedR25Viewer({id:id(20),role:"teacher"},"teacher"),true);
+ assert.equal(allowedR25Viewer({id:id(20),role:"teacher",isDemo:true},"teacher"),false);
+ assert.deepEqual(parsePedPage([row],row.schoolId,"teacher",null),[row]);
+ for(const r of [{...row,schoolId:id(99)},{...row,actorRole:"approver"},{...row,caseVersion:2},{...row,email:"private"}])assert.throws(()=>parsePedPage([r],row.schoolId,"teacher",null));
+ assert.throws(()=>parsePedPage([row,row],row.schoolId,"teacher",null));assert.throws(()=>parsePedPage([row],row.schoolId,"teacher",row.scopeId));
+ assert.throws(()=>parsePedDetail({...rawDetail(),scopeId:id(99)},row));
+ assert.throws(()=>parsePedDetail({...rawDetail(),actorRole:"approver"},row));
+ assert.equal(detail("teacher").subjects[0].averageOn20,0);
+});
+test("pedagogical commands only use exact authorized server controls",()=>{
+ const teacher=detail("teacher"),approver=detail("approver"),key=id(99),visa={kind:"visa",subjectId:id(9),action:"signed"};
+ assert.deepEqual(pedCommand(teacher,visa,key),{endpoint:"subject_write",body:{p_school:id(1),p_scope:id(6),p_subject:id(9),p_action:"signed",p_digest:hash,p_previous:null}});
+ assert.throws(()=>pedCommand(teacher,{...visa,subjectId:id(90)},key));assert.throws(()=>pedCommand(approver,visa,key));
+ const identity={kind:"identity",data:{...identityInput,correctionReason:"Correction du registre"},photoAction:"keep",photoBase64:null};
+ assert.equal(pedCommand(approver,identity,key).body.p_expected,id(8));assert.throws(()=>pedCommand(teacher,identity,key));
+ assert.throws(()=>pedCommand(approver,{...identity,data:identityInput},key));assert.throws(()=>pedCommand(approver,{...identity,photoAction:"replace",photoBase64:null},key));
+ const proposal=rawDetail("teacher");proposal.council={...proposal.council,sourceState:"ready",expectedDigest:hash,canPropose:true};
+ const canPropose=parsePedDetail(proposal,entry());
+ assert.equal(pedCommand(canPropose,{kind:"council",action:"proposed",decision:councilDecision,reason:null},key).body.p_expected_digest,hash);
+ const pending=rawDetail("approver");pending.council={...pending.council,sourceState:"ready",state:"proposed",expectedDigest:hash,eventId:id(13),decision:councilDecision,canConfirm:true,canReturn:true,history:[{eventId:id(13),sequence:1,action:"proposed",actorName:"Professeur fictif",createdAt:date,reason:null}]};
+ const canConfirm=parsePedDetail(pending,entry("approver"));
+ assert.equal(pedCommand(canConfirm,{kind:"council",action:"confirmed",decision:null,reason:null},key).body.p_expected_event,id(13));
+ assert.equal(pedCommand(canConfirm,{kind:"council",action:"returned",decision:null,reason:"Revoir le conseil"},key).body.p_expected_digest,null);
+ assert.throws(()=>pedCommand(canConfirm,{kind:"council",action:"returned",decision:null,reason:"x"},key));
+});
+test("frozen projection, absent attendance, source changed, no post-submit editing",()=>{
+ const teacher=detail("teacher",{ready:true}),approved=detail("approver",{state:"approved"}),submitted=detail("approver",{state:"submitted"}),stale=detail("approver",{state:"submitted",stale:true});
+ assert.equal(teacher.preview.averageOn20,0);assert.equal(teacher.preview.attendance.present,null);
+ assert.equal(teacher.requiresAttendanceAck,true);
+ assert.throws(()=>pedCommand(teacher,{kind:"submit",ack:false},id(99)));
+ assert.equal(pedCommand(teacher,{kind:"submit",ack:true},id(99)).body.p_ack_unknown,true);
+ assert.equal(pedCommand(submitted,{kind:"approve"},id(99)).body.p_case,id(7));assert.throws(()=>pedCommand(stale,{kind:"approve"},id(99)));assert.throws(()=>pedCommand(approved,{kind:"approve"},id(99)));
+ assert.equal(stale.preview.officialName,submitted.preview.officialName);assert.equal(stale.sourceMatches,false);
+ assert.throws(()=>parsePedDetail({...rawDetail("approver",{state:"submitted",stale:true}),canApprove:true},entry("approver","submitted")));
+ assert.throws(()=>parsePedDetail({...rawDetail("teacher",{ready:true}),requiresAttendanceAck:false},entry()));
+ const bad=rawDetail("teacher",{state:"submitted"});bad.subjects[0].canRevoke=true;assert.throws(()=>parsePedDetail(bad,entry("teacher","submitted")));
+ assert.equal(samePedDetail(submitted,stale),false);
+});
+test("mutation response must identify the expected scope, event or case",()=>{
+ const teacher=detail("teacher"),a={kind:"visa",subjectId:id(9),action:"signed"};
+ const result={scopeId:id(6),subjectId:id(9),eventId:id(12),action:"signed",specimenOnly:true};
+ assert.doesNotThrow(()=>parsePedMutation(result,teacher,a));
+ assert.throws(()=>parsePedMutation({...result,scopeId:id(99)},teacher,a));
+ const submitted=detail("approver",{state:"submitted"}),accepted={scopeId:id(6),caseId:id(7),state:"approved",version:3,replayed:false,specimenOnly:true};
+ assert.doesNotThrow(()=>parsePedMutation(accepted,submitted,{kind:"approve"}));
+ assert.throws(()=>parsePedMutation({...accepted,caseId:id(99)},submitted,{kind:"approve"}));
+});
+test("dormant route, original JWT, reread before writing, explicit confirmation",()=>{
+ const read=p=>readFileSync(p,"utf8"),api=read("src/features/official-documents/lib/r25PublicationUiApi.ts"),gate=read("src/features/official-documents/pages/R25PublicationGate.tsx"),page=read("src/features/official-documents/pages/R25PedagogicalWorkspace.tsx"),routes=read("src/routes/router.tsx"),nav=read("src/layouts/DashboardLayout.tsx");
+ assert.match(routes,/path: "teacher\/r25-pedagogical", element: <R25PublicationGate role="teacher" pedagogical/);
+ assert.match(routes,/path: "school\/r25-pedagogical", element: <R25PublicationGate role="school_admin" pedagogical/);
+ assert.ok(nav.includes('canOpenR25Ui(user,"teacher")&&<NavLink className={navItem} to="/app/teacher/r25-pedagogical"'));
+ assert.match(gate,/!canOpenR25Ui\(user,role\)/);assert.match(api,/if\(!samePedDetail\(current,fresh\)\)/);assert.match(api,/await verify\(viewer,role,token,signal\)/);
+ assert.match(page,/disabled=\{disabled\|\|!confirmed\}/);assert.match(page,/running\.current/);assert.match(page,/c\.abort\(\)/);
+ assert.match(read("src/features/official-documents/lib/r25PublicationRelease.ts"),/SCHOOLNET_R25_RELEASED: boolean = false/);
+});

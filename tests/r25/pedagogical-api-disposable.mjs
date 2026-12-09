@@ -2,6 +2,7 @@
 // the real local Supabase runtime with original authenticated user JWTs.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {parsePedPage,parsePedDetail} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
 const spec={"list":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]},"read":{"sig":"uuid,uuid","params":["p_school","p_scope"]},"identity_write":{"sig":"uuid,uuid,uuid,jsonb,text,text","params":["p_school","p_scope","p_expected","p_data","p_photo_action","p_photo_base64"]},"subject_write":{"sig":"uuid,uuid,uuid,text,text,uuid","params":["p_school","p_scope","p_subject","p_action","p_digest","p_previous"]},"council_write":{"sig":"uuid,uuid,text,uuid,text,jsonb,text","params":["p_school","p_scope","p_action","p_expected_event","p_expected_digest","p_decision","p_reason"]},"submit":{"sig":"uuid,uuid,text,text,boolean","params":["p_school","p_scope","p_key","p_expected_digest","p_ack_unknown"]},"approve":{"sig":"uuid,uuid,uuid,integer,text,text","params":["p_school","p_scope","p_case","p_version","p_key","p_expected_digest"]}},prefix="schoolnet_bulletin_r25_pedagogical_",priv="schoolnet_private.r25_api_pedagogical_";
 const funcs=Object.entries(spec).flatMap(([name,v])=>["public."+prefix+name+"("+v.sig+")",priv+name+"("+v.sig+")"]);
 const grant=funcs.map(f=>"GRANT EXECUTE ON FUNCTION "+f+" TO authenticated;").join(" "),revoke=funcs.map(f=>"REVOKE EXECUTE ON FUNCTION "+f+" FROM authenticated;").join(" ");
@@ -17,9 +18,20 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
  const value=v=>v===null?"NULL":typeof v==="number"||typeof v==="boolean"?String(v):typeof v==="object"?lit(JSON.stringify(v))+"::jsonb":lit(v);
  const statement=(name,args)=>"SELECT public."+prefix+name+"("+spec[name].params.map(k=>{assert.ok(Object.hasOwn(args,k),k);return value(args[k]);}).join(",")+");";
  const asRole=(who,name,args)=>"BEGIN; SET LOCAL ROLE authenticated; "+claims(who)+statement(name,args)+" COMMIT;";
+ const entries=new Map();
  const call=async(who,name,args)=>{
-  if(qa){const result=await qa.rpc(who,prefix+name,args);assert.equal(result.status,200,"Pedagogical "+name+" HTTP "+result.status+" "+String(result.data?.code??""));return result.data;}
-  return JSON.parse(exec(asRole(who,name,args)));
+  let raw;
+  if(qa){const result=await qa.rpc(who,prefix+name,args);assert.equal(result.status,200,"Pedagogical "+name+" HTTP "+result.status+" "+String(result.data?.code??""));raw=result.data;}
+  else raw=JSON.parse(exec(asRole(who,name,args)));
+  if(name==="list"){
+   const parsed=parsePedPage(raw,args.p_school,who===6?"teacher":"approver",args.p_after);
+   for(const row of parsed)entries.set(who+"|"+row.scopeId,row);
+  }
+  if(name==="read"){
+   const entry=entries.get(who+"|"+args.p_scope);assert.ok(entry,"The frontend only reads a selected listed scope");
+   parsePedDetail(raw,entry);
+  }
+  return raw;
  };
  const reject=async(who,name,args,expected=/42501|PT409|22023/)=>{
   if(qa)denial(await qa.rpc(who,prefix+name,args));

@@ -2,7 +2,7 @@
 // UI role checks do not replace server authorization.
 export const R25_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";
 export const R25_ORIGIN="https://schoolnet-snowy.vercel.app";
-export type R25Role="admin"|"school_admin"|"parent"|"student";
+export type R25Role="admin"|"school_admin"|"parent"|"student"|"teacher";
 export type R25Viewer={id:string;role:string;isDemo?:boolean};
 export type R25Mode="simplified"|"advanced";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -19,7 +19,7 @@ export function r25UiEnabled(env:{released:boolean;prod:boolean;dev:boolean;orig
  return env.released===true&&env.prod===true&&!env.dev&&env.origin===R25_ORIGIN&&env.url.replace(/\/$/,"")===R25_PROJECT;
 }
 export function allowedR25Viewer(user:R25Viewer|null|undefined,role:R25Role){
- return !!user&&!user.isDemo&&user.role===role&&isUuid(user.id)&&["admin","school_admin","parent","student"].includes(role);
+ return !!user&&!user.isDemo&&user.role===role&&isUuid(user.id)&&["admin","school_admin","parent","student","teacher"].includes(role);
 }
 export const modeName=(mode:R25Mode|null)=>mode==="simplified"?"Mode simplifié":mode==="advanced"?"Mode avancé":"Non configuré";
 export type R25School={id:string;code:string;name:string;status:"active"};

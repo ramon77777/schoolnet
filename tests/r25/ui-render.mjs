@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {createServer} from "vite";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
+import {entry as pedEntry,rawDetail} from "./pedagogical-ui-fixture.mjs";
+import {parsePedDetail} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
 const server=await createServer({server:{middlewareMode:true,hmr:false},appType:"custom"});
 try{
  const {R25ModeCards,R25History,R25FamilyList}=await server.ssrLoadModule("/src/features/official-documents/components/R25PublicationViews.tsx");
@@ -42,6 +44,15 @@ try{
  const adminPicker=renderToStaticMarkup(createElement(R25AdminPick,{label:"Destinataire éligible",value:"",options:[{id:id(11),name:"Parent fictif"}],onChange:()=>{}}));assert.match(adminPicker,/Parent fictif/);assert.match(adminPicker,/Sélectionner/);
  const adminDecision=renderToStaticMarkup(createElement(R25AdminDecision,{title:"Retrait d’urgence",description:"Spécimen fictif",disabled:true,danger:true,onConfirm:()=>{}}));assert.match(adminDecision,/<button[^>]*disabled[^>]*>Retrait d’urgence<\/button>/);assert.doesNotMatch(adminDecision,/type="submit"/);
  console.log("PASS React SSR: administration explicit selection and disabled decision");
+ const {R25PedagogicalView}=await server.ssrLoadModule("/src/features/official-documents/components/R25PedagogicalViews.tsx");
+ const pedagogical=(role,options={})=>renderToStaticMarkup(createElement(R25PedagogicalView,{detail:parsePedDetail(rawDetail(role,options),pedEntry(role,options.state??null)),disabled:false,onStage:()=>{}}));
+ const teacher=pedagogical("teacher");assert.match(teacher,/>Viser la matière<\/button>/);assert.doesNotMatch(teacher,/>Vérifier et enregistrer l’identité<\/button>/);assert.doesNotMatch(teacher,/>Approuver le bulletin<\/button>/);
+ const approver=pedagogical("approver");assert.match(approver,/>Vérifier et enregistrer l’identité<\/button>/);assert.doesNotMatch(approver,/>Viser la matière<\/button>/);
+ const readyTeacher=pedagogical("teacher",{ready:true});assert.match(readyTeacher,/Assiduité indéterminée/);assert.match(readyTeacher,/<button[^>]*disabled[^>]*>Soumettre le bulletin<\/button>/);
+ const submitted=pedagogical("approver",{state:"submitted"});assert.match(submitted,/Projection figée du bulletin soumis/);assert.match(submitted,/>Approuver le bulletin<\/button>/);assert.doesNotMatch(submitted,/>Vérifier et enregistrer l’identité<\/button>/);
+ const stale=pedagogical("approver",{state:"submitted",stale:true});assert.match(stale,/L’approbation est bloquée/);assert.doesNotMatch(stale,/>Approuver le bulletin<\/button>/);
+ const accepted=pedagogical("approver",{state:"approved"});assert.match(accepted,/Bulletin approuvé/);assert.doesNotMatch(accepted,/>Approuver le bulletin<\/button>/);
+ console.log("PASS React SSR: pedagogical role separation, attendance acknowledgement, immutable projection, stale and approved cases");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}
