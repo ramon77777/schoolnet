@@ -71,7 +71,7 @@ test("adapter enforces fixed project and keys, no upsert; verified auth and serv
  const off=createPdfPreparationIO({url:EXPECTED_PROJECT,anon:"a",service:"s",enabled:"false",fetchImpl});await assert.rejects(off.verifyUser(token));assert.equal(calls.length,5);
 });
 
-test("R2 preparation uses only its exact revision and version; publication path remains closed",async()=>{
+test("R2 preparation uses the same exact revision path as the candidate publication transport",async()=>{
  const revised={...prepared,caseVersion:6},preview={...read,caseVersion:6};
  const {h,calls}=fixture({revision:2});
  const m=await h(req(revised));assert.equal(m.status,200);assert.equal((await m.json()).visaId,null);
@@ -81,7 +81,7 @@ test("R2 preparation uses only its exact revision and version; publication path 
  assert.equal(calls.filter(x=>x==="upload").length,1);
  assert.notEqual((await h(req(prepared))).status,200);
  const p2=preparationPathFor({...expected,documentRevision:2,sha256:sha});
- assert.ok(isR25PreparationPath(p2));assert.equal(isR25ObjectPath(p2),false);assert.notEqual(p2,pathFor({...expected,sha256:sha}));
+ assert.ok(isR25PreparationPath(p2));assert.equal(isR25ObjectPath(p2),true);assert.equal(p2,pathFor({...expected,documentRevision:2,sha256:sha}));assert.notEqual(p2,pathFor({...expected,sha256:sha}));
  for(const bad of [0,51,"2",2.5])assert.throws(()=>preparationPathFor({...expected,documentRevision:bad,sha256:sha}));
  assert.equal(isR25PreparationPath(p2.replace("revision-2","revision-02")),false);
 });

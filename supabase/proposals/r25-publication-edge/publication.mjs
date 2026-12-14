@@ -11,6 +11,7 @@ const isSHA=x=>typeof x==="string"&&SHA.test(x);
 const obj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const exact=(x,names)=>obj(x)&&Object.keys(x).sort().join(",")===names.split(",").sort().join(",");
 const version=x=>Number.isSafeInteger(x)&&x>=1&&x<=2147483647;
+const revision=x=>Number.isSafeInteger(x)&&x>=1&&x<=50;
 const isAction=x=>x==="publish"||x==="finalize";
 class Denied extends Error{constructor(status){super("PUBLICATION_UNAVAILABLE");this.status=status;}}
 function must(value,status=409){if(!value)throw new Denied(status);}
@@ -52,15 +53,20 @@ const proofKeys=inputKeys+",schoolYearId,classId,periodId,revision,sourceDigest,
 export function parseProof(raw,input){
  must(exact(raw,proofKeys),403);
  for(const k of inputKeys.split(","))must(raw[k]===input[k],409);
- must([raw.schoolYearId,raw.classId,raw.periodId].every(isUUID)&&raw.revision===1&&isSHA(raw.sourceDigest)&&isSHA(raw.fingerprint)&&Number.isSafeInteger(raw.bytes)&&raw.bytes>=500&&raw.bytes<=MAX&&raw.specimenOnly===true&&typeof raw.replayed==="boolean");
+ must([raw.schoolYearId,raw.classId,raw.periodId].every(isUUID)&&revision(raw.revision)&&input.caseVersion===3*raw.revision&&isSHA(raw.sourceDigest)&&isSHA(raw.fingerprint)&&Number.isSafeInteger(raw.bytes)&&raw.bytes>=500&&raw.bytes<=MAX&&raw.specimenOnly===true&&typeof raw.replayed==="boolean");
  must(input.action==="publish"||raw.replayed===false);
- return {...input,schoolYearId:raw.schoolYearId,classId:raw.classId,periodId:raw.periodId,revision:1,sourceDigest:raw.sourceDigest,fingerprint:raw.fingerprint,bytes:raw.bytes,replayed:raw.replayed,specimenOnly:true};
+ return {...input,schoolYearId:raw.schoolYearId,classId:raw.classId,periodId:raw.periodId,revision:raw.revision,sourceDigest:raw.sourceDigest,fingerprint:raw.fingerprint,bytes:raw.bytes,replayed:raw.replayed,specimenOnly:true};
 }
-export function pathFor(p){return ["r25",p.schoolId,p.schoolYearId,p.classId,p.periodId,p.caseId,"revision-1-"+p.sourceDigest+"-"+p.sha256+".pdf"].join("/");}
+export function pathFor(p){
+ const r=p.revision??p.documentRevision;
+ must(revision(r)&&(p.revision===undefined||p.documentRevision===undefined||p.revision===p.documentRevision));
+ const path=["r25",p.schoolId,p.schoolYearId,p.classId,p.periodId,p.caseId,"revision-"+r+"-"+p.sourceDigest+"-"+p.sha256+".pdf"].join("/");
+ must(isR25ObjectPath(path));return path;
+}
 export function isR25ObjectPath(path){
  if(typeof path!=="string"||path.length>400)return false;
  const parts=path.split("/");
- return parts.length===7&&parts[0]==="r25"&&parts.slice(1,6).every(isUUID)&&/^revision-1-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/.test(parts[6]);
+ return parts.length===7&&parts[0]==="r25"&&parts.slice(1,6).every(isUUID)&&/^revision-([1-9]|[1-4][0-9]|50)-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/.test(parts[6]);
 }
 export async function verifiedBytes(response,p){
  must(response instanceof Response&&response.status===200&&!response.redirected);

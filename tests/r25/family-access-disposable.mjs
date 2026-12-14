@@ -2,12 +2,13 @@
 // Auth and Storage, no actual HTTP response or PDF rendering.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {installFamilyAPI,apiBefore,apiPublished,apiRevoked,apiWithdrawn} from "./family-api-disposable.mjs";
+import {installRevisionFamilyAccess,installFamilyAPI,apiBefore,apiPublished,apiRevoked,apiWithdrawn} from "./family-api-disposable.mjs";
 import {testFamilyAdmin} from "./admin-lifecycle-disposable.mjs";
-export function familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp}){
+export function familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp,revision=1}){
  const n="schoolnet_private.",g=n+"school_bulletin_r25_family_grants",z=n+"school_bulletin_r25_family_revocations";
  exec(readFileSync("tests/s4g6c3/family-download-fixtures.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql","utf8"));
+ installRevisionFamilyAccess(exec);
  installFamilyAPI(exec);
  // Scoped planner settings must be present; no security or timeout settings
  // changed. The list must materialize the proof once per eligible record.
@@ -33,7 +34,7 @@ export function familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,
  exec(owner(7,list),/R25_FAMILY_UNAVAILABLE/);exec(asRole(5,list),/42501/);
  const proof=pub=>"SELECT schoolnet_private.r25_family_download_proof("+cid+","+lit(pub)+")";
  exec(owner(5,proof("a1000000-0000-4000-8000-000000000099")),/R25_FAMILY_UNAVAILABLE/);
- const ctx={exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp,pg,sg,link,parent,student,other,grant,get,proof,g,z};
+ const ctx={exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp,revision,pg,sg,link,parent,student,other,grant,get,proof,g,z};
  apiBefore(ctx);
  return ctx;
 }
@@ -42,9 +43,9 @@ export function familyPublished(x,published){
  const byteLength=Number(exec("SELECT octet_length("+content+")"));
  const query=proof(published.eventId);
  const pp=JSON.parse(exec(owner(9,query))),sp=JSON.parse(exec(owner(5,query)));
- assert.deepEqual(pp,sp);assert.equal(pp.sha256,sha);assert.equal(pp.fingerprint,fp);assert.equal(pp.bytes,byteLength);assert.equal(pp.specimenOnly,true);
+ assert.deepEqual(pp,sp);assert.equal(pp.revision,x.revision);assert.equal(pp.sha256,sha);assert.equal(pp.fingerprint,fp);assert.equal(pp.bytes,byteLength);assert.equal(pp.specimenOnly,true);
  assert.equal(Object.hasOwn(pp,"objectPath"),false);assert.equal(Object.hasOwn(pp,"studentName"),false);
- for(const n of [5,9]){const items=get(n);assert.equal(items.length,1);assert.equal(items[0].publicationId,published.eventId);assert.equal(items[0].bytes,byteLength);assert.ok(items[0].studentName);for(const k of ["sha256","sourceDigest","fingerprint","objectPath","schoolId"])assert.equal(Object.hasOwn(items[0],k),false);}
+ for(const n of [5,9]){const items=get(n);assert.equal(items.length,1);assert.equal(items[0].publicationId,published.eventId);assert.equal(items[0].revision,x.revision);assert.equal(items[0].bytes,byteLength);assert.ok(items[0].studentName);for(const k of ["sha256","sourceDigest","fingerprint","objectPath","schoolId"])assert.equal(Object.hasOwn(items[0],k),false);}
  for(const n of [6,7,8,40,41,62])exec(owner(n,query),/R25_FAMILY_UNAVAILABLE/);
  assert.deepEqual(get(62),[]);
  apiPublished(x,published,pp);
@@ -52,6 +53,7 @@ export function familyPublished(x,published){
  assert.deepEqual(JSON.parse(exec(owner(9,check()))),pp);
  exec(owner(9,check(pp,wrong)),/R25_FAMILY_UNAVAILABLE/);
  exec(owner(9,check({...pp,bytes:byteLength-1})),/R25_FAMILY_UNAVAILABLE/);
+ exec(owner(9,check({...pp,revision:x.revision===1?2:1})),/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; DELETE FROM public.parent_links WHERE id="+link+"; "+claims(9)+check()+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; DELETE FROM public.parent_links WHERE id="+link+"; INSERT INTO public.parent_links VALUES("+q(63)+","+parent+","+student+"); "+claims(9)+query+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);
  exec("BEGIN; UPDATE public.schoolnet_schools SET status='suspended' WHERE id="+school+"; "+claims(5)+check()+"; ROLLBACK;",/R25_FAMILY_UNAVAILABLE/);

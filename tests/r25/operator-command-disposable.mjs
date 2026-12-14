@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {testOperatorAPI} from "./operator-api-disposable.mjs";
-export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,bid,mode,sha,content,wrong}){
+export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,bid,mode,sha,content,wrong,revision=1}){
  const n="schoolnet_private.",pending=n+"school_bulletin_publication_pending_events",events=n+"school_bulletin_publication_final_events",receipts=n+"school_bulletin_publication_receipts",commands=n+"school_bulletin_r25_simplified_commands";
- exec(readFileSync("supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql","utf8"));
- exec(readFileSync("supabase/proposals/r25f2c2c3a_revision_publication_controls_CANDIDATE_ONLY.sql","utf8"));
+ // Installed once by installRevisionFamilyAccess before family grants.
  const controls="SELECT schoolnet_private.r25_operator_controls("+[school,cid,lit(bid)].join(",")+")";
  const control=who=>JSON.parse(exec(owner(who,controls)));
  const active=c=>Object.keys(c.capabilities).filter(k=>c.capabilities[k]);
  const byteLength=Number(exec("SELECT octet_length("+content+")"));
  const ctl=control(7);
- assert.equal(ctl.mode,mode);assert.equal(ctl.status,"ready");assert.equal(ctl.sha256,sha);assert.equal(ctl.bytes,byteLength);
+ assert.equal(ctl.revision,revision);assert.equal(ctl.caseVersion,3*revision);assert.equal(ctl.mode,mode);assert.equal(ctl.status,"ready");assert.equal(ctl.sha256,sha);assert.equal(ctl.bytes,byteLength);
  assert.equal(ctl.latestPendingId,null);assert.equal(ctl.publicationId,null);assert.equal(ctl.specimenOnly,true);
  assert.deepEqual(active(ctl),mode==="simplified"?["publish"]:[]);
  if(mode==="advanced"){assert.deepEqual(active(control(40)),["authorize"]);assert.deepEqual(active(control(41)),[]);}
@@ -54,6 +52,6 @@ export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,b
   assert.deepEqual(resume,{pending:2,final:1,receipts:1,commands:1});empty();
  }
  console.log("PASS R25 OPERATOR COMMAND: "+mode+", nominated controls, dormant ACL, atomic simplified command, replay and rollback, advanced separation");
- testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha,content,wrong,control});
+ testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha,content,wrong,control,revision});
  return {controls,control,active};
 }

@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const functions=["schoolnet_private.r25_family_api_list()","schoolnet_private.r25_family_api_proof(uuid,uuid)","public.schoolnet_bulletin_r25_family_list()","public.schoolnet_bulletin_r25_family_download_proof(uuid,uuid)"];
 const list="SELECT public.schoolnet_bulletin_r25_family_list()";
+// Install the original publication components before revised family access.
+export function installRevisionFamilyAccess(exec){
+ for(const path of ["supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql","supabase/proposals/r25f2c2c3a_revision_publication_controls_CANDIDATE_ONLY.sql","supabase/proposals/r25f2c2c3b_revision_operator_controls_CANDIDATE_ONLY.sql","supabase/proposals/r25f2c2c3b_revision_family_access_CANDIDATE_ONLY.sql"])exec(readFileSync(path,"utf8"));
+}
 export function installFamilyAPI(exec){
  exec(readFileSync("supabase/proposals/r25c3b1_family_api_CANDIDATE_ONLY.sql","utf8"));
  assertDormant(exec);

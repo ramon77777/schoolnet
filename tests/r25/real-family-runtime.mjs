@@ -31,7 +31,7 @@ else if(process.argv[2]==="run"){
  runner=once(runner,'const pol=exec(owner(8,activate));','const pol=scopeOpened.policyId;');
  runner=once(runner,'openPedagogicalRecipe({exec,claims,lit,q,school,registered})','openPedagogicalRecipe({qa,exec,claims,lit,q,school,registered})');
  helper=once(helper,'import {testCircuitAdmin} from "./admin-lifecycle-disposable.mjs";','import {testCircuitAdmin,openCircuitThroughHttp} from "./admin-lifecycle-disposable.mjs";');
- helper=once(helper,' const bid=exec(owner(8,bind(authz,publisher)));',' const circuitOpened=await openCircuitThroughHttp({qa,exec,q,school,cid,registered,mode});\n const bid=circuitOpened.bindingId;');
+ helper=once(helper,' const bid=exec(owner(8,bind(authz,publisher)));',' const circuitOpened=await openCircuitThroughHttp({qa,exec,q,school,cid,registered,mode,revision});\n const bid=circuitOpened.bindingId;');
  helper=once(helper,' exec(owner(8,window));',' // Window already committed atomically by the real admin HTTP command.');
  helper=once(helper,'import {familyBefore,familyPublished,familyWithdrawn} from "./family-access-disposable.mjs";','import {familyBefore,familyPublished,familyWithdrawn,beforeWithdrawal} from "./real-family-runtime-checks.mjs";');
  helper=once(helper,"export function testPublication({exec,","export async function testPublication({qa,exec,");
@@ -40,7 +40,7 @@ else if(process.argv[2]==="run"){
  // Keep all disconnected SQL tests intact. In the real runtime, replace the
  // fixture upload + owner/RPC preparation segment with actual Edge calls.
  helper=once(helper,'import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";','import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";\nimport {prepareThroughEdge} from "./real-pdf-preparation-checks.mjs";');
- const prepStart=helper.indexOf(' exec("INSERT INTO storage.objects('),prepEnd=helper.indexOf(' if(revision===2){\n  assert.equal(exec("SELECT count(*) FROM "+a+',prepStart);
+ const prepStart=helper.indexOf(' exec("INSERT INTO storage.objects('),prepEnd=helper.indexOf(' // Never permit a legacy artifact/visa',prepStart);
  assert.ok(prepStart>=0&&prepEnd>prepStart);
  helper=helper.slice(0,prepStart)+' const {manifest,visa,fp}=await prepareThroughEdge({qa,exec,lit,school,cid,rendered,path,revision});\n assert.equal(JSON.parse(exec(owner(7,write("register",fp)))).replayed,true);\n exec("BEGIN; UPDATE storage.objects SET version=\'00000000-0000-4000-8000-000000000077\'; "+claims(7)+write("visa",fp)+"; ROLLBACK;",/R25_PDF_OBJECT_CHANGED/);\n assert.equal(JSON.parse(exec(owner(7,write("visa",fp)))).replayed,true);\n'+helper.slice(prepEnd);
  helper=once(helper,' const family=familyBefore({exec,',' const family=await familyBefore({qa,path,exec,');
@@ -52,7 +52,7 @@ else if(process.argv[2]==="run"){
  helper=once(helper,'import {testOperatorCommand} from "./operator-command-disposable.mjs";','import {testOperatorCommand} from "./operator-command-disposable.mjs";\nimport {publishThroughEdge} from "./real-publication-runtime-checks.mjs";');
  const pubStart=helper.indexOf(' const authorized=JSON.parse(exec(owner(authz,op("authorize",null,50,sha))));'),pubEnd=helper.indexOf(' const familyAfter=await familyPublished(family,published);',pubStart);
  assert.ok(pubStart>=0&&pubEnd>pubStart);
- helper=helper.slice(0,pubStart)+' const {authorized,requested,published}=await publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha});\n const close="SELECT schoolnet_private.r25_close_ped_scope("+school+","+lit(registered)+",\'QA terminal closure\')";\n'+helper.slice(pubEnd);
+ helper=helper.slice(0,pubStart)+' const {authorized,requested,published}=await publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha,revision});\n const close="SELECT schoolnet_private.r25_close_ped_scope("+school+","+lit(registered)+",\'QA terminal closure\')";\n'+helper.slice(pubEnd);
  helper=once(helper,' exec(owner(7,finalize()),/R25_RECEIPT_DENIED|R25_FINAL_TERMINAL/);\n','');
  const root=dirname(fileURLToPath(import.meta.url)),r=join(root,".r25-real-writers-generated.mjs"),h=join(root,".r25-real-publication-generated.mjs");
  const written=[];

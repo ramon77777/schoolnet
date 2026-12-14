@@ -1,7 +1,7 @@
 // Real HTTP checks on the same pedagogical/publication fixture as SQL CI.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {installFamilyAPI} from "./family-api-disposable.mjs";
+import {installRevisionFamilyAccess,installFamilyAPI} from "./family-api-disposable.mjs";
 import {installAdmin,grantFamilyThroughHttp} from "./admin-lifecycle-disposable.mjs";
 import {once,ORIGIN} from "./real-family-runtime-kit.mjs";
 const n="schoolnet_private.",g=n+"school_bulletin_r25_family_grants",z=n+"school_bulletin_r25_family_revocations";
@@ -38,6 +38,7 @@ export async function familyBefore(x){
  const fixture=readFileSync("tests/s4g6c3/family-download-fixtures.sql","utf8");
  exec(once(fixture,"ALTER TABLE auth.users ADD COLUMN raw_app_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb;\n",""));
  exec(readFileSync("supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql","utf8"));
+ installRevisionFamilyAccess(exec);
  installFamilyAPI(exec);
  assert.equal(exec("SELECT (ARRAY['join_collapse_limit=1','from_collapse_limit=1','jit=off']::text[] <@ proconfig) FROM pg_proc WHERE oid='schoolnet_private.r25_family_manifest(uuid,uuid)'::regprocedure;"),"t");
  exec("INSERT INTO public.profiles(id,role,full_name) VALUES("+q(62)+",'parent','QA unrelated parent'); INSERT INTO public.parent_links VALUES("+q(60)+","+q(9)+","+q(5)+");");
@@ -62,13 +63,13 @@ export async function familyPublished(x,published){
  await withAPI(x,async()=>{
   let proof;
   for(const who of [5,9]){
-   const items=await list(x,who);assert.equal(items.length,1);assert.equal(items[0].publicationId,input.publicationId);
+   const items=await list(x,who);assert.equal(items.length,1);assert.equal(items[0].publicationId,input.publicationId);assert.equal(items[0].revision,x.revision);
    for(const field of ["sha256","fingerprint","objectPath","schoolId","sourceDigest"])assert.equal(Object.hasOwn(items[0],field),false);
-   const started=performance.now();const p=await qa.rpc(who,proofName,body);const elapsed=Math.round(performance.now()-started);assert.equal(p.status,200,"Family proof HTTP "+p.status+" "+String(p.data?.message??""));assert.ok(elapsed<7000,"Family proof exceeds API latency budget: "+elapsed+"ms");console.log("QA family proof "+elapsed+"ms");assert.equal(p.data.sha256,x.sha);assert.equal(p.data.bytes,qa.bytes.length);
+   const started=performance.now();const p=await qa.rpc(who,proofName,body);const elapsed=Math.round(performance.now()-started);assert.equal(p.status,200,"Family proof HTTP "+p.status+" "+String(p.data?.message??""));assert.ok(elapsed<7000,"Family proof exceeds API latency budget: "+elapsed+"ms");console.log("QA family proof "+elapsed+"ms");assert.equal(p.data.revision,x.revision);assert.equal(p.data.sha256,x.sha);assert.equal(p.data.bytes,qa.bytes.length);
    if(proof)assert.deepEqual(p.data,proof);proof=p.data;
    const r=await qa.callEdge(who,input);
    assert.equal(r.status,200,"Actual local Edge download "+r.status);assert.match(r.headers.get("content-type")??"",/^application\/pdf/);
-   assert.match(r.headers.get("cache-control")??"",/private, no-store/);assert.match(r.headers.get("content-disposition")??"",/attachment; filename="schoolnet-bulletin-specimen-R1.pdf"/);
+   assert.match(r.headers.get("cache-control")??"",/private, no-store/);assert.match(r.headers.get("content-disposition")??"",new RegExp('^attachment; filename="schoolnet-bulletin-specimen-R'+x.revision+'\\.pdf"$'));
    assert.equal(r.headers.get("x-content-type-options"),"nosniff");assert.deepEqual(new Uint8Array(await r.arrayBuffer()),qa.bytes);
    await qa.assertPrivate(who,x.path);
   }
@@ -84,6 +85,7 @@ export async function familyPublished(x,published){
   for(const who of ["anon","service"])deny(await qa.rpc(who,proofName,body));
   assert.deepEqual(await list(x,62),[]);
   await pdfDenied(await qa.callEdge(5,{...input,objectPath:x.path}));
+  await pdfDenied(await qa.callEdge(5,{...input,revision:x.revision===1?2:1}));
   await pdfDenied(await qa.callEdge(5,{...input,publicationId:"a1000000-0000-4000-8000-000000000099"}));
   await pdfDenied(await qa.callEdge(5,input,{raw:true,origin:"http://localhost:5173"}));
   // Actual session expiry; keep token unchanged and restore the fixture only.

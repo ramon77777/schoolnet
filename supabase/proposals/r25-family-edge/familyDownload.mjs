@@ -22,18 +22,22 @@ function manifest(raw,input){
  must(raw&&typeof raw==="object"&&!Array.isArray(raw)&&raw.caseId===input.caseId&&raw.publicationId===input.publicationId,403);
  for(const k of ["caseId","publicationId","schoolId","schoolYearId","classId","periodId"])must(isUUID(raw[k]));
  for(const k of ["sourceDigest","sha256","fingerprint"])must(isSHA(raw[k]));
- must(raw.specimenOnly===true&&raw.revision===1&&Number.isSafeInteger(raw.bytes)&&raw.bytes>=500&&raw.bytes<=1048576);
+ must(raw.specimenOnly===true&&Number.isSafeInteger(raw.revision)&&raw.revision>=1&&raw.revision<=50&&Number.isSafeInteger(raw.bytes)&&raw.bytes>=500&&raw.bytes<=1048576);
  must(Object.keys(raw).sort().join(",")==="bytes,caseId,classId,fingerprint,periodId,publicationId,revision,schoolId,schoolYearId,sha256,sourceDigest,specimenOnly");
  // Canonical projection excludes unexpected server fields. All fields relevant
  // to authorization and file identity must match after the download.
  return {caseId:raw.caseId,publicationId:raw.publicationId,schoolId:raw.schoolId,schoolYearId:raw.schoolYearId,classId:raw.classId,periodId:raw.periodId,revision:raw.revision,sourceDigest:raw.sourceDigest,sha256:raw.sha256,bytes:raw.bytes,fingerprint:raw.fingerprint,specimenOnly:true};
 }
-export function pathFor(m){return ["r25",m.schoolId,m.schoolYearId,m.classId,m.periodId,m.caseId,"revision-"+m.revision+"-"+m.sourceDigest+"-"+m.sha256+".pdf"].join("/");}
+export function pathFor(m){
+ must(Number.isSafeInteger(m.revision)&&m.revision>=1&&m.revision<=50);
+ const path=["r25",m.schoolId,m.schoolYearId,m.classId,m.periodId,m.caseId,"revision-"+m.revision+"-"+m.sourceDigest+"-"+m.sha256+".pdf"].join("/");
+ must(isR25ObjectPath(path));return path;
+}
 export function isR25ObjectPath(path){
  if(typeof path!=="string"||path.length>400)return false;
  const parts=path.split("/");
  if(parts.length!==7||parts[0]!=="r25"||!parts.slice(1,6).every(isUUID))return false;
- return /^revision-1-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/.test(parts[6]);
+ return /^revision-([1-9]|[1-4][0-9]|50)-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/.test(parts[6]);
 }
 
 export async function verifyDownload(response,m){

@@ -13,18 +13,19 @@ function acl(exec,open){
  assert.equal(exec("SELECT count(*) FROM (VALUES "+gates.map(({f,role})=>"('"+f+"','"+role+"')").join(",")+") x(f,r) WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),wanted);
  assert.equal(exec("SELECT count(*) FROM (VALUES "+gates.map(({f,role})=>"('"+f+"','"+role+"')").join(",")+") x(f,wanted) CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE r<>wanted AND has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
 }
-export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha}){
+export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha,revision=1}){
+ const caseVersion=3*revision;
  const params={p_school:value(school),p_case:value(cid),p_binding:bid};
  const query={p_school:params.p_school,p_after:null,p_limit:50};
  const controls=async who=>{
   const r=await qa.rpc(who,pub+"operator_controls",params);assert.equal(r.status,200,"Operator controls HTTP "+r.status+" "+String(r.data?.code??""));return r.data;
  };
  const counters=()=>JSON.parse(exec("SELECT jsonb_build_object('pending',(SELECT count(*) FROM "+n+"school_bulletin_publication_pending_events),'final',(SELECT count(*) FROM "+n+"school_bulletin_publication_final_events),'receipts',(SELECT count(*) FROM "+n+"school_bulletin_publication_receipts),'commands',(SELECT count(*) FROM "+n+"school_bulletin_r25_simplified_commands))"));
- const input={schoolId:params.p_school,caseId:params.p_case,bindingId:bid,action:mode==="simplified"?"publish":"finalize",configurationVersion:1,caseVersion:3,expectedEventId:null,sha256:sha,operationKey:randomUUID()};
+ const input={schoolId:params.p_school,caseId:params.p_case,bindingId:bid,action:mode==="simplified"?"publish":"finalize",configurationVersion:1,caseVersion,expectedEventId:null,sha256:sha,operationKey:randomUUID()};
  const edge=(who=7,body=input,options={})=>qa.callEdge(who,body,{name:"schoolnet-r25-publication-local-qa",...options});
  const proofArgs=()=>({...params,p_action:input.action,p_configuration_version:input.configurationVersion,p_case_version:input.caseVersion,p_expected:input.expectedEventId,p_sha:sha,p_key:input.operationKey});
  const transition=async(who,action,previous)=>{
-  const r=await qa.rpc(who,pub+"operator_transition",{...params,p_action:action,p_configuration_version:1,p_case_version:3,p_expected:previous,p_sha:sha,p_key:randomUUID(),p_reason:null});
+  const r=await qa.rpc(who,pub+"operator_transition",{...params,p_action:action,p_configuration_version:1,p_case_version:caseVersion,p_expected:previous,p_sha:sha,p_key:randomUUID(),p_reason:null});
   assert.equal(r.status,200,"Operator transition HTTP "+r.status+" "+String(r.data?.code??""));return r.data;
  };
  const checkSuccess=async response=>{
@@ -38,11 +39,11 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
  try{
   for(let i=0;i<30;i++){
    const res=await qa.rpc(7,pub+"operator_list",query);
-   if(res.status===200){assert.equal(res.data.length,1);assert.equal(res.data[0].bindingId,bid);break;}
+   if(res.status===200){assert.equal(res.data.length,1);assert.equal(res.data[0].bindingId,bid);assert.equal(res.data[0].revision,revision);assert.equal(res.data[0].caseVersion,caseVersion);break;}
    assert.ok(res.data?.code==="PGRST202"||res.status===404,"Unexpected API status "+res.status+" "+String(res.data?.code??""));
    assert.ok(i<29);await new Promise(r=>setTimeout(r,500));
   }
-  const first=await controls(7);assert.equal(first.status,"ready");assert.equal(first.mode,mode);
+  const first=await controls(7);assert.equal(first.status,"ready");assert.equal(first.mode,mode);assert.equal(first.revision,revision);assert.equal(first.caseVersion,caseVersion);
   deny(await qa.rpc(5,pub+"operator_list",query));deny(await qa.rpc("anon",pub+"operator_controls",params));deny(await qa.rpc("service",pub+"operator_controls",params));
   // A syntactically valid probe must reach the exact bundle project guard.
   const closed=await edge(7,{...input,action:"publish"},{name:"schoolnet-r25-publication-closed"});assert.equal(closed.status,403);
@@ -62,7 +63,10 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
   deny(await edge(7,{...input,actorId:value(qa.q(7))}));
   deny(await edge(7,{...input,p_content:"fake"}));
   deny(await edge(7,{...input,sha256:"a".repeat(64)}));
-  deny(await edge(7,{...input,caseVersion:4}));
+  deny(await edge(7,{...input,caseVersion:caseVersion+1}));
+  if(revision===2)deny(await edge(7,{...input,caseVersion:3}));
+  deny(await edge(7,{...input,revision}));
+  const exact=await qa.rpc(7,pub+"operator_file_proof",proofArgs());assert.equal(exact.status,200);assert.equal(exact.data.revision,revision);
   deny(await qa.rpc(7,pub+"operator_worker_commit",{...proofArgs(),p_actor:value(qa.q(7)),p_session:value(qa.session(7)),p_exp:qa.user(7).claims.exp,p_content:"\\x00"}));
   const session=qa.session(7),prior=exec("SELECT coalesce(not_after::text,'NULL') FROM auth.sessions WHERE id="+session);
   exec("UPDATE auth.sessions SET not_after=clock_timestamp()-interval '1 minute' WHERE id="+session);

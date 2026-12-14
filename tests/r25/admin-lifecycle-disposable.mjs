@@ -11,7 +11,10 @@ export function assertAdminClosed(exec,group){
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN unnest(ARRAY["+funcs(group).map(f=>"'"+f+"'").join(",")+"]) f WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
 }
 export function installAdmin(exec,group){
- exec(readFileSync(spec[group].path,"utf8"));if(spec[group].extra)exec(readFileSync(spec[group].extra,"utf8"));assertAdminClosed(exec,group);
+ exec(readFileSync(spec[group].path,"utf8"));if(spec[group].extra)exec(readFileSync(spec[group].extra,"utf8"));
+ if(group==="circuit")exec(readFileSync("supabase/proposals/r25f2c2c3b_revision_admin_circuit_CANDIDATE_ONLY.sql","utf8"));
+ if(group==="family")exec(readFileSync("supabase/proposals/r25f2c2c3b_revision_family_discovery_CANDIDATE_ONLY.sql","utf8"));
+ assertAdminClosed(exec,group);
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY["+funcs(group).map(f=>"'"+f+"'").join(",")+"]) f JOIN pg_proc p ON p.oid=to_regprocedure(f) JOIN pg_namespace s ON s.oid=p.pronamespace WHERE (s.nspname='public' AND p.prosecdef) OR (s.nspname='schoolnet_private' AND (NOT p.prosecdef OR NOT 'search_path=pg_catalog'=ANY(p.proconfig)))"),"0");
 }
 function recipe(x,group){
@@ -63,10 +66,10 @@ export function testScopeAdmin(x){
  console.log("PASS R25 ADMIN SCOPE: Super Admin-only, exact config and roster, atomic scope/policy rollback, bounded discovery, no grants");
 }
 export function testCircuitAdmin(x){
- const {exec,claims,q,lit,school,cid,registered,mode}=x;
+ const {exec,claims,q,lit,school,cid,registered,mode,revision=1}=x,caseVersion=3*revision;
  installAdmin(exec,"circuit");const {run,select}=recipe(x,"circuit");
  const authz=mode==="simplified"?7:40,publisher=mode==="simplified"?7:41;
- const open=(days=7,au=authz,pu=publisher,scope=lit(registered))=>select("bind_open",school,scope,cid,3,1,q(au),q(pu),days,lit("QA atomic circuit"));
+ const open=(days=7,au=authz,pu=publisher,scope=lit(registered))=>select("bind_open",school,scope,cid,caseVersion,1,q(au),q(pu),days,lit("QA atomic circuit"));
  const read=select("circuit_read",school,lit(registered));
  const count="SELECT jsonb_build_object('bindings',(SELECT count(*) FROM "+n+"school_bulletin_publication_bindings),'windows',(SELECT count(*) FROM "+n+"school_bulletin_publication_windows),'pending',(SELECT count(*) FROM "+n+"school_bulletin_publication_pending_events),'closed',(SELECT count(*) FROM "+n+"school_bulletin_r25_scope_closures))";
  const empty=()=>assert.deepEqual(JSON.parse(exec(count)),{bindings:0,windows:0,pending:0,closed:0});
@@ -154,15 +157,15 @@ export async function openScopeThroughHttp(x){
  },{name:"scope_list",args:list});
 }
 export async function openCircuitThroughHttp(x){
- const {qa,exec,q,school,cid,registered,mode}=x;
- const args={p_school:val(school),p_scope:registered,p_case:val(cid),p_case_version:3,p_configuration_version:1,p_authorizer:val(q(mode==="simplified"?7:40)),p_publisher:val(q(mode==="simplified"?7:41)),p_days:7,p_reason:"QA HTTP roster and window"};
+ const {qa,exec,q,school,cid,registered,mode,revision=1}=x;
+ const args={p_school:val(school),p_scope:registered,p_case:val(cid),p_case_version:3*revision,p_configuration_version:1,p_authorizer:val(q(mode==="simplified"?7:40)),p_publisher:val(q(mode==="simplified"?7:41)),p_days:7,p_reason:"QA HTTP roster and window"};
  const read={p_school:args.p_school,p_scope:registered};
  return withAdminHttp(qa,exec,"circuit",async(call,reject)=>{
   assert.equal((await call("circuit_read",read)).bindingId,null);
-  await reject(7,"bind_open",args);await reject(8,"bind_open",{...args,p_days:0});
+  await reject(7,"bind_open",args);await reject(8,"bind_open",{...args,p_days:0});await reject(8,"bind_open",{...args,p_case_version:args.p_case_version+3});
   assert.equal((await call("circuit_read",read)).bindingId,null);
   const result=await call("bind_open",args);uuid(result.bindingId);assert.ok(result.windowUntil);
-  const row=await call("circuit_read",read);assert.equal(row.bindingId,result.bindingId);assert.equal(row.windowUntil,result.windowUntil);assert.equal(row.mode,mode);
+  const row=await call("circuit_read",read);assert.equal(row.bindingId,result.bindingId);assert.equal(row.windowUntil,result.windowUntil);assert.equal(row.mode,mode);assert.equal(row.caseVersion,args.p_case_version);
   await reject(8,"close_scope",{p_school:args.p_school,p_scope:registered,p_reason:"QA premature close"});
   console.log("PASS R25 REAL ADMIN CIRCUIT: original JWT, atomic roster and window, rollback invalid duration");
   return result;

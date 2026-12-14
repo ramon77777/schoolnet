@@ -48,14 +48,14 @@ test("wrong bytes, size, content-type and oversized stream rejected",async()=>{
  }
 });
 test("a manifest for a different case or revision identity is denied before file access",async()=>{
- for(const raw of [{...proof,caseId:id(8)},{...proof,publicationId:id(8)},{...proof,sourceDigest:"../"},{...proof,bytes:1048577},{...proof,specimenOnly:false},{...proof,revision:2},{...proof,objectPath:"secret"}]){
+ for(const raw of [{...proof,caseId:id(8)},{...proof,publicationId:id(8)},{...proof,sourceDigest:"../"},{...proof,bytes:1048577},{...proof,specimenOnly:false},{...proof,revision:51},{...proof,revision:0},{...proof,revision:"2"},{...proof,objectPath:"secret"}]){
   const h=harness({readProof:async()=>raw});assert.ok([403,409].includes((await h.handler(req())).status));assert.ok(!h.calls.some(c=>c[0]==="download"));
  }
 });
 
 test("deterministic private Storage path allows the actual revision filename and nothing else",()=>{
  const path=pathFor(proof);assert.equal(isR25ObjectPath(path),true);
- for(const invalid of [path.replace("revision-1","revision-2"),path.replace("revision-1","revision-51"),path.replace("revision-1","revision-01"),path.slice(4),path.replace(".pdf",".html"),path+"/file",path.replace(proof.caseId,".."),path.replace(proof.caseId,"a"),path.replace(".pdf","%2e%2epdf"),"/"+path,path+"?token=x",null])assert.equal(isR25ObjectPath(invalid),false);
+ for(const invalid of [path.replace("revision-1","revision-0"),path.replace("revision-1","revision-51"),path.replace("revision-1","revision-01"),path.slice(4),path.replace(".pdf",".html"),path+"/file",path.replace(proof.caseId,".."),path.replace(proof.caseId,"a"),path.replace(".pdf","%2e%2epdf"),"/"+path,path+"?token=x",null])assert.equal(isR25ObjectPath(invalid),false);
 });
 
 test("no localhost or preview origin; bounded input and preflight",async()=>{
@@ -97,4 +97,17 @@ test("disabled or wrong project never invokes network; bad path cannot access pr
  await assert.rejects(io.download(BUCKET,pathFor(proof).slice(4)));
  await assert.rejects(io.download("other",pathFor(proof)));
  assert.equal(calls,0);
+});
+
+test("R2/R50 download uses server-selected publication reference and exact revision; changed proof fails closed",async()=>{
+ for(const revision of [2,50]){
+  const revised={...proof,revision},h=harness({readProof:async()=>revised});
+  const r=await h.handler(req());assert.equal(r.status,200);assert.equal(r.headers.get("content-disposition"),'attachment; filename="schoolnet-bulletin-specimen-R'+revision+'.pdf"');
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()),content);assert.deepEqual(h.calls.find(x=>x[0]==="download"),["download",BUCKET,pathFor(revised)]);
+  assert.ok(isR25ObjectPath(pathFor(revised)));assert.notEqual(pathFor(revised),pathFor(proof));
+  let reads=0;const changed=harness({readProof:async()=>++reads===1?revised:proof});
+  assert.equal((await changed.handler(req())).status,409);
+  const spoof=harness({readProof:async()=>revised});assert.equal((await spoof.handler(req({...input,revision}))).status,400);assert.equal(spoof.calls.length,0);
+ }
+ for(const revision of [0,51,1.5,"2",undefined])assert.throws(()=>pathFor({...proof,revision}));
 });

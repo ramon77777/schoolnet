@@ -12,11 +12,11 @@ const result={bindingId:input.bindingId,caseId:input.caseId,eventId:id(10),actio
 const request=(body=input,extra={},method="POST")=>new Request("https://fixture.invalid/publication",{method,headers:{Origin:ORIGIN,Authorization:"Bearer "+token,"Content-Type":"application/json",...extra},...(method==="POST"?{body:JSON.stringify(body)}:{})});
 const file=(content=bytes,headers={})=>new Response(content,{headers:{"Content-Type":"application/pdf","Content-Length":String(content.length),...headers}});
 function harness(overrides={}){
- const calls=[];let reads=0,users=0;
+ const calls=[];let reads=0,users=0;const revision=overrides.revision??1,exactManifest={...manifest,revision,caseVersion:3*revision};
  const h=createPublicationHandler({
   verifyUser:async t=>{calls.push("auth");assert.equal(t,token);return overrides.auth?overrides.auth(++users):actor;},
-  readProof:async(t,i)=>{calls.push("proof");assert.equal(t,token);return overrides.proof?overrides.proof(++reads,i):{...manifest,...i};},
-  download:async(b,p)=>{calls.push("download");assert.equal(b,BUCKET);assert.equal(p,pathFor(manifest));return overrides.file?overrides.file():file();},
+  readProof:async(t,i)=>{calls.push("proof");assert.equal(t,token);return overrides.proof?overrides.proof(++reads,i):{...exactManifest,...i};},
+  download:async(b,p)=>{calls.push("download");assert.equal(b,BUCKET);assert.equal(p,pathFor(exactManifest));return overrides.file?overrides.file():file();},
   commit:async(i,u,b)=>{calls.push("commit");assert.deepEqual(u,actor);assert.deepEqual(b,bytes);return overrides.commit?overrides.commit(i):result;}
  });
  return {h,calls};
@@ -89,8 +89,26 @@ test("wrong target, disabled worker, failed GoTrue verification and legacy path 
  }
  const io=createPublicationIO({url:EXPECTED_PROJECT,anon:"a",service:"s",enabled:"true",fetchImpl});
  assert.equal(isR25ObjectPath(pathFor(manifest)),true);
- for(const path of [pathFor(manifest).slice(4),pathFor(manifest).replace("revision-1","revision-2"),"../secret"])assert.throws(()=>io.download(BUCKET,path));
+ for(const path of [pathFor(manifest).slice(4),pathFor(manifest).replace("revision-1","revision-51"),"../secret"])assert.throws(()=>io.download(BUCKET,path));
  assert.equal(calls,0);
  const noUser=createPublicationHandler(createPublicationIO({url:EXPECTED_PROJECT,anon:"a",service:"s",enabled:"true",fetchImpl:async()=>{calls++;return new Response(null,{status:401});}}));
  assert.equal((await noUser(request())).status,403);assert.equal(calls,1);
+});
+
+test("R2/R50 exact publication proofs derive the matching path; invalid version never commits",async()=>{
+ for(const revision of [2,50]){
+  const command={...input,caseVersion:3*revision};
+  const {h,calls}=harness({revision});const r=await h(request(command));assert.equal(r.status,200);assert.deepEqual(await r.json(),result);
+  assert.deepEqual(calls,["auth","proof","download","auth","proof","commit"]);
+  const p=pathFor({...manifest,revision,caseVersion:3*revision});assert.ok(isR25ObjectPath(p));assert.ok(p.includes("/revision-"+revision+"-"));assert.notEqual(p,pathFor(manifest));
+  for(const wrong of [1,51,0,"2",2.5]){
+   if(wrong===revision)continue;
+   const x=harness({revision,proof:()=>({...manifest,...command,revision:wrong})});assert.notEqual((await x.h(request(command))).status,200);assert.ok(!x.calls.includes("download"));assert.ok(!x.calls.includes("commit"));
+  }
+  const changed=harness({revision,proof:n=>({...manifest,...command,revision:n===1?revision:1})});
+  assert.notEqual((await changed.h(request(command))).status,200);assert.ok(!changed.calls.includes("commit"));
+ }
+ for(const bad of [0,51,2.5,"2",undefined])assert.throws(()=>pathFor({...manifest,revision:bad}));
+ assert.throws(()=>pathFor({...manifest,revision:2,documentRevision:1}));
+ assert.equal(isR25ObjectPath(pathFor(manifest).replace("revision-1","revision-01")),false);
 });

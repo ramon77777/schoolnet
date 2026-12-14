@@ -4,8 +4,10 @@ import {readFileSync} from "node:fs";
 const n="schoolnet_private.",pub="public.schoolnet_bulletin_r25_",spec={"operator_list":{"sig":"uuid,uuid,integer","role":"authenticated"},"operator_controls":{"sig":"uuid,uuid,uuid","role":"authenticated"},"operator_transition":{"sig":"uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,text","role":"authenticated"},"operator_file_proof":{"sig":"uuid,uuid,uuid,text,integer,integer,uuid,text,uuid","role":"authenticated"},"operator_worker_commit":{"sig":"uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,uuid,uuid,bigint,bytea","role":"service_role"}};
 const functions=Object.entries(spec).flatMap(([k,v])=>[n+"r25_api_"+k+"("+v.sig+")",pub+k+"("+v.sig+")"]);
 const grant=Object.entries(spec).flatMap(([k,v])=>[n+"r25_api_"+k+"("+v.sig+")",pub+k+"("+v.sig+")"].map(f=>"GRANT EXECUTE ON FUNCTION "+f+" TO "+v.role+";")).join(" ");
-export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha,content,wrong,control}){
+export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha,content,wrong,control,revision=1}){
+ const caseVersion=3*revision;
  exec(readFileSync("supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c2c3b_revision_operator_api_CANDIDATE_ONLY.sql","utf8"));
  const setup="BEGIN; GRANT USAGE ON SCHEMA schoolnet_private TO authenticated,service_role; "+grant+" ";
  const call=(who,query)=>"SET LOCAL ROLE authenticated; "+claims(who)+query+"; RESET ROLE;";
  const worker=query=>"SET LOCAL ROLE service_role; SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',true); "+query+"; RESET ROLE;";
@@ -15,18 +17,18 @@ export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha
  const list="SELECT "+pub+"operator_list("+school+",NULL,50)";
  const controls="SELECT "+pub+"operator_controls("+[school,cid,lit(bid)].join(",")+")";
  const args=[school,cid,lit(bid)],expected="NULL",key=q(80);
- const proof=(action="publish",prev=expected,k=key,cv=1,version=3,digest=sha)=>"SELECT "+pub+"operator_file_proof("+[...args,lit(action),cv,version,prev,lit(digest),k].join(",")+")";
- const transition=(action,prev,k,digest="NULL",reason="NULL",cv=1,version=3)=>"SELECT "+pub+"operator_transition("+[...args,lit(action),cv,version,prev,digest,k,reason].join(",")+")";
- const commit=(action,prev,k,who=7,body=content,sess=null,cv=1,version=3,digest=sha)=>"SELECT "+pub+"operator_worker_commit("+[...args,lit(action),cv,version,prev,lit(digest),k,q(who),sess??"(SELECT id FROM auth.sessions WHERE user_id="+q(who)+" LIMIT 1)","extract(epoch from clock_timestamp()+interval '30 minutes')::bigint",body].join(",")+")";
+ const proof=(action="publish",prev=expected,k=key,cv=1,version=caseVersion,digest=sha)=>"SELECT "+pub+"operator_file_proof("+[...args,lit(action),cv,version,prev,lit(digest),k].join(",")+")";
+ const transition=(action,prev,k,digest="NULL",reason="NULL",cv=1,version=caseVersion)=>"SELECT "+pub+"operator_transition("+[...args,lit(action),cv,version,prev,digest,k,reason].join(",")+")";
+ const commit=(action,prev,k,who=7,body=content,sess=null,cv=1,version=caseVersion,digest=sha)=>"SELECT "+pub+"operator_worker_commit("+[...args,lit(action),cv,version,prev,lit(digest),k,q(who),sess??"(SELECT id FROM auth.sessions WHERE user_id="+q(who)+" LIMIT 1)","extract(epoch from clock_timestamp()+interval '30 minutes')::bigint",body].join(",")+")";
  // Query actual session UUID as owner for service role, not via auth schema ACL.
  const sess=who=>lit(exec("SELECT id FROM auth.sessions WHERE user_id="+q(who)+" LIMIT 1"));
- const invoke=(action,prev,k,who=7,body=content,session=sess(who),cv=1,version=3,digest=sha)=>commit(action,prev,k,who,body,session,cv,version,digest);
+ const invoke=(action,prev,k,who=7,body=content,session=sess(who),cv=1,version=caseVersion,digest=sha)=>commit(action,prev,k,who,body,session,cv,version,digest);
  const dormant=()=>assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN unnest(ARRAY["+functions.map(f=>lit(f)).join(",")+"]) f WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
  dormant();
  assert.equal(exec("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'schoolnet_bulletin_r25_operator_%' AND p.prosecdef"),"0");
  assert.equal(exec("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='schoolnet_private' AND p.proname LIKE 'r25_api_operator_%' AND p.prosecdef AND 'search_path=pg_catalog'=ANY(p.proconfig)"),"5");
  exec("BEGIN; SET LOCAL ROLE authenticated; "+claims(7)+list+"; ROLLBACK;",/42501/);
- const items=JSON.parse(run(7,list));assert.equal(items.length,1);assert.equal(items[0].bindingId,bid);assert.equal(items[0].mode,mode);assert.equal(items[0].specimenOnly,true);assert.ok(items[0].studentName);
+ const items=JSON.parse(run(7,list));assert.equal(items.length,1);assert.equal(items[0].bindingId,bid);assert.equal(items[0].revision,revision);assert.equal(items[0].caseVersion,caseVersion);assert.equal(items[0].mode,mode);assert.equal(items[0].specimenOnly,true);assert.ok(items[0].studentName);
  assert.deepEqual(Object.keys(items[0]).sort(),["bindingId","caseId","caseVersion","className","configurationVersion","mode","periodName","revision","schoolId","schoolYearName","specimenOnly","studentName"].sort());
  assert.deepEqual(JSON.parse(run(7,"SELECT "+pub+"operator_list("+school+","+lit(bid)+",50)")),[]);
  run(7,"SELECT "+pub+"operator_list("+school+",NULL,51)",/R25_OPERATOR_LIST_INVALID/);
@@ -45,6 +47,8 @@ export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha
   assert.deepEqual(JSON.parse(run(40,list)),[]);
   const file=JSON.parse(run(7,proof()));assert.equal(file.sha256,sha);assert.equal(file.bytes,byteLength);assert.equal(file.specimenOnly,true);assert.equal(file.replayed,false);assert.equal(file.operationKey,key.slice(1,-1));assert.equal(Object.hasOwn(file,"objectPath"),false);
   run(7,proof("publish",expected,key,2),/R25_OPERATOR_CHANGED/);
+  run(7,proof("publish",expected,key,1,caseVersion+3),/R25_OPERATOR_CHANGED/);
+  assert.equal(file.revision,revision);
   run(7,proof("publish",q(99)),/R25_OPERATOR_CHANGED/);
   run(40,proof(),/R25_OPERATOR_DENIED/);
   run(7,transition("authorize",expected,key,lit(sha)),/R25_OPERATOR_ACTION_DENIED/);
@@ -71,7 +75,7 @@ export function testOperatorAPI({exec,owner,claims,q,lit,school,cid,bid,mode,sha
   const remember=(name,sql)=>"SELECT set_config('qa."+name+"',("+sql+"),true);";
   const aId="current_setting('qa.authorized')::uuid",rId="current_setting('qa.requested')::uuid";
   const flow=setup+call(40,auth)+remember("authorized",prev.slice(1,-1).replace("SELECT id ","SELECT id::text "))+call(41,transition("request",aId,q(81),lit(sha)))+remember("requested",reqId.slice(1,-1).replace("SELECT id ","SELECT id::text "));
-  const file=JSON.parse(exec(flow+call(7,proof("finalize",rId,q(82)))+"ROLLBACK;"));assert.equal(file.action,"finalize");assert.equal(file.bytes,byteLength);
+  const file=JSON.parse(exec(flow+call(7,proof("finalize",rId,q(82)))+"ROLLBACK;"));assert.equal(file.action,"finalize");assert.equal(file.revision,revision);assert.equal(file.bytes,byteLength);
   exec(flow+call(40,proof("finalize",rId,q(82)))+"ROLLBACK;",/R25_BINDING_ACTOR/);
   const result=JSON.parse(exec(flow+worker(invoke("finalize",rId,q(82)))+"ROLLBACK;"));assert.equal(result.action,"published");assert.equal(result.replayed,false);
   const tally=JSON.parse(exec(flow+worker(invoke("finalize",rId,q(82)))+count+"; ROLLBACK;"));assert.deepEqual(tally,{pending:2,final:1,receipts:1,commands:0});
