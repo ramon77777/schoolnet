@@ -100,15 +100,30 @@ export function R25PedagogicalView({detail:d,disabled,onStage,renderAppreciation
  const [ack,setAck]=useState(false);
  const frozen=!canPreparePed(d),r=d.revision;
  const [reason,setReason]=useState("");
+ const [reopenReason,setReopenReason]=useState("");
  const [decision,setDecision]=useState<"correction_requested"|"approval_refused">("correction_requested");
  return <div className="min-w-0 space-y-4">
   <Section title="État du dossier"><p className="text-sm font-semibold">{d.caseState==="approved"?"Bulletin approuvé":d.caseState==="submitted"?"Bulletin soumis":caseLabel(d.caseState)}{r&&" · R"+r.documentRevision}</p><p className="text-sm text-slate-600">{packageLabel(d.packageState)} · Périmètre valide jusqu’au {formatR25Date(d.validUntil)} (Abidjan)</p>
    {!d.policyReady&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Politique de bulletin non prête.</p>}
    {frozen&&d.sourceMatches!==true&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">La source actuelle ne correspond plus au bulletin figé. L’approbation est bloquée. Une demande de correction motivée est nécessaire pour reprendre le dossier.</p>}
-   {d.caseState==="approved"&&<p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Approbation pédagogique enregistrée. {r&&r.documentRevision>1?"La préparation du PDF et le visa sont distincts de l’approbation. La publication de cette révision exige un circuit habilité et des décisions distinctes.":"La préparation du PDF et la publication relèvent de leurs circuits distincts."}</p>}
+   {d.caseState==="approved"&&r?.reopening?.state!=="authorized"&&<p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Approbation pédagogique enregistrée. {r&&r.documentRevision>1?"La préparation du PDF et le visa sont distincts de l’approbation. La publication de cette révision exige un circuit habilité et des décisions distinctes.":"La préparation du PDF et la publication relèvent de leurs circuits distincts."}</p>}
    {r?.canPrepare&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Reprise autorisée du dossier. R{r.documentRevision} reste figée ; les corrections portent uniquement sur la source de la prochaine révision.</p>}
    {r&&(r.caseState==="correction_requested"||r.caseState==="refused")&&!r.canPrepare&&<p className="rounded-xl bg-amber-50 p-3 text-sm">Limite du pilote atteinte. Aucune nouvelle préparation autorisée.</p>}
   </Section>
+  {r?.reopening&&d.caseState==="approved"&&<Section title={"Correction après approbation · R"+r.documentRevision}>
+   {r.reopening.state==="withdraw_required"&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">Le bulletin a été publié. Un retrait explicite est obligatoire avant toute réouverture.</p>}
+   {r.reopening.state==="abandon_required"&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">Le circuit de publication doit être abandonné explicitement avant toute réouverture.</p>}
+   {r.reopening.state==="limit"&&<p className="text-sm">R50 : aucune réouverture supplémentaire autorisée.</p>}
+   {r.reopening.state==="blocked"&&<p role="alert" className="text-sm">Réouverture indisponible. Actualisez le dossier ou vérifiez les habilitations et le circuit.</p>}
+   {r.reopening.state==="authorized"&&<p className="text-sm font-semibold text-indigo-900">Autorisation enregistrée. R{r.documentRevision} reste figée ; préparez R{r.documentRevision+1}. Aucun ancien accès familial ne sera réactivé.</p>}
+   {["unbound","abandoned","withdrawn"].includes(r.reopening.state)&&!r.reopening.canReopen&&<p className="text-sm">En attente d’une autorisation nominative de l’approbateur.</p>}
+   {r.reopening.canReopen&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&validRevisionReason(reopenReason))onStage({kind:"approval_reopen",reason:reopenReason.trim()});}}>
+    <p className="text-sm text-slate-600">Circuit : {r.reopening.state==="withdrawn"?"bulletin retiré":r.reopening.state==="abandoned"?"circuit abandonné":"aucun circuit ouvert"}. L’ancienne révision et ses preuves restent conservées.</p>
+    <label className="block text-sm font-semibold">Motif obligatoire de réouverture<textarea className={inputClass} rows={4} maxLength={4000} required value={reopenReason} disabled={disabled} onChange={e=>setReopenReason(e.target.value)}/></label>
+    <p className="text-xs text-slate-500">{Array.from(reopenReason.trim()).length} / 2 000 caractères (minimum 5).</p>
+    <button type="submit" className="sn-btn-primary" disabled={disabled||!validRevisionReason(reopenReason)}>Autoriser une correction</button>
+   </form>}
+  </Section>}
   {!frozen&&<>
    <Section title="Identité scolaire"><IdentityValues identity={d.identity}/>{d.actorRole==="approver"&&d.identity.canEdit&&<IdentityForm identity={d.identity} disabled={disabled} onStage={onStage}/>}</Section>
    <Section title="Résultats et visas des matières">
@@ -143,6 +158,7 @@ export function R25RevisionHistory({revision:r,selected,disabled,onSelect}:{revi
  return <Section title="Versions et historique du bulletin">
   <label className="block text-sm font-semibold text-slate-700">Version à consulter<select className={inputClass} disabled={disabled} value={selected??""} onChange={e=>onSelect(e.target.value?Number(e.target.value):null)}><option value="">R{r.documentRevision} · version courante</option>{r.revisions.filter(v=>v.revision!==r.documentRevision).map(v=><option key={v.revision} value={v.revision}>R{v.revision} · {formatR25Date(v.capturedAt)}</option>)}</select></label>
   {selected!==null&&<p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">Consultation historique en lecture seule. Revenez à la version courante pour toute décision.</p>}
+  {r.reopening&&r.reopening.history.length>0&&<details open={r.reopening.state==="authorized"?true:undefined}><summary className="cursor-pointer text-sm font-semibold">Historique des réouvertures ({r.reopening.history.length})</summary><ol className="mt-2 space-y-2">{[...r.reopening.history].reverse().map(h=><li key={h.authorizationId} className="rounded-xl border border-slate-200 p-3 text-sm"><p className="font-semibold">R{h.revision} · Correction autorisée</p><p className="text-xs text-slate-500">{h.actorName} · {formatR25Date(h.createdAt)} (Abidjan)</p><p className="whitespace-pre-wrap break-words">{h.reason}</p></li>)}</ol></details>}
   <details open={r.caseState==="correction_requested"||r.caseState==="refused"?true:undefined}><summary className="cursor-pointer text-sm font-semibold">Chronologie des décisions ({r.events.length})</summary><ol className="mt-3 space-y-2">{[...r.events].reverse().map(e=><li key={e.eventId} className="rounded-xl border border-slate-200 p-3 text-sm"><p className="font-bold">{eventLabels[e.action]} · R{Math.ceil(e.toVersion/3)}</p><p className="text-xs text-slate-500">{e.actorName} · {formatR25Date(e.createdAt)} (Abidjan)</p>{e.reason!==null&&<p className="mt-2 whitespace-pre-wrap break-words">{e.reason}</p>}</li>)}</ol></details>
  </Section>;
 }

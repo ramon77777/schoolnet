@@ -36,6 +36,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  exec(read("supabase/proposals/r25f2c2c3a_revision_publication_kernel_CANDIDATE_ONLY.sql"));
  exec(read("supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql"));
  exec(read("supabase/proposals/r25f2c3b_post_approval_resubmit_CANDIDATE_ONLY.sql"));
+ exec(read("supabase/proposals/r25f2c3c_reopening_api_CANDIDATE_ONLY.sql"));
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_function_privilege(r,'schoolnet_private.r25_revision_publication_scope(uuid,uuid)','EXECUTE')"),"0");
  const reopen=reopenProbe({exec,claims,q,lit,school,cid,registered,ready,revision,configurationId,mode});
  reopen.unbound();

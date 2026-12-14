@@ -77,6 +77,11 @@ try{
  assert.match(renderRevision(revised("approver","approved",2)),/La publication de cette révision exige un circuit habilité/);
  const {R25RevisionHistory}=await server.ssrLoadModule("/src/features/official-documents/components/R25PedagogicalViews.tsx");
  assert.match(renderToStaticMarkup(createElement(R25RevisionHistory,{revision:revised("approver","submitted",2).revision,selected:1,disabled:false,onSelect:()=>{}})),/Consultation historique en lecture seule/);
+ const reopenedFixture=revisionFixture("approver","approved",2,{reopeningState:"authorized"}),reopenedRevision=parsePedRevision(reopenedFixture.raw,reopenedFixture.entry,null),reopenedDetail=attachPedRevision(parsePedDetail(reopenedFixture.detail,reopenedFixture.entry,reopenedRevision),reopenedRevision);
+ assert.match(renderRevision(reopenedDetail),/Autorisation enregistrée/);assert.doesNotMatch(renderRevision(reopenedDetail),/>Autoriser une correction<\/button>/);
+ const availableFixture=revisionFixture("approver","approved",2,{reopeningState:"withdrawn"}),available=attachPedRevision(parsePedDetail(availableFixture.detail,availableFixture.entry),parsePedRevision(availableFixture.raw,availableFixture.entry,null));
+ assert.match(renderRevision(available),/>Autoriser une correction<\/button>/);
+ assert.match(renderToStaticMarkup(createElement(R25RevisionHistory,{revision:reopenedRevision,selected:null,disabled:false,onSelect:()=>{}})),/QA correction autorisée/);
  const {pedPdfEntry}=await import("../../src/features/official-documents/lib/r25PublicationUiModel.ts");
  const rf=revisionFixture("approver","approved",2),r2=pedPdfEntry(rf.entry,revised("approver","approved",2),null);
  assert.equal(r2.revision,2);

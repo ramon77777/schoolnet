@@ -181,7 +181,7 @@ export function pedPdfEntry(entry:PedEntry,d:PedDetail,selectedRevision:number|n
  !["schoolId","scopeId","schoolYearId","classId","periodId","studentId"].every(k=>entry[k as keyof PedEntry]===d[k as keyof PedDetail])||
  (entry.caseId!==null&&entry.caseId!==d.caseId)||!d.caseId||d.caseVersion===null||d.caseState!=="approved"||!d.policyReady||d.sourceMatches!==true||!isHash(d.submittedDigest)||d.liveDigest!==d.submittedDigest||
  !r||r.schoolId!==d.schoolId||r.scopeId!==d.scopeId||r.caseId!==d.caseId||r.actorRole!=="approver"||r.caseState!=="approved"||r.caseVersion!==d.caseVersion||r.specimenOnly!==true||
- r.selectedRevision!==r.documentRevision||r.selectedDigest!==d.submittedDigest||r.submittedDigest!==d.submittedDigest||r.liveDigest!==d.submittedDigest||r.liveState!=="ready"||!r.sourceMatches)return null;
+ r.canPrepare||r.reopening?.state==="authorized"||r.selectedRevision!==r.documentRevision||r.selectedDigest!==d.submittedDigest||r.submittedDigest!==d.submittedDigest||r.liveDigest!==d.submittedDigest||r.liveState!=="ready"||!r.sourceMatches)return null;
  const result={schoolId:d.schoolId,caseId:d.caseId,caseVersion:d.caseVersion,revision:r.documentRevision,specimenOnly:true as const,studentName:entry.studentName,className:entry.className,periodName:entry.periodName,schoolYearName:entry.schoolYearName};
  return validPdfEntry(result)?result:null;
 }
@@ -233,7 +233,7 @@ export type R25AdminStudent={schoolId:string;curriculumId:string;principalId:str
 export type R25AdminStaff={schoolId:string;userId:string;name:string;specimenOnly:true};
 export type R25AdminCaseState="submitted"|"approved"|"correction_requested"|"refused"|null;
 export type R25AdminScope={schoolId:string;scopeId:string;configurationId:string;configurationVersion:number;mode:R25Mode;schoolYearId:string;classId:string;periodId:string;studentId:string;principalId:string;teacherId:string;approverId:string;studentName:string|null;className:string|null;periodName:string|null;schoolYearName:string|null;validUntil:string;scopeValid:boolean;policyId:string|null;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;specimenOnly:true};
-export type R25AdminCircuit={schoolId:string;scopeId:string;configurationVersion:number;mode:R25Mode;scopeValid:boolean;closed:boolean;validUntil:string;studentId:string;approverId:string;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;bindingId:string|null;authorizerId:string|null;publisherId:string|null;windowUntil:string|null;latestPendingId:string|null;latestPendingAction:"authorize"|"request"|"cancel"|"abandon"|null;latestFinalId:string|null;latestFinalAction:"published"|"withdrawn"|null;specimenOnly:true};
+export type R25AdminCircuit={reopeningCount?:number;reopenedRevision?:number|null;schoolId:string;scopeId:string;configurationVersion:number;mode:R25Mode;scopeValid:boolean;closed:boolean;validUntil:string;studentId:string;approverId:string;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;bindingId:string|null;authorizerId:string|null;publisherId:string|null;windowUntil:string|null;latestPendingId:string|null;latestPendingAction:"authorize"|"request"|"cancel"|"abandon"|null;latestFinalId:string|null;latestFinalAction:"published"|"withdrawn"|null;specimenOnly:true};
 export type R25AdminRecipient={schoolId:string;bindingId:string;recipientId:string;role:"student"|"parent";parentLinkId:string|null;recipientName:string;specimenOnly:true};
 export type R25AdminGrant={grantId:string;bindingId:string;recipientId:string;recipientName:string|null;role:"student"|"parent";parentLinkId:string|null;validUntil:string;revokedAt:string|null;specimenOnly:true};
 export type R25AdminLists={context_options:R25AdminContext;student_options:R25AdminStudent;staff_options:R25AdminStaff;scope_list:R25AdminScope;recipient_options:R25AdminRecipient;family_list:R25AdminGrant};
@@ -296,7 +296,7 @@ export function parseAdminPage<K extends R25AdminListKind>(kind:K,raw:unknown,ct
  return rows;
 }
 export function parseAdminCircuit(raw:unknown,scope:R25AdminScope):R25AdminCircuit{
- if(!obj(raw)||!keys(raw,"schoolId,scopeId,configurationVersion,mode,scopeValid,closed,validUntil,studentId,approverId,caseId,caseVersion,caseState,bindingId,authorizerId,publisherId,windowUntil,latestPendingId,latestPendingAction,latestFinalId,latestFinalAction,specimenOnly")||raw.specimenOnly!==true)throw Error("ADMIN_INVALID");
+ if(!obj(raw)||!keys(raw,"schoolId,scopeId,configurationVersion,mode,scopeValid,closed,validUntil,studentId,approverId,caseId,caseVersion,caseState,bindingId,authorizerId,publisherId,windowUntil,latestPendingId,latestPendingAction,latestFinalId,latestFinalAction,specimenOnly"+(Object.prototype.hasOwnProperty.call(raw,"reopeningCount")?",reopeningCount,reopenedRevision":""))||raw.specimenOnly!==true)throw Error("ADMIN_INVALID");
  for(const k of ["schoolId","scopeId","configurationVersion","mode","validUntil","studentId","approverId","caseId","caseVersion","caseState"] as const)if(raw[k]!==scope[k])throw Error("CONTROLS_CHANGED");
  if(typeof raw.scopeValid!=="boolean"||typeof raw.closed!=="boolean"||!adminCase(raw)||![raw.bindingId,raw.authorizerId,raw.publisherId,raw.latestPendingId,raw.latestFinalId].every(nullId)||!nullDate(raw.windowUntil)||![null,"authorize","request","cancel","abandon"].includes(raw.latestPendingAction as string|null)||![null,"published","withdrawn"].includes(raw.latestFinalAction as string|null))throw Error("ADMIN_INVALID");
  if((raw.latestPendingId===null)!==(raw.latestPendingAction===null)||(raw.latestFinalId===null)!==(raw.latestFinalAction===null))throw Error("ADMIN_INVALID");
@@ -306,6 +306,10 @@ export function parseAdminCircuit(raw:unknown,scope:R25AdminScope):R25AdminCircu
   if(raw.mode==="simplified"?raw.approverId!==raw.authorizerId||raw.approverId!==raw.publisherId:new Set([raw.approverId,raw.authorizerId,raw.publisherId]).size!==3)throw Error("ADMIN_INVALID");
  }
  if(raw.latestFinalId!==null&&raw.latestPendingAction!=="request")throw Error("ADMIN_INVALID");
+ if(Object.prototype.hasOwnProperty.call(raw,"reopeningCount")){
+  const revision=raw.caseVersion===null?0:Math.ceil(Number(raw.caseVersion)/3);
+  if(!int(raw.reopeningCount,0,Math.min(49,revision))||(raw.reopenedRevision!==null&&(!int(raw.reopenedRevision,1,49)||raw.caseState!=="approved"||raw.reopenedRevision!==revision||raw.reopeningCount===0||raw.latestFinalAction==="published"||(raw.bindingId!==null&&raw.latestFinalAction!=="withdrawn"&&raw.latestPendingAction!=="abandon"))))throw Error("ADMIN_INVALID");
+ }
  return raw as unknown as R25AdminCircuit;
 }
 export function sameAdminRow(a:object,b:object){
@@ -316,8 +320,8 @@ export function adminCircuitActions(c:R25AdminCircuit,active:boolean){
  const terminal=c.latestFinalAction==="withdrawn"||c.latestPendingAction==="abandon";
  const approved=c.caseState==="approved"&&adminDocumentRevision(c)!==null;
  return {
-  bind:active&&!c.closed&&c.scopeValid&&approved&&c.bindingId===null,
-  grant:active&&!c.closed&&c.scopeValid&&approved&&c.bindingId!==null&&!terminal,
+  bind:active&&!c.closed&&c.scopeValid&&approved&&c.bindingId===null&&c.reopenedRevision==null,
+  grant:active&&!c.closed&&c.scopeValid&&approved&&c.bindingId!==null&&!terminal&&c.reopenedRevision==null,
   abandon:active&&!c.closed&&c.bindingId!==null&&c.latestFinalId===null&&!terminal,
   withdraw:c.bindingId!==null&&c.latestFinalAction==="published",
   close:active&&!c.closed&&(c.bindingId===null||terminal),

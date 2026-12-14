@@ -242,7 +242,7 @@ export async function readR25AdminOpening(viewer:R25Viewer,school:R25AdminSchool
  const staff=contexts.length?await adminList(token,"staff_options",{schoolId:school.id},signal):[];
  await verify(viewer,"admin",token,signal);return {config,contexts,staff};
 }
-const readAdminCircuit=(token:string,scope:R25AdminScope,signal:AbortSignal)=>adminRpc(token,"circuit_read",{p_school:scope.schoolId,p_scope:scope.scopeId},signal).then(v=>parseAdminCircuit(v,scope));
+const readAdminCircuit=(token:string,scope:R25AdminScope,signal:AbortSignal)=>adminRpc(token,"circuit_reopen_read",{p_school:scope.schoolId,p_scope:scope.scopeId},signal).then(v=>{const result=parseAdminCircuit(v,scope);if(result.reopeningCount===undefined)throw Error("ADMIN_INVALID");return result;});
 export async function readR25AdminCircuit(viewer:R25Viewer,scope:R25AdminScope,signal:AbortSignal){
  const token=await session(viewer,"admin",signal),result=await readAdminCircuit(token,scope,signal);
  await verify(viewer,"admin",token,signal);return result;
@@ -301,10 +301,11 @@ export async function readR25PedPage(viewer:R25Viewer,schoolId:string,after:stri
  const rows=parsePedPage(await pedagogicalRpc(token,"list",{p_school:schoolId,p_after:after,p_limit:PED_PAGE_SIZE},signal),schoolId,role==="teacher"?"teacher":"approver",after);
  await verify(viewer,role,token,signal);return rows;
 }
-const readRevision=(token:string,entry:PedEntry,revision:number|null,signal:AbortSignal)=>pedagogicalRpc(token,"revision_read",{p_school:entry.schoolId,p_scope:entry.scopeId,p_revision:revision},signal).then(v=>parsePedRevision(v,entry,revision));
+const readRevision=(token:string,entry:PedEntry,revision:number|null,signal:AbortSignal)=>pedagogicalRpc(token,"revision_reopen_read",{p_school:entry.schoolId,p_scope:entry.scopeId,p_revision:revision},signal).then(v=>{const result=parsePedRevision(v,entry,revision);if(!result.reopening)throw Error("PED_INVALID");return result;});
 async function readPed(token:string,entry:PedEntry,signal:AbortSignal){
- const d=parsePedDetail(await pedagogicalRpc(token,"read",{p_school:entry.schoolId,p_scope:entry.scopeId},signal),entry);
- return d.caseId===null?d:attachPedRevision(d,await readRevision(token,entry,null,signal));
+ const raw=await pedagogicalRpc(token,"read",{p_school:entry.schoolId,p_scope:entry.scopeId},signal);
+ if(raw&&typeof raw==="object"&&"caseId" in raw&&raw.caseId!==null){const r=await readRevision(token,entry,null,signal);return attachPedRevision(parsePedDetail(raw,entry,r),r);}
+ return parsePedDetail(raw,entry);
 }
 export async function readR25PedRevision(viewer:R25Viewer,entry:PedEntry,current:PedDetail,revision:number,signal:AbortSignal){
  const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
@@ -312,7 +313,7 @@ export async function readR25PedRevision(viewer:R25Viewer,entry:PedEntry,current
  const fresh=await readPed(token,entry,signal);
  if(!samePedDetail(current,fresh))throw Error("CONTROLS_CHANGED");
  const result=await readRevision(token,entry,revision,signal),r=fresh.revision;
- if(!r||result.caseId!==r.caseId||result.caseVersion!==r.caseVersion||result.documentRevision!==r.documentRevision||result.submittedDigest!==r.submittedDigest||result.liveDigest!==r.liveDigest||JSON.stringify(result.events)!==JSON.stringify(r.events)||JSON.stringify(result.revisions)!==JSON.stringify(r.revisions))throw Error("CONTROLS_CHANGED");
+ if(!r||result.caseId!==r.caseId||result.caseVersion!==r.caseVersion||result.documentRevision!==r.documentRevision||result.submittedDigest!==r.submittedDigest||result.liveDigest!==r.liveDigest||JSON.stringify(result.events)!==JSON.stringify(r.events)||JSON.stringify(result.revisions)!==JSON.stringify(r.revisions)||JSON.stringify(result.reopening?.history)!==JSON.stringify(r.reopening?.history)||result.reopening?.state!==r.reopening?.state||result.reopening?.bindingId!==r.reopening?.bindingId||result.reopening?.abandonedEventId!==r.reopening?.abandonedEventId||result.reopening?.withdrawnEventId!==r.reopening?.withdrawnEventId)throw Error("CONTROLS_CHANGED");
  await verify(viewer,role,token,signal);return result;
 }
 const requirePedEntry=(viewer:R25Viewer,entry:PedEntry)=>{const role=pedRole(viewer);if(entry.actorRole!==(role==="teacher"?"teacher":"approver"))throw Error("PED_INVALID");return role;};

@@ -33,6 +33,7 @@ on:
       - 'supabase/proposals/r25f2c2c3b_revision_family_discovery_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2c3b_post_approval_resubmit_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c3c_reopening_api_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f1a_*_admin_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f1b1_*_discovery_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql'
@@ -272,7 +273,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: R25 contracts and old R2 UI regression
-        run: node --experimental-strip-types --test tests/r25/ui-model.test.mjs tests/r25/operator-ui.test.mjs tests/r25/pdf-preparation-ui.test.mjs tests/r25/admin-ui.test.mjs tests/r25/pedagogical-ui.test.mjs tests/r25/appreciation-ui.test.mjs tests/r25/revision-ui.test.mjs scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs
+        run: node --experimental-strip-types --test tests/r25/ui-model.test.mjs tests/r25/operator-ui.test.mjs tests/r25/pdf-preparation-ui.test.mjs tests/r25/admin-ui.test.mjs tests/r25/pedagogical-ui.test.mjs tests/r25/appreciation-ui.test.mjs tests/r25/revision-ui.test.mjs tests/r25/reopening-ui.test.mjs scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs
       - name: Render candidate React view components without a live account
         run: node tests/r25/ui-render.mjs
       - name: Lint candidate UI and integration

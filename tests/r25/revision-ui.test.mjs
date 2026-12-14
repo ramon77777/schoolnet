@@ -29,6 +29,6 @@ test("preparation only after return/refusal; exact source and decision controls"
 });
 test("history is explicitly read-only, reread before decisions and release locked",()=>{
  const read=p=>readFileSync(p,"utf8"),api=read("src/features/official-documents/lib/r25PublicationUiApi.ts"),page=read("src/features/official-documents/pages/R25PedagogicalWorkspace.tsx");
- assert.match(api,/attachPedRevision\(d,await readRevision/);assert.match(api,/if\(!samePedDetail\(current,fresh\)\)/);assert.match(page,/detail&&selectedRevision===null&&<R25PedagogicalView/);assert.match(page,/selectedRevision!==null\|\|action/);
+ assert.match(api,/attachPedRevision\(parsePedDetail\(raw,entry,r\),r\)/);assert.match(api,/revision_reopen_read/);assert.match(api,/if\(!samePedDetail\(current,fresh\)\)/);assert.match(page,/detail&&selectedRevision===null&&<R25PedagogicalView/);assert.match(page,/selectedRevision!==null\|\|action/);
  assert.match(read("src/features/official-documents/lib/r25PublicationRelease.ts"),/SCHOOLNET_R25_RELEASED: boolean = false/);
 });

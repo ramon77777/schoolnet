@@ -39,7 +39,7 @@ const tupleKeys=["schoolId","schoolYearId","classId","periodId","studentId"] as 
 const coreKeys="scopeId,schoolId,schoolYearId,classId,periodId,studentId,actorRole,validUntil,caseId,caseVersion,caseState,specimenOnly";
 const validCase=(state:unknown,version:unknown):boolean=>typeof version==="number"&&Number.isInteger(version)&&version>=2&&version<=150&&(state==="submitted"?version%3===2:typeof state==="string"&&["approved","correction_requested","refused"].includes(state)&&version%3===0);
 const editableCase=(state:PedCaseState|null,version:number|null)=> (state==="correction_requested"||state==="refused")&&version!==null&&version<150;
-export const canPreparePed=(d:PedDetail)=>d.caseId===null||(editableCase(d.caseState,d.caseVersion)&&d.revision?.canPrepare===true);
+export const canPreparePed=(d:PedDetail)=>d.caseId===null||(d.revision?.canPrepare===true&&(editableCase(d.caseState,d.caseVersion)||(d.caseState==="approved"&&d.revision.reopening?.state==="authorized"&&d.revision.caseVersion===d.caseVersion)));
 export const caseLabel=(state:PedCaseState|null)=>state==="submitted"?"Soumis":state==="approved"?"Approuvé":state==="correction_requested"?"Correction demandée":state==="refused"?"Refusé":"En préparation";
 const core=(o:Record<string,unknown>,schoolId:string,role:PedRole)=>{
  const scopeId=id(o.scopeId),schoolYearId=id(o.schoolYearId),classId=id(o.classId),periodId=id(o.periodId),studentId=id(o.studentId),caseId=nullableId(o.caseId);
@@ -98,7 +98,7 @@ function parsePreview(v:unknown,entry:PedEntry):PedPreview{
  const studentCount=integer(rank.studentCount,1,250);
  return {averageOn20:number(o.averageOn20,0,20),rank:integer(rank.rank,1,studentCount),studentCount,officialName:str(i.officialName,150),identity:parseIdentity({...i,sourceReference:null,canEdit:false},entry.actorRole),subjects,comments,attendance:parseAttendance(p.attendance),council:decision(c.decision)};
 }
-export function parsePedDetail(raw:unknown,entry:PedEntry):PedDetail{
+export function parsePedDetail(raw:unknown,entry:PedEntry,revision?:PedRevision):PedDetail{
  const o=object(raw);exact(o,coreKeys+",packageState,liveDigest,submittedDigest,sourceMatches,policyReady,identity,subjects,council,preview,requiresAttendanceAck,canSubmit,canApprove");
  sameTuple(o,entry);if(o.scopeId!==entry.scopeId||(entry.caseId!==null&&o.caseId!==entry.caseId))fail();
  const c=core(o,entry.schoolId,entry.actorRole),identityEnvelope=object(o.identity);sameTuple(identityEnvelope,entry);if(identityEnvelope.previewOnly!==true||identityEnvelope.rule!=="OBSERVED_SESSIONS_V1")fail();
@@ -108,7 +108,7 @@ export function parsePedDetail(raw:unknown,entry:PedEntry):PedDetail{
  const liveDigest=digest(o.liveDigest),submittedDigest=digest(o.submittedDigest),sourceMatches=o.sourceMatches===null?null:bool(o.sourceMatches),policyReady=bool(o.policyReady),canSubmit=bool(o.canSubmit),canApprove=bool(o.canApprove),requiresAttendanceAck=bool(o.requiresAttendanceAck),preview=o.preview===null?null:parsePreview(o.preview,entry);
  if((packageState==="ready")!==(liveDigest!==null)||(c.caseId===null?(submittedDigest!==null||sourceMatches!==null||(preview!==null)!==(packageState==="ready")):(submittedDigest===null||sourceMatches===null||preview===null)))fail();
  if(sourceMatches===true&&liveDigest!==submittedDigest)fail();
- if(c.caseId!==null&&!editableCase(c.caseState,c.caseVersion)&&(identity.canEdit||subjects.some(s=>s.canSign||s.canRevoke)||council.canPropose||council.canConfirm||council.canReturn||canSubmit))fail();
+ if(c.caseId!==null&&!editableCase(c.caseState,c.caseVersion)&&!(c.caseState==="approved"&&revision?.reopening?.state==="authorized"&&revision.canPrepare&&revision.caseId===c.caseId&&revision.caseVersion===c.caseVersion&&revision.schoolId===c.schoolId&&revision.scopeId===c.scopeId&&revision.actorRole===c.actorRole&&revision.submittedDigest===submittedDigest)&&(identity.canEdit||subjects.some(s=>s.canSign||s.canRevoke)||council.canPropose||council.canConfirm||council.canReturn||canSubmit))fail();
  if(canSubmit!==(entry.actorRole==="teacher"&&c.caseId===null&&policyReady&&packageState==="ready")||canApprove!==(entry.actorRole==="approver"&&c.caseState==="submitted"&&c.caseVersion===2&&policyReady&&sourceMatches===true))fail();
  if(requiresAttendanceAck!==(packageState==="ready"&&attendance.state==="no_sessions"))fail();
  return {...c,packageState,liveDigest,submittedDigest,sourceMatches,policyReady,identity,attendance,subjects,council,preview,requiresAttendanceAck,canSubmit,canApprove};
@@ -116,7 +116,7 @@ export function parsePedDetail(raw:unknown,entry:PedEntry):PedDetail{
 export type PedAppreciationEvent={eventId:string;previousId:string|null;body:string;createdAt:string};
 export type PedAppreciationPage={schoolId:string;scopeId:string;subjectId:string|null;current:PedAppreciationEvent|null;history:PedAppreciationEvent[];nextBefore:string|null;canWrite:boolean;specimenOnly:true};
 export type PedAppreciationAction={kind:"appreciation";subjectId:string|null;expected:string|null;previousBody:string|null;body:string};
-export type PedAction=PedAppreciationAction|{kind:"revision_decide";decision:"correction_requested"|"approval_refused";reason:string}|{kind:"revision_submit";ack:boolean}|{kind:"revision_approve"}|{kind:"identity";data:PedIdentityInput;photoAction:"keep"|"remove"|"replace";photoBase64:string|null}|{kind:"visa";subjectId:string;action:"signed"|"revoked"}|{kind:"council";action:"proposed"|"confirmed"|"returned";decision:PedDecision|null;reason:string|null}|{kind:"submit";ack:boolean}|{kind:"approve"};
+export type PedAction=PedAppreciationAction|{kind:"approval_reopen";reason:string}|{kind:"revision_decide";decision:"correction_requested"|"approval_refused";reason:string}|{kind:"revision_submit";ack:boolean}|{kind:"revision_approve"}|{kind:"identity";data:PedIdentityInput;photoAction:"keep"|"remove"|"replace";photoBase64:string|null}|{kind:"visa";subjectId:string;action:"signed"|"revoked"}|{kind:"council";action:"proposed"|"confirmed"|"returned";decision:PedDecision|null;reason:string|null}|{kind:"submit";ack:boolean}|{kind:"approve"};
 function appreciationEvent(v:unknown):PedAppreciationEvent{
  const o=object(v);exact(o,"eventId,previousId,body,createdAt");
  const event={eventId:id(o.eventId),previousId:nullableId(o.previousId),body:appreciationText(o.body),createdAt:stamp(o.createdAt)};
@@ -181,6 +181,11 @@ export function pedCommand(d:PedDetail,a:PedAction,key:string):{endpoint:string;
  }
  id(key);
  const r=d.revision;
+ if(a.kind==="approval_reopen"){
+  const x=r?.reopening;
+  if(!r||!x?.canReopen||d.actorRole!=="approver"||d.caseState!=="approved"||r.selectedRevision!==r.documentRevision||r.caseId!==d.caseId||r.caseVersion!==d.caseVersion||!["unbound","abandoned","withdrawn"].includes(x.state))return fail();
+  return {endpoint:"approval_reopen",body:{...base,p_case:r.caseId,p_version:r.caseVersion,p_digest:r.submittedDigest,p_binding:x.bindingId,p_abandoned:x.abandonedEventId,p_withdrawn:x.withdrawnEventId,p_key:key,p_reason:revisionReason(a.reason)}};
+ }
  if(a.kind==="revision_decide"||a.kind==="revision_submit"||a.kind==="revision_approve"){
   if(!r||r.selectedRevision!==r.documentRevision||r.caseId!==d.caseId||r.caseVersion!==d.caseVersion)fail();
   const common={...base,p_case:r.caseId,p_version:r.caseVersion,p_key:key};
@@ -200,6 +205,11 @@ export function parsePedMutation(v:unknown,d:PedDetail,a:PedAction){
  else if(a.kind==="identity"){exact(o,"eventId,version,scopeId,specimenOnly");id(o.eventId);if(o.version!==d.identity.recordVersion+1)fail();}
  else if(a.kind==="visa"){exact(o,"eventId,action,scopeId,subjectId,specimenOnly");id(o.eventId);if(o.action!==a.action||o.subjectId!==a.subjectId)fail();}
  else if(a.kind==="council"){exact(o,"eventId,action,scopeId,specimenOnly");id(o.eventId);if(o.action!==a.action)fail();}
+ else if(a.kind==="approval_reopen"){
+  const r=d.revision,x=r?.reopening;if(!r||!x?.canReopen)fail();
+  exact(o,"scopeId,caseId,documentRevision,caseVersion,authorizationId,publicationState,replayed,specimenOnly");id(o.authorizationId);bool(o.replayed);
+  if(o.caseId!==r.caseId||o.documentRevision!==r.documentRevision||o.caseVersion!==r.caseVersion||o.publicationState!==x.state)fail();
+ }
  else if(a.kind==="revision_decide"||a.kind==="revision_submit"||a.kind==="revision_approve"){
   const r=d.revision;if(!r)fail();exact(o,"caseId,state,version,documentRevision,replayed,scopeId,specimenOnly");bool(o.replayed);
   const submit=a.kind==="revision_submit",state=submit?"submitted":a.kind==="revision_approve"?"approved":a.decision==="approval_refused"?"refused":"correction_requested";
@@ -211,6 +221,7 @@ export const packageLabel=(state:string):string=>({"dossier_incomplete":"Résult
 export const subjectLabel=(state:string):string=>({"ready":"Résultats et appréciation prêts","unassigned":"Aucun enseignant affecté","assignment_review":"Affectation à vérifier","results_incomplete":"Résultats incomplets","appreciation_missing":"Appréciation manquante","pending":"Visa en attente","valid":"Visa valide","revoked":"Visa révoqué","stale":"À revoir : source modifiée"} as Record<string,string>)[state]??"État non reconnu";
 
 export function actionTitle(a:PedAction):string{
+ if(a.kind==="approval_reopen")return "Autoriser une correction";
  if(a.kind==="revision_decide")return a.decision==="approval_refused"?"Refuser le bulletin":"Demander une correction";
  if(a.kind==="revision_submit")return "Soumettre la nouvelle révision";
  if(a.kind==="revision_approve")return "Approuver la révision";
@@ -222,37 +233,63 @@ export function actionTitle(a:PedAction):string{
 }
 
 export type PedRevisionEvent={eventId:string;action:"case_opened"|"review_submitted"|"correction_requested"|"approval_refused"|"revision_started"|"approval_granted";fromState:string;toState:string;fromVersion:number;toVersion:number;reason:string|null;actorName:string;createdAt:string};
-export type PedRevision={schoolId:string;scopeId:string;caseId:string;actorRole:PedRole;caseState:PedCaseState;caseVersion:number;documentRevision:number;selectedRevision:number;submittedDigest:string;selectedDigest:string;frozenPreview:PedPreview;liveState:string;liveDigest:string|null;livePreview:PedPreview|null;sourceMatches:boolean;canPrepare:boolean;canDecide:boolean;canApprove:boolean;canResubmit:boolean;requiresAttendanceAck:boolean;identity:PedIdentity|null;attendance:PedAttendance|null;subjects:PedSubject[];council:PedCouncil|null;events:PedRevisionEvent[];revisions:{revision:number;digest:string;capturedAt:string}[];specimenOnly:true};
+export type ReopeningState="not_approved"|"limit"|"authorized"|"unbound"|"abandoned"|"withdrawn"|"abandon_required"|"withdraw_required"|"blocked";
+export type PedReopeningEvent={authorizationId:string;revision:number;caseVersion:number;digest:string;reason:string;actorName:string;createdAt:string;publicationState:"unbound"|"abandoned"|"withdrawn"};
+export type PedReopening={state:ReopeningState;bindingId:string|null;abandonedEventId:string|null;withdrawnEventId:string|null;canReopen:boolean;history:PedReopeningEvent[]};
+export type PedRevision={reopening?:PedReopening;schoolId:string;scopeId:string;caseId:string;actorRole:PedRole;caseState:PedCaseState;caseVersion:number;documentRevision:number;selectedRevision:number;submittedDigest:string;selectedDigest:string;frozenPreview:PedPreview;liveState:string;liveDigest:string|null;livePreview:PedPreview|null;sourceMatches:boolean;canPrepare:boolean;canDecide:boolean;canApprove:boolean;canResubmit:boolean;requiresAttendanceAck:boolean;identity:PedIdentity|null;attendance:PedAttendance|null;subjects:PedSubject[];council:PedCouncil|null;events:PedRevisionEvent[];revisions:{revision:number;digest:string;capturedAt:string}[];specimenOnly:true};
 export function validRevisionReason(v:unknown):v is string{
  return typeof v==="string"&&Array.from(v.trim()).length>=5&&Array.from(v.trim()).length<=2000&&Array.from(v).every(c=>{const n=c.codePointAt(0)??0;return n!==0&&(n<0xd800||n>0xdfff);});
 }
 function revisionReason(v:unknown):string{if(!validRevisionReason(v))fail();return v.trim();}
 const requiredDigest=(v:unknown):string=>digest(v)??fail();
 export function parsePedRevision(raw:unknown,entry:PedEntry,selected:number|null):PedRevision{
- const o=object(raw);exact(o,"schoolId,scopeId,caseId,actorRole,caseState,caseVersion,documentRevision,selectedRevision,submittedDigest,selectedDigest,frozenPreview,liveState,liveDigest,livePreview,sourceMatches,canPrepare,canDecide,canApprove,canResubmit,requiresAttendanceAck,identity,subjects,council,events,revisions,specimenOnly");
+ const o=object(raw),hasReopening=Object.prototype.hasOwnProperty.call(o,"reopening");exact(o,"schoolId,scopeId,caseId,actorRole,caseState,caseVersion,documentRevision,selectedRevision,submittedDigest,selectedDigest,frozenPreview,liveState,liveDigest,livePreview,sourceMatches,canPrepare,canDecide,canApprove,canResubmit,requiresAttendanceAck,identity,subjects,council,events,revisions,specimenOnly"+(hasReopening?",reopening":""));
  if(o.schoolId!==entry.schoolId||o.scopeId!==entry.scopeId||o.actorRole!==entry.actorRole||o.specimenOnly!==true||(entry.caseId!==null&&o.caseId!==entry.caseId))fail();
  const caseId=id(o.caseId),caseState=one(o.caseState,["submitted","approved","correction_requested","refused"] as const),caseVersion=integer(o.caseVersion,2,150),documentRevision=integer(o.documentRevision,1,50),selectedRevision=integer(o.selectedRevision,1,documentRevision);
  if(!validCase(caseState,caseVersion)||caseVersion!==3*documentRevision-(caseState==="submitted"?1:0)||selectedRevision!==(selected??documentRevision))fail();
  const submittedDigest=requiredDigest(o.submittedDigest),selectedDigest=requiredDigest(o.selectedDigest),frozenPreview=parsePreview(o.frozenPreview,entry);
  const liveState=one(o.liveState,["dossier_incomplete","ranking_pending","subject_visas_pending","identity_pending","council_pending","attendance_review","ready"] as const),liveDigest=digest(o.liveDigest),sourceMatches=bool(o.sourceMatches),canPrepare=bool(o.canPrepare),canDecide=bool(o.canDecide),canApprove=bool(o.canApprove),canResubmit=bool(o.canResubmit),requiresAttendanceAck=bool(o.requiresAttendanceAck),livePreview=o.livePreview===null?null:parsePreview(o.livePreview,entry);
- if((liveState==="ready")!==(liveDigest!==null)||sourceMatches!==(liveState==="ready"&&liveDigest===submittedDigest)||canPrepare!==editableCase(caseState,caseVersion)||canDecide!==(entry.actorRole==="approver"&&caseState==="submitted")||canApprove!==(canDecide&&documentRevision>1&&selectedRevision===documentRevision&&sourceMatches)||canResubmit!==(entry.actorRole==="teacher"&&canPrepare&&liveState==="ready"&&liveDigest!==submittedDigest)||(livePreview!==null)!==(canPrepare&&liveState==="ready"))fail();
+ if((liveState==="ready")!==(liveDigest!==null)||sourceMatches!==(liveState==="ready"&&liveDigest===submittedDigest)||canDecide!==(entry.actorRole==="approver"&&caseState==="submitted")||canApprove!==(canDecide&&documentRevision>1&&selectedRevision===documentRevision&&sourceMatches)||canResubmit!==(entry.actorRole==="teacher"&&canPrepare&&liveState==="ready"&&liveDigest!==submittedDigest)||(livePreview!==null)!==(canPrepare&&liveState==="ready"))fail();
  const revisions=list(o.revisions,documentRevision,documentRevision).map((v,i)=>{const x=object(v);exact(x,"revision,digest,capturedAt");if(x.revision!==i+1)fail();return {revision:i+1,digest:requiredDigest(x.digest),capturedAt:stamp(x.capturedAt)};});
  if(revisions[documentRevision-1].digest!==submittedDigest||revisions[selectedRevision-1].digest!==selectedDigest||revisions.some((x,i)=>i>0&&(x.digest===revisions[i-1].digest||Date.parse(x.capturedAt)<Date.parse(revisions[i-1].capturedAt))))fail();
+ let reopening:PedReopening|undefined;
+ if(hasReopening){
+  const x=object(o.reopening);exact(x,"state,bindingId,abandonedEventId,withdrawnEventId,canReopen,history");
+  const state=one(x.state,["not_approved","limit","authorized","unbound","abandoned","withdrawn","abandon_required","withdraw_required","blocked"] as const),bindingId=nullableId(x.bindingId),abandonedEventId=nullableId(x.abandonedEventId),withdrawnEventId=nullableId(x.withdrawnEventId),canReopen=bool(x.canReopen);
+  const history=list(x.history,0,Math.min(documentRevision,49)).map(v=>{
+   const h=object(v);exact(h,"authorizationId,revision,caseVersion,digest,reason,actorName,createdAt,publicationState");
+   const revision=integer(h.revision,1,Math.min(documentRevision,49)),version=integer(h.caseVersion,3,147),d=requiredDigest(h.digest);
+   if(version!==revision*3||revisions[revision-1].digest!==d)fail();
+   return {authorizationId:id(h.authorizationId),revision,caseVersion:version,digest:d,reason:revisionReason(h.reason),actorName:str(h.actorName),createdAt:stamp(h.createdAt),publicationState:one(h.publicationState,["unbound","abandoned","withdrawn"] as const)};
+  });
+  if(new Set(history.map(h=>h.authorizationId)).size!==history.length||history.some((h,i)=>i>0&&(h.revision<=history[i-1].revision||Date.parse(h.createdAt)<Date.parse(history[i-1].createdAt))))fail();
+  const current=history.find(h=>h.revision===documentRevision);
+  if((state==="authorized")!==(current!==undefined)||((caseState==="approved")!==(state!=="not_approved"))||(caseState==="approved"&&((documentRevision===50)!==(state==="limit"))))fail();
+  const terminal=state==="authorized"?current?.publicationState:state;
+  if(terminal==="unbound"||["not_approved","limit","blocked"].includes(state)){if(bindingId!==null||abandonedEventId!==null||withdrawnEventId!==null)fail();}
+  else if(terminal==="abandoned"){if(!bindingId||!abandonedEventId||withdrawnEventId!==null)fail();}
+  else if(terminal==="withdrawn"){if(!bindingId||!withdrawnEventId||abandonedEventId!==null)fail();}
+  else if(!bindingId||abandonedEventId!==null||withdrawnEventId!==null)fail();
+  if(canReopen!==(entry.actorRole==="approver"&&selectedRevision===documentRevision&&["unbound","abandoned","withdrawn"].includes(state)))fail();
+  reopening={state,bindingId,abandonedEventId,withdrawnEventId,canReopen,history};
+ }
+ if(canPrepare!==(editableCase(caseState,caseVersion)||(caseState==="approved"&&reopening?.state==="authorized")))fail();
  let previous="none",revisionCount=0;
  const events=list(o.events,caseVersion,caseVersion).map((v,i)=>{
   const e=object(v);exact(e,"eventId,action,fromState,toState,fromVersion,toVersion,reason,actorName,createdAt");
   const action=one(e.action,["case_opened","review_submitted","correction_requested","approval_refused","revision_started","approval_granted"] as const);
   const transition={case_opened:["none","draft"],review_submitted:["draft","submitted"],correction_requested:["submitted","correction_requested"],approval_refused:["submitted","refused"],revision_started:[previous,"draft"],approval_granted:["submitted","approved"]}[action];
-  if(e.fromVersion!==i||e.toVersion!==i+1||e.fromState!==previous||e.fromState!==transition[0]||e.toState!==transition[1]||(action==="revision_started"&&!["correction_requested","refused"].includes(previous))||(action==="case_opened"&&i!==0))fail();
+  if(e.fromVersion!==i||e.toVersion!==i+1||e.fromState!==previous||e.fromState!==transition[0]||e.toState!==transition[1]||(action==="revision_started"&&!["correction_requested","refused"].includes(previous)&&!(previous==="approved"&&reopening?.history.some(h=>h.caseVersion===i)))||(action==="case_opened"&&i!==0))fail();
   const reason=action==="correction_requested"||action==="approval_refused"?revisionReason(e.reason):e.reason===null?null:fail();
   previous=transition[1];if(action==="review_submitted")revisionCount++;
   return {eventId:id(e.eventId),action,fromState:transition[0],toState:transition[1],fromVersion:i,toVersion:i+1,reason,actorName:str(e.actorName),createdAt:stamp(e.createdAt)};
  });
  if(previous!==caseState||revisionCount!==documentRevision||new Set(events.map(e=>e.eventId)).size!==events.length||events.some((e,i)=>i>0&&Date.parse(e.createdAt)<Date.parse(events[i-1].createdAt)))fail();
+ if(reopening?.history.some(h=>{const approval=events[h.caseVersion-1],start=events[h.caseVersion];return !approval||approval.action!=="approval_granted"||approval.actorName!==h.actorName||Date.parse(h.createdAt)<Date.parse(approval.createdAt)||(h.revision<documentRevision&&(!start||start.action!=="revision_started"||start.fromState!=="approved"||Date.parse(start.createdAt)<Date.parse(h.createdAt)));}))fail();
  let identity:PedIdentity|null=null,attendance:PedAttendance|null=null,council:PedCouncil|null=null,subjects:PedSubject[]=[];
  if(canPrepare){const envelope=object(o.identity);sameTuple(envelope,entry);if(envelope.previewOnly!==true||envelope.rule!=="OBSERVED_SESSIONS_V1")fail();identity=parseIdentity(envelope.identity,entry.actorRole);attendance=parseAttendance(envelope.attendance);council=parseCouncil(o.council,entry);subjects=list(o.subjects,1,2).map(v=>parseSubject(v,entry.actorRole));if(new Set(subjects.map(s=>s.subjectId)).size!==subjects.length||requiresAttendanceAck!==(liveState==="ready"&&attendance.state==="no_sessions"))fail();}
  else if(o.identity!==null||o.council!==null||list(o.subjects,0,0).length!==0)fail();
- return {schoolId:entry.schoolId,scopeId:entry.scopeId,caseId,actorRole:entry.actorRole,caseState,caseVersion,documentRevision,selectedRevision,submittedDigest,selectedDigest,frozenPreview,liveState,liveDigest,livePreview,sourceMatches,canPrepare,canDecide,canApprove,canResubmit,requiresAttendanceAck,identity,attendance,subjects,council,events,revisions,specimenOnly:true};
+ return {...(reopening?{reopening}:{}),schoolId:entry.schoolId,scopeId:entry.scopeId,caseId,actorRole:entry.actorRole,caseState,caseVersion,documentRevision,selectedRevision,submittedDigest,selectedDigest,frozenPreview,liveState,liveDigest,livePreview,sourceMatches,canPrepare,canDecide,canApprove,canResubmit,requiresAttendanceAck,identity,attendance,subjects,council,events,revisions,specimenOnly:true};
 }
 export function attachPedRevision(d:PedDetail,r:PedRevision):PedDetail{
  if(d.schoolId!==r.schoolId||d.scopeId!==r.scopeId||d.caseId!==r.caseId||d.actorRole!==r.actorRole||d.caseState!==r.caseState||d.caseVersion!==r.caseVersion||d.submittedDigest!==r.submittedDigest||d.liveDigest!==r.liveDigest||d.packageState!==r.liveState||d.sourceMatches!==r.sourceMatches||d.requiresAttendanceAck!==r.requiresAttendanceAck||r.selectedRevision!==r.documentRevision||JSON.stringify(d.preview)!==JSON.stringify(r.frozenPreview))fail();
