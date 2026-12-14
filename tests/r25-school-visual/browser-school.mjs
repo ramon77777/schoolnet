@@ -16,8 +16,29 @@ try{
  for(let i=0;i<80;i++){if(child.exitCode!==null)throw Error("Vite exited");try{if((await fetch(origin)).ok)break;}catch{}if(i===79)throw Error("Vite unavailable");await new Promise(r=>setTimeout(r,250));}
  browser=await chromium.launch({executablePath:process.env.SCHOOLNET_CHROME_PATH,args:["--no-sandbox"]});
  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block",acceptDownloads:true});
- const external=[],errors=[];
- await context.route("**/*",route=>{const url=new URL(route.request().url());if(url.origin===origin)return route.continue();external.push(url.origin);return route.abort();});
+ const external=[],errors=[],internal=new Map();
+ // Chromium's built-in PDF viewer opens non-network URLs with opaque
+ // origins (data:, chrome-extension:, chrome:). Do not confuse them with
+ // external HTTP(S), or permit arbitrary opaque/file/extension URLs.
+ const pdfExtension="mhjfbmdgcfjbbpaeojofohoefgiehjai";
+ const classify=url=>{
+  if(url.protocol==="http:"||url.protocol==="https:")return url.origin===origin?"loopback":"forbidden";
+  if(url.protocol==="blob:")return url.origin===origin?"local-blob":"forbidden";
+  if(url.protocol==="data:")return "inline-data";
+  if(url.protocol==="about:"&&url.pathname==="blank")return "blank";
+  if(url.protocol==="chrome-extension:"&&url.hostname===pdfExtension)return "chromium-pdf";
+  if(url.protocol==="chrome:"&&["resources","theme","pdf","pdf-viewer"].includes(url.hostname))return "chromium-resource";
+  if(url.protocol==="chrome-untrusted:"&&["pdf","pdf-viewer"].includes(url.hostname))return "chromium-pdf";
+  return "forbidden";
+ };
+ for(const u of ["https://schoolnet.invalid/","http://127.0.0.1:5179/","file:///etc/passwd","blob:https://schoolnet.invalid/fake","chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/index.html"])assert.equal(classify(new URL(u)),"forbidden");
+ assert.equal(classify(new URL(origin+"/")),"loopback");assert.equal(classify(new URL("data:application/pdf,local")),"inline-data");
+ await context.route("**/*",route=>{
+  const url=new URL(route.request().url()),kind=classify(url);
+  if(kind==="forbidden"){external.push({protocol:url.protocol,host:url.host,origin:url.origin});return route.abort();}
+  if(kind!=="loopback")internal.set(kind,(internal.get(kind)??0)+1);
+  return route.continue();
+ });
  const page=await context.newPage();page.on("pageerror",e=>errors.push(e.message));
  const id=n=>"a1000000-0000-4000-8000-"+String(n).padStart(12,"0");
  const button=name=>page.getByRole("button",{name,exact:true}),txt=value=>page.getByText(value,{exact:true});
@@ -71,9 +92,18 @@ try{
   await section.getByRole("button",{name:"Consulter le bulletin PDF"}).click();
   await visible(section.getByText("Fichier original vérifié · aperçu temporaire",{exact:true}));
   const checked=section.getByRole("checkbox");assert.ok(await checked.isDisabled());assert.ok(await visa.isDisabled());
-  const link=section.getByRole("link",{name:"Ouvrir le PDF dans un nouvel onglet"});assert.match(await link.getAttribute("href"),/^blob:/);
-  // Observe the real link click and local Blob, never a hosted PDF URL.
-  await link.click();await checked.check();assert.ok(await visa.isEnabled());await snap(name);
+  const link=section.getByRole("link",{name:"Ouvrir le PDF dans un nouvel onglet"}),href=await link.getAttribute("href");
+  assert.ok(href);assert.equal(classify(new URL(href)),"local-blob");
+  // Independently read the actual temporary Blob before the real click;
+  // the PDF viewer may use its own internal non-network resources.
+  const localPdf=await page.evaluate(async url=>{
+   const response=await fetch(url),buf=new Uint8Array(await response.arrayBuffer());
+   return {ok:response.ok,type:response.headers.get("content-type"),length:buf.length,header:new TextDecoder().decode(buf.slice(0,5)),tail:new TextDecoder().decode(buf.slice(-16))};
+  },href);
+  assert.equal(localPdf.ok,true);assert.equal(localPdf.type,"application/pdf");assert.ok(localPdf.length>=500);assert.equal(localPdf.header,"%PDF-");assert.ok(localPdf.tail.includes("%%EOF"));
+  const [popup]=await Promise.all([context.waitForEvent("page",{timeout:15000}),link.click()]);
+  await checked.check();assert.ok(await visa.isEnabled());await snap(name);
+  assert.ok(!popup.isClosed(),"PDF consultation tab opened");
   await visa.click();await visible(txt("Visa administratif enregistré. La publication exige des décisions distinctes dans le circuit habilité."));
   for(const p of context.pages())if(p!==page)await p.close();
   assert.ok((await audit()).pdf.visaId);
@@ -143,6 +173,7 @@ try{
  await actor("approver");await operator();await snap("09-mobile-publication");
  await page.reload();await operator();await writes([]);
  assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+ console.log("F3-C non-network resource classifications: "+JSON.stringify(Object.fromEntries(internal)));
  assert.deepEqual(external,[],"External requests forbidden");assert.deepEqual(errors,[],"Unexpected page errors");
  console.log("PASS R25 F3-C SCHOOL ADMIN BROWSER: actual React UI, synthetic local transport, responsive, roles, no external requests, no persistence");
 }finally{if(browser)await browser.close();child.kill();if(logs.includes("error")||logs.includes("Error"))console.log(logs.slice(-4000));}
