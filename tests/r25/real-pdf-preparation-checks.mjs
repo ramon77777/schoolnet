@@ -4,15 +4,16 @@
 import assert from "node:assert/strict";
 import {pdfWorkerName,pdfWorkerFunctions,pdfWorkerTable,grantPdfWorker,revokePdfWorker,assertPdfWorkerClosed} from "./pdf-worker-disposable.mjs";
 const deny=r=>assert.ok([400,401,403,404,409,422].includes(r.status),"Unexpected HTTP "+r.status+" "+String(r.data?.code??""));
-export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path}){
+export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path,revision=1}){
+ const caseVersion=3*revision;
  const n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas";
- const input={schoolId:school.slice(1,-1),caseId:cid.slice(1,-1),caseVersion:3,action:"prepare"};
+ const input={schoolId:school.slice(1,-1),caseId:cid.slice(1,-1),caseVersion,action:"prepare"};
  const edge=(who=7,body=input,opts={})=>qa.callEdge(who,body,{name:"schoolnet-r25-pdf-preparation-local-qa",...opts});
  const counts=()=>JSON.parse(exec("SELECT jsonb_build_object('reservation',(SELECT count(*) FROM "+pdfWorkerTable+"),'objects',(SELECT count(*) FROM storage.objects),'manifest',(SELECT count(*) FROM "+a+"),'visa',(SELECT count(*) FROM "+v+"))"));
  const empty={reservation:0,objects:0,manifest:0,visa:0};
  const checked=async(body,who=7)=>{const r=await edge(who,body);assert.equal(r.status,200,"PDF Edge "+body.action+" HTTP "+r.status);assert.match(r.headers.get("cache-control")??"",/private, no-store/);return r.json();};
  const auth=qa.user(7).claims;
- const src={p_school:input.schoolId,p_case:input.caseId,p_version:3,p_action:"source",p_actor:auth.sub,p_session:auth.session_id,p_exp:auth.exp,p_sha:null,p_bytes:null,p_fingerprint:null,p_content:null};
+ const src={p_school:input.schoolId,p_case:input.caseId,p_version:caseVersion,p_action:"source",p_actor:auth.sub,p_session:auth.session_id,p_exp:auth.exp,p_sha:null,p_bytes:null,p_fingerprint:null,p_content:null};
  assertPdfWorkerClosed(exec);assert.deepEqual(counts(),empty);deny(await qa.rpc("service",pdfWorkerName,src));
  exec("BEGIN; GRANT USAGE ON SCHEMA schoolnet_private TO service_role; "+grantPdfWorker+" NOTIFY pgrst,'reload schema'; COMMIT;");
  try{
@@ -23,8 +24,8 @@ export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path})
   assert.equal((await edge(7,input,{raw:true,origin:"https://evil.invalid"})).status,403);
   for(const who of [null,"bad"])assert.equal((await edge(who)).status,401);
   for(const who of [5,6,8,9,40,41,62])deny(await edge(who));
-  deny(await edge(7,{...input,caseVersion:4}));deny(await edge(7,{...input,actorId:auth.sub}));deny(await edge(7,{...input,p_content:"fake"}));
-  const status=await checked({...input,action:"status"});assert.deepEqual(status,{caseId:input.caseId,caseVersion:3,artifactId:null,visaId:null,sha256:null,bytes:null,specimenOnly:true});
+  deny(await edge(7,{...input,caseVersion:caseVersion+1}));deny(await edge(7,{...input,actorId:auth.sub}));deny(await edge(7,{...input,p_content:"fake"}));
+  const status=await checked({...input,action:"status"});assert.deepEqual(status,{caseId:input.caseId,caseVersion,artifactId:null,visaId:null,sha256:null,bytes:null,specimenOnly:true});
   const session=qa.session(7),prior=exec("SELECT coalesce(not_after::text,'NULL') FROM auth.sessions WHERE id="+session);
   exec("UPDATE auth.sessions SET not_after=clock_timestamp()-interval '1 minute' WHERE id="+session);
   try{deny(await edge());}finally{exec("UPDATE auth.sessions SET not_after="+(prior==="NULL"?"NULL":lit(prior)+"::timestamptz")+" WHERE id="+session);}
@@ -37,13 +38,13 @@ export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path})
   const manifest=await checked(input);assert.equal(manifest.action,"register");assert.equal(manifest.replayed,false);assert.equal(manifest.visaId,null);
   assert.equal(manifest.sha256,rendered.sha256);assert.equal(manifest.bytes,rendered.bytes.length);
   assert.deepEqual(counts(),{reservation:1,objects:1,manifest:1,visa:0});
-  assert.equal(exec("SELECT count(*) FROM storage.objects o JOIN "+pdfWorkerTable+" r ON r.case_id="+cid+" WHERE o.name="+lit(path)+" AND o.created_at>=r.created_at"),"1");
+  assert.equal(exec("SELECT count(*) FROM storage.objects o JOIN "+pdfWorkerTable+" r ON r.case_id="+cid+" WHERE r.document_revision="+revision+" AND o.name="+lit(path)+" AND o.created_at>=r.created_at"),"1");
   const fp=exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+","+rendered.bytes.length+")");
   assert.match(fp,/^[a-f0-9]{64}$/);
   const replay=await checked(input);assert.equal(replay.replayed,true);assert.equal(replay.artifactId,manifest.artifactId);
   assert.equal(exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+","+rendered.bytes.length+")"),fp);
   const preview={...input,action:"preview",artifactId:manifest.artifactId,sha256:manifest.sha256,bytes:manifest.bytes};
-  const raw=await edge(7,preview);assert.equal(raw.status,200);assert.equal(raw.headers.get("content-type"),"application/pdf");assert.match(raw.headers.get("cache-control"),/no-store/);assert.deepEqual(Buffer.from(await raw.arrayBuffer()),rendered.bytes);
+  const raw=await edge(7,preview);assert.equal(raw.status,200);assert.equal(raw.headers.get("content-type"),"application/pdf");assert.match(raw.headers.get("content-disposition")??"",new RegExp("R"+revision+"\\.pdf"));assert.match(raw.headers.get("cache-control"),/no-store/);assert.deepEqual(Buffer.from(await raw.arrayBuffer()),rendered.bytes);
   await qa.assertPrivate(7,path);await qa.assertPrivate(5,path);
   for(const who of [5,6,8,40,41])deny(await edge(who,preview));
   deny(await edge(7,{...preview,sha256:"a".repeat(64),action:"visa"}));
@@ -54,8 +55,10 @@ export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path})
   const again=await edge(7,preview);assert.equal(again.status,200);assert.deepEqual(Buffer.from(await again.arrayBuffer()),rendered.bytes);
   assert.equal(exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+","+rendered.bytes.length+")"),fp);
   assert.deepEqual(counts(),{reservation:1,objects:1,manifest:1,visa:1});
+  assert.equal(exec("SELECT document_revision FROM "+pdfWorkerTable+" WHERE case_id="+cid),String(revision));
+  if(revision===2){deny(await edge(7,{...input,caseVersion:3}));deny(await edge(9,preview));}
   qa.rememberPreparedBytes(rendered.bytes);
-  console.log("PASS R25 REAL PDF PREPARATION EDGE: actual private upload AFTER reservation, approved render, preview exact bytes, distinct visa, exact replay, denied actors/stale source/public bucket; original file continues to publication");
+  console.log("PASS R25 REAL PDF PREPARATION EDGE: actual private upload AFTER reservation, approved render, preview exact bytes, distinct visa, exact replay, denied actors/stale source/public bucket; original file remains revision-bound");
   return {manifest,visa,fp};
  }finally{exec("BEGIN; "+revokePdfWorker+" NOTIFY pgrst,'reload schema'; COMMIT;");assertPdfWorkerClosed(exec);}
 }

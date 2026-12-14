@@ -12,6 +12,7 @@ export const revokePdfWorker=pdfWorkerFunctions.map(f=>"REVOKE EXECUTE ON FUNCTI
 export function installPdfWorker(exec){
  exec(readFileSync("supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25f2c2c1_revision_pdf_foundations_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c2c2_revision_pdf_service_CANDIDATE_ONLY.sql","utf8"));
  assertPdfWorkerClosed(exec);
  assert.equal(exec("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='"+pdfWorkerTable+"'::regclass AND contype='p'"),"PRIMARY KEY (case_id, document_revision)");
  assert.equal(exec("SELECT count(*) FROM pg_trigger WHERE tgrelid='"+pdfWorkerTable+"'::regclass AND tgname IN ('r25_pdf_reservation_immutable','r25_pdf_reservation_no_truncate','r25_pdf_reservation_revision_guard') AND NOT tgisinternal"),"3");
@@ -21,12 +22,13 @@ export function installPdfWorker(exec){
 export function assertPdfWorkerClosed(exec){
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN unnest(ARRAY["+pdfWorkerFunctions.map(f=>"'"+f+"'").join(",")+"]) f WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
 }
-export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp}){
+export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp,revision=1}){
+ const caseVersion=3*revision;
  const n="schoolnet_private.",artifact=n+"school_bulletin_v2_pdf_artifacts",visa=n+"school_bulletin_v2_pilot_visas",sha=rendered.sha256,bytes=rendered.bytes.length;
  const setup="BEGIN; GRANT USAGE ON SCHEMA schoolnet_private TO service_role; "+grantPdfWorker+" ";
  const service="SET LOCAL ROLE service_role; SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',true); ";
  const call=(action,opts={})=>{
-  const f=action!=="source",write=["register","visa"].includes(action),v={school,case:cid,version:3,actor:q(7),session:session(7),exp:"extract(epoch from clock_timestamp()+interval '30 minutes')::bigint",sha:f?lit(sha):"NULL",bytes:f?bytes:"NULL",fp:write?lit(fp):"NULL",body:write?content:"NULL",...opts};
+  const f=action!=="source",write=["register","visa"].includes(action),v={school,case:cid,version:caseVersion,actor:q(7),session:session(7),exp:"extract(epoch from clock_timestamp()+interval '30 minutes')::bigint",sha:f?lit(sha):"NULL",bytes:f?bytes:"NULL",fp:write?lit(fp):"NULL",body:write?content:"NULL",...opts};
   return "SELECT public."+pdfWorkerName+"("+[v.school,v.case,v.version,lit(action),v.actor,v.session,v.exp,v.sha,v.bytes,v.fp,v.body].join(",")+");";
  };
  const run=(sql,denial)=>exec(setup+service+sql+" RESET ROLE; ROLLBACK;",denial);
@@ -38,23 +40,23 @@ export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,con
  // Even an accidentally granted wrapper/gate cannot be called under a user role.
  exec(setup+"GRANT USAGE ON SCHEMA schoolnet_private TO authenticated; "+pdfWorkerFunctions.map(f=>"GRANT EXECUTE ON FUNCTION "+f+" TO authenticated;").join(" ")+" SET LOCAL ROLE authenticated; "+claims(7)+call("source")+" ROLLBACK;",/R25_PDF_WORKER_DENIED/);
  const source=JSON.parse(run(call("source")));
- assert.equal(source.caseId,cid.slice(1,-1));assert.equal(source.caseVersion,3);assert.equal(source.specimenOnly,true);
+ assert.equal(source.caseId,cid.slice(1,-1));assert.equal(source.caseVersion,caseVersion);assert.equal(source.expected.documentRevision,revision);assert.equal(source.specimenOnly,true);
  assert.equal(source.reservationSha256,null);assert.equal(source.artifactId,null);assert.equal(source.visaId,null);
  assert.equal(renderR25ProfessionalBulletin(source.source,source.expected,source.sourceText).sha256,sha);
  run(call("source",{actor:q(6),session:session(6)}),/R25_PDF_WORKER_DENIED/);
  run(call("source",{actor:q(8),session:session(8)}),/R25_PDF_WORKER_DENIED/);
  run(call("source",{session:session(6)}),/S4G6B25_SESSION_DENIED/);
  run(call("source",{school:q(26)}),/R25_PDF_WORKER_DENIED/);
- run(call("source",{version:4}),/R25_PDF_VERSION/);
+ run(call("source",{version:caseVersion+1}),/R25_PDF_VERSION/);
  run(call("source",{sha:lit(sha)}),/R25_PDF_WORKER_INVALID/);
  run(call("inspect"),/R25_PDF_RESERVATION_CHANGED/);
  run(call("register"),/R25_PDF_RESERVATION_CHANGED/);
  run(call("reserve",{bytes:1048577}),/R25_PDF_WORKER_INVALID/);
  const reserve=call("reserve"),inspect=call("inspect"),register=call("register"),sign=call("visa");
  const first=JSON.parse(run(reserve+reserve));assert.equal(first.reserved,true);assert.equal(first.path,path);assert.equal(first.sha256,sha);
- assert.equal(exec(setup+service+reserve+" RESET ROLE; SELECT document_revision FROM "+pdfWorkerTable+" WHERE case_id="+cid+"; ROLLBACK;"),"1");
- // An otherwise identical R1 reservation cannot be relabelled as R2.
- const mismatch="INSERT INTO "+pdfWorkerTable+"(case_id,document_revision,school_id,scope_id,snapshot_id,case_version,actor_id,source_digest,pdf_sha256,bytes) SELECT case_id,2,school_id,scope_id,snapshot_id,case_version,actor_id,source_digest,pdf_sha256,bytes FROM "+pdfWorkerTable+" WHERE case_id="+cid+";";
+ assert.equal(exec(setup+service+reserve+" RESET ROLE; SELECT document_revision FROM "+pdfWorkerTable+" WHERE case_id="+cid+"; ROLLBACK;"),String(revision));
+ // An otherwise identical reservation cannot be relabelled as another revision.
+ const mismatch="INSERT INTO "+pdfWorkerTable+"(case_id,document_revision,school_id,scope_id,snapshot_id,case_version,actor_id,source_digest,pdf_sha256,bytes) SELECT case_id,"+(revision===1?2:1)+",school_id,scope_id,snapshot_id,case_version,actor_id,source_digest,pdf_sha256,bytes FROM "+pdfWorkerTable+" WHERE case_id="+cid+";";
  exec(setup+service+reserve+" RESET ROLE; "+claims(7)+mismatch+" ROLLBACK;",/R25_PDF_RESERVATION_REVISION/);
  run(reserve+call("reserve",{sha:lit("a".repeat(64))}),/R25_PDF_RESERVATION_CHANGED/);
  run(reserve+call("reserve",{bytes:bytes+1}),/R25_PDF_RESERVATION_CHANGED/);

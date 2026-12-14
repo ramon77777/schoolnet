@@ -23,6 +23,7 @@ on:
       - 'supabase/proposals/r25-professional-pdf/**'
       - 'supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2c2c1_revision_pdf_foundations_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c2_revision_pdf_service_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f1a_*_admin_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f1b1_*_discovery_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql'
@@ -119,6 +120,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [simplified, advanced]
+        revision: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -147,6 +149,7 @@ jobs:
         shell: bash
         env:
           SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
+          SCHOOLNET_R25_QA_REVISION: '${{ matrix.revision }}'
           SCHOOLNET_R25_FULL_CIRCUIT: 'true'
         run: |
           set -euo pipefail
@@ -164,7 +167,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: r25-professional-sql-${{ matrix.mode }}
+          name: r25-professional-sql-${{ matrix.mode }}-r${{ matrix.revision }}
           path: ${{ runner.temp }}/schoolnet-r25-pdf-preview/
           if-no-files-found: ignore
           retention-days: 7
@@ -185,6 +188,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: [simplified, advanced]
+        revision: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -224,13 +228,14 @@ jobs:
       - name: Real PDF preparation, publication and family download on scoped source
         env:
           SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
+          SCHOOLNET_R25_QA_REVISION: '${{ matrix.revision }}'
           SCHOOLNET_R25_FULL_CIRCUIT: 'true'
         run: node tests/r25/real-family-runtime.mjs run
       - name: Retain fictional PDF and raster previews
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: r25-professional-http-${{ matrix.mode }}
+          name: r25-professional-http-${{ matrix.mode }}-r${{ matrix.revision }}
           path: ${{ runner.temp }}/schoolnet-r25-pdf-preview/
           if-no-files-found: ignore
           retention-days: 7

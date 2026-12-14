@@ -12,14 +12,14 @@ function tool(command,args){
  assert.equal(result.status,0,command+" failed: "+String(result.stderr??"").slice(0,1200));
  return result.stdout;
 }
-export function renderQaBulletin({exec,owner,cid,ready,mode,verify}){
+export function renderQaBulletin({exec,owner,cid,ready,mode,verify,revision=1}){
  assert.equal(process.env.CI,"true");
  assert.ok(["simplified","advanced"].includes(mode));
  const source=JSON.parse(exec(owner(7,verify)));
  const expected=JSON.parse(exec("SELECT jsonb_build_object('caseId',c.id,'schoolId',c.school_id,'schoolYearId',c.school_year_id,'classId',c.class_id,'periodId',c.period_id,'studentId',c.student_id,'snapshotId',c.snapshot_id,'sourceDigest',s.source_digest,'documentRevision',c.document_revision) FROM schoolnet_private.school_bulletin_v2_cases c JOIN schoolnet_private.school_bulletin_v2_snapshots s ON s.id=c.snapshot_id AND s.r25_scope_id=c.r25_scope_id WHERE c.id="+cid+" AND c.r25_scope_id IS NOT NULL AND c.state='approved'"));
  const frozen=Buffer.from(exec("SELECT encode(convert_to(s.source_projection::text,'UTF8'),'hex') FROM schoolnet_private.school_bulletin_v2_cases c JOIN schoolnet_private.school_bulletin_v2_snapshots s ON s.id=c.snapshot_id WHERE c.id="+cid),"hex").toString("utf8");
  assert.equal(createHash("sha256").update(frozen).digest("hex"),ready.digest);
- assert.equal(expected.sourceDigest,ready.digest);assert.equal(source.documentRevision,1);
+ assert.equal(expected.sourceDigest,ready.digest);assert.equal(source.documentRevision,revision);
  assert.equal(source.projection.professional.identity.officialName,"QA ELEVE FICTIF");
  const rendered=renderR25ProfessionalBulletin(source,expected,frozen);
  const again=renderR25ProfessionalBulletin(source,expected,frozen);
@@ -28,7 +28,7 @@ export function renderQaBulletin({exec,owner,cid,ready,mode,verify}){
  assert.equal(rendered.info.renderFormat,"SCHOOLNET_R25_PROFESSIONAL_A4_V1");
  assert.ok(rendered.pages>=1&&rendered.pages<=20);
  for(const [v,e,t] of [
-  [{...source,documentRevision:2},expected,frozen],
+  [{...source,documentRevision:revision===1?2:1},expected,frozen],
   [source,{...expected,schoolId:"a1000000-0000-4000-8000-000000000099"},frozen],
   [{...source,caseState:"submitted"},expected,frozen],
   [{...source,projection:{...source.projection,averageOn20:15}},expected,frozen],
@@ -37,7 +37,7 @@ export function renderQaBulletin({exec,owner,cid,ready,mode,verify}){
  ])assert.throws(()=>renderR25ProfessionalBulletin(v,e,t),/R25_PDF_/);
  const dir=join(realpathSync(process.env.RUNNER_TEMP),"schoolnet-r25-pdf-preview",mode);
  mkdirSync(dir,{recursive:true});
- const pdf=join(dir,"SCHOOLNET-Specimen-R25-R1.pdf");
+ const pdf=join(dir,"SCHOOLNET-Specimen-R25-R"+revision+".pdf");
  writeFileSync(pdf,rendered.bytes,{flag:"wx"});
  const info=tool("pdfinfo",[pdf]);
  assert.match(info,/Page size:\s+595 x 842 pts \(A4\)/);
@@ -45,6 +45,8 @@ export function renderQaBulletin({exec,owner,cid,ready,mode,verify}){
  assert.match(info,/Encrypted:\s+no/);
  const text=tool("pdftotext",["-layout","-enc","UTF-8",pdf,"-"]).replace(/\s+/g," ");
  for(const fragment of ["SPÉCIMEN NON OFFICIEL","QA ELEVE FICTIF","14,00","Visa administratif : consulter SCHOOLNET","Statut de publication : voir SCHOOLNET","NON SIGNÉ","Aucune séance : données indéterminées.","QA-PV"])assert.ok(text.includes(fragment),"Missing PDF text: "+fragment);
+ assert.ok(text.includes("Révision "+revision));
+ if(revision===2)assert.ok(text.includes("QA nouvelle synthèse révision"));
  assert.ok(!text.includes("NON PUBLIÉ"));assert.ok(!text.includes("distinct à enregistrer"));
  tool("pdftoppm",["-r","140","-png",pdf,join(dir,"page")]);
  assert.equal(readdirSync(dir).filter(n=>/^page-\d+\.png$/.test(n)).length,rendered.pages);

@@ -1,6 +1,6 @@
 // R2.5 candidate. The trusted server alone sees frozen source/photo, path,
 // privileged credentials and bytes; no client-selected actor or file.
-import {BUCKET,ORIGIN,bounded,pathFor,isR25ObjectPath,verifiedBytes} from "./publication.mjs";
+import {BUCKET,ORIGIN,bounded,verifiedBytes} from "./publication.mjs";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const SHA=/^[a-f0-9]{64}$/;
 const uuid=v=>typeof v==="string"&&UUID.test(v),hash=v=>typeof v==="string"&&SHA.test(v);
@@ -8,6 +8,18 @@ const obj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const exact=(v,k)=>obj(v)&&Object.keys(v).sort().join(",")===k.split(",").sort().join(",");
 const version=v=>Number.isSafeInteger(v)&&v>=1&&v<=2147483647;
 const size=v=>Number.isSafeInteger(v)&&v>=500&&v<=1048576;
+const revision=v=>Number.isSafeInteger(v)&&v>=1&&v<=50;
+// Separate path validation: the publication/family transports remain R1-only.
+export function isR25PreparationPath(path){
+ if(typeof path!=="string"||path.length>400)return false;
+ const parts=path.split("/");
+ return parts.length===7&&parts[0]==="r25"&&parts.slice(1,6).every(uuid)&&/^revision-([1-9]|[1-4][0-9]|50)-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/.test(parts[6]);
+}
+export function preparationPathFor(p){
+ const path=["r25",p.schoolId,p.schoolYearId,p.classId,p.periodId,p.caseId,"revision-"+p.documentRevision+"-"+p.sourceDigest+"-"+p.sha256+".pdf"].join("/");
+ if(!revision(p.documentRevision)||!isR25PreparationPath(path))throw Error("PDF_UNAVAILABLE");
+ return path;
+}
 const nilUuid=v=>v===null||uuid(v);
 const headers={"Cache-Control":"private, no-store, max-age=0","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Vary":"Origin"};
 const cors=()=>({...headers,"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Expose-Headers":"content-type, content-length"});
@@ -29,7 +41,7 @@ function inputOf(v){
 function sourceOf(v,i){
  need(exact(v,"caseId,caseVersion,source,expected,sourceText,reservationSha256,reservationBytes,artifactId,visaId,specimenOnly")&&v.caseId===i.caseId&&v.caseVersion===i.caseVersion&&v.specimenOnly===true,403);
  const e=v.expected;
- need(exact(e,"schoolId,schoolYearId,classId,periodId,studentId,caseId,snapshotId,sourceDigest,documentRevision")&&e.schoolId===i.schoolId&&e.caseId===i.caseId&&[e.schoolYearId,e.classId,e.periodId,e.studentId,e.snapshotId].every(uuid)&&e.documentRevision===1&&hash(e.sourceDigest));
+ need(exact(e,"schoolId,schoolYearId,classId,periodId,studentId,caseId,snapshotId,sourceDigest,documentRevision")&&e.schoolId===i.schoolId&&e.caseId===i.caseId&&[e.schoolYearId,e.classId,e.periodId,e.studentId,e.snapshotId].every(uuid)&&revision(e.documentRevision)&&i.caseVersion===3*e.documentRevision&&hash(e.sourceDigest));
  need(obj(v.source)&&v.source.caseState==="approved"&&Object.keys(e).every(k=>v.source[k]===e[k])&&typeof v.sourceText==="string"&&new TextEncoder().encode(v.sourceText).length<=2097152);
  need((v.reservationSha256===null&&v.reservationBytes===null)||(hash(v.reservationSha256)&&size(v.reservationBytes)));
  need(nilUuid(v.artifactId)&&nilUuid(v.visaId)&&(!v.artifactId||hash(v.reservationSha256))&&(!v.visaId||uuid(v.artifactId)));
@@ -42,7 +54,7 @@ function checkFile(v,i,p){
 }
 const fileArgs=(sha256,bytes,path)=>({sha256,bytes,path});
 function descriptor(src,sha,n){
- const path=pathFor({...src.expected,sha256:sha});need(hash(sha)&&size(n)&&isR25ObjectPath(path));return fileArgs(sha,n,path);
+ const path=preparationPathFor({...src.expected,sha256:sha});need(hash(sha)&&size(n)&&isR25PreparationPath(path));return fileArgs(sha,n,path);
 }
 function resultOf(v,i,p,action,artifactId=null){
  need(exact(v,"artifactId,visaId,sha256,bytes,action,replayed,caseId,caseVersion,specimenOnly")&&v.caseId===i.caseId&&v.caseVersion===i.caseVersion&&v.sha256===p.sha256&&v.bytes===p.bytes&&v.action===action&&v.specimenOnly===true&&uuid(v.artifactId)&&nilUuid(v.visaId)&&typeof v.replayed==="boolean");
@@ -103,7 +115,7 @@ export function createPdfPreparationHandler(io,render){
    need(JSON.stringify(before)===JSON.stringify(after));
    if(i.action==="preview"){
     await reverify();
-    return new Response(bytes,{status:200,headers:{...cors(),"Content-Type":"application/pdf","Content-Length":String(bytes.byteLength),"Content-Disposition":'attachment; filename="SCHOOLNET-Specimen-R25-R1.pdf"'}});
+    return new Response(bytes,{status:200,headers:{...cors(),"Content-Type":"application/pdf","Content-Length":String(bytes.byteLength),"Content-Disposition":'attachment; filename="SCHOOLNET-Specimen-R25-R'+src.expected.documentRevision+'.pdf"'}});
    }
    mutation=true;
    const result=resultOf(await worker("visa",p,after.fingerprint,bytes),i,p,"visa",i.artifactId);

@@ -98,6 +98,8 @@ exec("INSERT INTO schoolnet_private.school_bulletin_v2_policy_versions(school_id
 const ped=await openPedagogicalRecipe({exec,claims,lit,q,school,registered});
 const {call:pedCall,reject:pedReject,core}=ped,readPed=who=>pedCall(who,"read",core),cmd=(who,name,params)=>pedCall(who,name,{...core,...params}),denyPed=(who,name,params)=>pedReject(who,name,{...core,...params});
 let ready,cid;
+const revisedPdf=process.env.SCHOOLNET_R25_QA_REVISION==="2";
+assert.ok(["1","2"].includes(process.env.SCHOOLNET_R25_QA_REVISION??"1"));
 try{
 const firstTeacher=await readPed(6),firstApprover=await readPed(7);
 assert.equal(firstTeacher.actorRole,"teacher");assert.equal(firstTeacher.identity.identity.canEdit,false);assert.equal(firstApprover.identity.identity.canEdit,true);assert.equal(firstApprover.canApprove,false);assert.equal(firstTeacher.canSubmit,false);
@@ -209,7 +211,16 @@ exec(asRole(6,legacy(period,subject,lit(subjectSaved.eventId),"QA blocked after 
 exec(asRole(6,legacy(period,"NULL",lit(generalAgain.eventId),"QA blocked after submit")),/R25_APPRECIATION_LEGACY_BLOCKED/);
 assert.equal((await readPed(7)).sourceMatches,true);
 assert.deepEqual(submittedRead.preview.comments.map(x=>x.body).sort(),["QA synthèse finale","QA travail actualisé"].sort());
-await testRevisionSubmission({exec,claims,lit,q,school,registered,cid,ready,cmd,denyPed,pedReject,core});
+const approvedProcedure=await testRevisionSubmission({exec,claims,lit,q,school,registered,cid,ready,cmd,denyPed,pedReject,core});
+if(revisedPdf){
+ const originalDigest=ready.digest;
+ exec("BEGIN; SET LOCAL ROLE authenticated; "+approvedProcedure+" SET CONSTRAINTS ALL IMMEDIATE; RESET ROLE; COMMIT;");
+ ready=get(7);assert.equal(ready.state,"ready");assert.notEqual(ready.digest,originalDigest);
+ assert.equal((await pedCall(7,"list",ped.list))[0].caseVersion,6);
+ const actual=await cmd(7,"revision_read",{p_revision:null});assert.equal(actual.documentRevision,2);assert.equal(actual.caseState,"approved");assert.equal(actual.submittedDigest,ready.digest);
+ assert.equal((await cmd(7,"revision_read",{p_revision:1})).selectedDigest,originalDigest);
+ console.log("PASS actual approved R2 committed only in the disposable fixture");
+}else{
 const approve="SELECT schoolnet_private.r25_ped_approve("+cid+",2,'qa-approve-key',"+lit(ready.digest)+")";
 exec(owner(6,approve),/R25_PED_WRITE_DENIED/);exec(owner(9,approve),/R25_PED_WRITE_DENIED/);exec(owner(7,identityWrite),/R25_PED_CASE_ALREADY_SUBMITTED/);
 exec("BEGIN; UPDATE public.assessment_submissions SET score=15; "+claims(7)+approve+"; ROLLBACK;",/R25_PED_SOURCE_CHANGED/);
@@ -219,19 +230,22 @@ const accepted=await cmd(7,"approve",approveParams);assert.equal(accepted.state,
 const approvedRead=await readPed(7);assert.equal(approvedRead.caseId,submitted.caseId);assert.equal(approvedRead.caseVersion,3);assert.equal(approvedRead.canApprove,false);assert.equal(approvedRead.canSubmit,false);assert.equal(approvedRead.sourceMatches,true);assert.deepEqual(approvedRead.preview,ready.source);
 assert.equal((await pedCall(7,"list",ped.list))[0].caseState,"approved");
 console.log("PASS R25 PEDAGOGICAL API LIFECYCLE: identity, exact subject visa, council proposal/confirmation, frozen submit and approve through nominated original-session RPCs, no preparation after submit");
+}
 }finally{ped.close();}
 const verify="SELECT schoolnet_private.r25_verify_approved_source("+cid+")";
-const verified=JSON.parse(exec(owner(7,verify)));assert.equal(verified.documentRevision,1);assert.equal(verified.sourceDigest,ready.digest);
+const verified=JSON.parse(exec(owner(7,verify)));assert.equal(verified.documentRevision,revisedPdf?2:1);assert.equal(verified.sourceDigest,ready.digest);
 exec(owner(6,verify),/R25_PED_SCOPE_DENIED/);
 exec("BEGIN; UPDATE public.assessment_submissions SET score=15; "+claims(7)+verify+"; ROLLBACK;",/S4G6B_OBSOLETE_SOURCE/);
 exec("BEGIN; UPDATE public.schoolnet_school_memberships SET revoked_at=clock_timestamp() WHERE id="+tm+"; "+claims(7)+verify+"; ROLLBACK;",/R25_PED_SCOPE_DENIED/);
 exec(owner(7,"UPDATE schoolnet_private.school_bulletin_v2_cases SET r25_scope_id=NULL WHERE id="+cid),/R25_PED_MARKER_IMMUTABLE/);
 assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_cases WHERE r25_scope_id="+lit(registered)),"1");
-assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)+" AND source_digest=encode(sha256(convert_to(source_projection::text,'UTF8')),'hex')"),"1");
+assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)+" AND source_digest=encode(sha256(convert_to(source_projection::text,'UTF8')),'hex')"),revisedPdf?"2":"1");
+if(!revisedPdf){
 assert.equal(exec("SELECT string_agg(action,',' ORDER BY to_version) FROM schoolnet_private.school_bulletin_v2_events WHERE case_id="+cid),"case_opened,review_submitted,approval_granted");
 assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_subject_visa_events WHERE r25_scope_id="+lit(registered)),"2");
 assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_council_events WHERE r25_scope_id="+lit(registered)),"5");
 assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_pedagogical_draft_events WHERE r25_scope_id="+lit(registered)),"3");
+}else{assert.equal(exec("SELECT string_agg(action,',' ORDER BY to_version) FROM schoolnet_private.school_bulletin_v2_events WHERE case_id="+cid),"case_opened,review_submitted,correction_requested,revision_started,review_submitted,approval_granted");}
 assert.equal(exec("SELECT md5(pg_get_functiondef('schoolnet_private.s4g4_save_draft(uuid,uuid,uuid,uuid,uuid,uuid,text)'::regprocedure));"),legacyDraftDef);
 assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_student_identity_events WHERE r25_scope_id="+lit(registered)),"1");
 assert.equal(exec("SELECT md5(pg_get_functiondef('schoolnet_private.s4g6a_scope(uuid,uuid,uuid,uuid)'::regprocedure));"),priorDef);
@@ -243,8 +257,10 @@ console.log("PASS R25 PHYSICAL WRITERS: "+mode+", exact original DDL, scoped pol
 if(process.env.SCHOOLNET_R25_FULL_CIRCUIT==='true'){
  const {testPublication}=await import('./scoped-publication-disposable.mjs');
  testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig});
+ if(!revisedPdf){
  // Closing the R25 scope must not restore the legacy edit path.
  const latest=exec("SELECT id FROM schoolnet_private.school_bulletin_pedagogical_draft_events WHERE r25_scope_id="+lit(registered)+" AND subject_id="+subject+" ORDER BY created_at DESC,id DESC LIMIT 1");
  exec(asRole(6,"SELECT public.schoolnet_bulletin_save_draft("+[school,period,cl,student,subject,lit(latest),"'QA blocked after closure'"].join(",")+")"),/R25_APPRECIATION_LEGACY_BLOCKED/);
  console.log("PASS R25 APPRECIATION LEGACY FENCE AFTER CLOSURE");
+ }
 }

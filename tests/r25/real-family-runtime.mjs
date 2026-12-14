@@ -40,9 +40,9 @@ else if(process.argv[2]==="run"){
  // Keep all disconnected SQL tests intact. In the real runtime, replace the
  // fixture upload + owner/RPC preparation segment with actual Edge calls.
  helper=once(helper,'import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";','import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";\nimport {prepareThroughEdge} from "./real-pdf-preparation-checks.mjs";');
- const prepStart=helper.indexOf(' exec("INSERT INTO storage.objects('),prepEnd=helper.indexOf(' // Never permit a legacy artifact/visa',prepStart);
+ const prepStart=helper.indexOf(' exec("INSERT INTO storage.objects('),prepEnd=helper.indexOf(' if(revision===2){\n  assert.equal(exec("SELECT count(*) FROM "+a+',prepStart);
  assert.ok(prepStart>=0&&prepEnd>prepStart);
- helper=helper.slice(0,prepStart)+' const {manifest,visa,fp}=await prepareThroughEdge({qa,exec,lit,school,cid,rendered,path});\n assert.equal(JSON.parse(exec(owner(7,write("register",fp)))).replayed,true);\n exec("BEGIN; UPDATE storage.objects SET version=\'00000000-0000-4000-8000-000000000077\'; "+claims(7)+write("visa",fp)+"; ROLLBACK;",/R25_PDF_OBJECT_CHANGED/);\n assert.equal(JSON.parse(exec(owner(7,write("visa",fp)))).replayed,true);\n'+helper.slice(prepEnd);
+ helper=helper.slice(0,prepStart)+' const {manifest,visa,fp}=await prepareThroughEdge({qa,exec,lit,school,cid,rendered,path,revision});\n assert.equal(JSON.parse(exec(owner(7,write("register",fp)))).replayed,true);\n exec("BEGIN; UPDATE storage.objects SET version=\'00000000-0000-4000-8000-000000000077\'; "+claims(7)+write("visa",fp)+"; ROLLBACK;",/R25_PDF_OBJECT_CHANGED/);\n assert.equal(JSON.parse(exec(owner(7,write("visa",fp)))).replayed,true);\n'+helper.slice(prepEnd);
  helper=once(helper,' const family=familyBefore({exec,',' const family=await familyBefore({qa,path,exec,');
  helper=once(helper,' const familyAfter=familyPublished(family,published);',' const familyAfter=await familyPublished(family,published);');
  helper=once(helper,' const who=mode==="advanced"?8:publisher;\n assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");',' const who=mode==="advanced"?8:publisher;\n await beforeWithdrawal(familyAfter,()=>assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn"));\n assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");');
@@ -59,6 +59,6 @@ else if(process.argv[2]==="run"){
  try{
   for(const [path,content] of [[r,runner],[h,helper]]){writeFileSync(path,content,{flag:"wx"});written.push(path);}
   await import(pathToFileURL(r).href);
-  console.log("PASS R25 REAL SUPABASE FAMILY HTTP: "+process.env.SCHOOLNET_R25_PED_MODE+"; actual Auth/PostgREST/Storage/Edge, true pedagogical/publication chain; actual rendered PDF, no hosted data or access.");
+  console.log("PASS R25 REAL SUPABASE FAMILY HTTP: "+process.env.SCHOOLNET_R25_PED_MODE+"; actual Auth/PostgREST/Storage/Edge, true pedagogical/document chain; actual rendered PDF, no hosted data or access.");
  }finally{for(const path of written.reverse())unlinkSync(path);}
 }else throw Error("Use stage or run");

@@ -1,4 +1,5 @@
-import {BUCKET,isR25ObjectPath,bounded,identityFromVerifiedUser} from "./publication.mjs";
+import {BUCKET,bounded,identityFromVerifiedUser} from "./publication.mjs";
+import {isR25PreparationPath} from "./pdfPreparation.mjs";
 export const EXPECTED_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";
 export function createPdfPreparationIO({url,anon,service,enabled,fetchImpl=fetch}){
  const project=typeof url==="string"?url.replace(/\/$/,""):"";
@@ -7,7 +8,7 @@ export function createPdfPreparationIO({url,anon,service,enabled,fetchImpl=fetch
  const privileged=()=>headers(service,service);
  function send(path,opts){ready();return fetchImpl(project+path,{...opts,redirect:"error",signal:AbortSignal.timeout(15000)});}
  async function object(res,max){if(!(res instanceof Response)||!res.ok||res.redirected)return null;const v=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await bounded(res.body,max)));return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}
- const objectPath=(bucket,path)=>{if(bucket!==BUCKET||!isR25ObjectPath(path))throw Error("UNAVAILABLE");return bucket+"/"+path.split("/").map(encodeURIComponent).join("/");};
+ const objectPath=(bucket,path)=>{if(bucket!==BUCKET||!isR25PreparationPath(path))throw Error("UNAVAILABLE");return bucket+"/"+path.split("/").map(encodeURIComponent).join("/");};
  return {
   async verifyUser(token){const user=await object(await send("/auth/v1/user",{method:"GET",headers:headers(anon,token)}),65536);return identityFromVerifiedUser(token,user);},
   async privateBucket(){

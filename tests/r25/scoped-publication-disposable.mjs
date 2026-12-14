@@ -19,35 +19,59 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  for(const name of ["r25c1_publication_binding","r25c2a_pending_publication","r25c2b1_final_publication","r25c2b2c_scoped_pdf_publication"])exec(read("supabase/proposals/"+name+"_CANDIDATE_ONLY.sql"));
  exec(read("supabase/proposals/r25f2c2a_revision_publication_fence_CANDIDATE_ONLY.sql"));
  assert.equal(exec("SELECT count(*) FROM pg_trigger WHERE tgname='r25_revision_binding_fence' AND NOT tgisinternal"),"1");
+ const revision=Number(exec("SELECT document_revision FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+cid)),caseVersion=3*revision;
+ assert.ok([1,2].includes(revision));
  const configurationId=exec("SELECT configuration_id FROM schoolnet_private.school_bulletin_r25_pedagogical_scopes WHERE id="+lit(registered));
- // Synthetic owner-only denial fixture; the real R2 approval is tested separately.
+ if(revision===1){
+ // Synthetic owner-only denial fixture for original R1 non-regression.
  const r2Fence="BEGIN; SET CONSTRAINTS ALL IMMEDIATE; ALTER TABLE schoolnet_private.school_bulletin_v2_cases DISABLE TRIGGER r25_ped_physical_guard; UPDATE schoolnet_private.school_bulletin_v2_cases SET document_revision=2 WHERE id="+cid+"; ALTER TABLE schoolnet_private.school_bulletin_v2_cases ENABLE TRIGGER r25_ped_physical_guard; "+claims(7)+"SELECT schoolnet_private.r25_scope_for_case("+cid+","+lit(configurationId)+"); ROLLBACK;";
  exec(r2Fence,/R25_REVISED_PUBLICATION_DISABLED/);
  assert.equal(exec("SELECT document_revision FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+cid),"1");
+ }else{exec(owner(7,"SELECT schoolnet_private.r25_scope_for_case("+cid+","+lit(configurationId)+")"),/R25_REVISED_PUBLICATION_DISABLED/);}
  assert.equal(exec("SELECT count(*) FROM pg_proc f JOIN pg_namespace s ON s.oid=f.pronamespace CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE s.nspname='schoolnet_private' AND f.proname LIKE 'r25_%' AND has_function_privilege(r,f.oid,'EXECUTE');"),"0");
  for(const t of [a,v,b,e,w,p,rr,z]){assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+t+"'::regclass;"),"t");assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES');"),"0");}
  installPdfWorker(exec);
- const rendered=renderQaBulletin({exec,owner,cid,ready,mode,verify}),byteLength=rendered.bytes.length;
+ const rendered=renderQaBulletin({exec,owner,cid,ready,mode,verify,revision}),byteLength=rendered.bytes.length;
  const content="decode('"+rendered.bytes.toString("hex")+"','hex')",wrong="decode('"+rendered.wrong.toString("hex")+"','hex')";
  const sha=exec("SELECT encode(sha256("+content+"),'hex')");assert.equal(sha,rendered.sha256);
  const path=exec("SELECT schoolnet_private.r25_pdf_path(c,"+lit(ready.digest)+","+lit(sha)+") FROM schoolnet_private.school_bulletin_v2_cases c WHERE c.id="+cid);
  assert.match(path,/^r25\//);assert.equal(exec("SELECT octet_length("+content+")"),String(byteLength));
  const fakefp="a".repeat(64);
- const write=(action,fp=fakefp,body=content)=>"SELECT schoolnet_private.r25_pdf_write("+cid+",3,"+lit(action)+","+lit(sha)+","+lit(fp)+","+body+")";
+ const write=(action,fp=fakefp,body=content)=>"SELECT schoolnet_private.r25_pdf_write("+cid+","+caseVersion+","+lit(action)+","+lit(sha)+","+lit(fp)+","+body+")";
  exec(owner(6,write("register")),/R25_PED_WRITE_DENIED/);
  exec(asRole(7,write("register")),/42501/);
  exec(owner(7,write("register",fakefp,wrong)),/R25_PDF_INVALID/);
- exec(owner(7,write("register")),/R25_PDF_PRIVATE_OBJECT/);
+ exec(owner(7,write("register")),revision===1?/R25_PDF_PRIVATE_OBJECT/:/R25_PDF_RESERVATION_REVISION/);
  exec("INSERT INTO storage.objects(bucket_id,name,version,updated_at,metadata,is_delete_marker) VALUES('schoolnet-v2-pilot-private-pdf',"+lit(path)+",'qa-v1',clock_timestamp(),'{\"size\":"+byteLength+",\"mimetype\":\"application/pdf\"}',false);");
  const fp=exec("SELECT schoolnet_private.s4g6b_object_fingerprint("+lit(path)+","+byteLength+")");
- exec(owner(7,write("register")),/R25_PDF_OBJECT_CHANGED/);
- exec(owner(7,write("visa",fp)),/R25_PDF_MANIFEST_REQUIRED/);
- testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp});
+ if(revision===1){
+  exec(owner(7,write("register")),/R25_PDF_OBJECT_CHANGED/);
+  exec(owner(7,write("visa",fp)),/R25_PDF_MANIFEST_REQUIRED/);
+ }else{
+  exec(owner(7,write("register",fp)),/R25_PDF_RESERVATION_REVISION/);
+ }
+ testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp,revision});
+ // SQL R2 worker commits are tested within rollback transactions; actual
+ // committed R2 Storage+Edge uses the real-runtime adapter below.
+ if(revision===2){
+  assert.equal(exec("SELECT count(*) FROM "+b),"0");
+  exec(owner(7,"SELECT schoolnet_private.r25_scope_for_case("+cid+","+lit(configurationId)+")"),/R25_REVISED_PUBLICATION_DISABLED/);
+  console.log("PASS R25 R2 SQL preparation and visa; publication remains closed");
+  return;
+ }
  const manifest=JSON.parse(exec(owner(7,write("register",fp))));assert.equal(manifest.replayed,false);assert.equal(manifest.visaId,null);
  assert.equal(JSON.parse(exec(owner(7,write("register",fp)))).replayed,true);
  exec("BEGIN; UPDATE storage.objects SET version='changed'; "+claims(7)+write("visa",fp)+"; ROLLBACK;",/R25_PDF_OBJECT_CHANGED/);
  const visa=JSON.parse(exec(owner(7,write("visa",fp))));assert.ok(visa.visaId);assert.equal(visa.artifactId,manifest.artifactId);
  assert.equal(JSON.parse(exec(owner(7,write("visa",fp)))).replayed,true);
+ if(revision===2){
+  assert.equal(exec("SELECT count(*) FROM "+a+" WHERE case_id="+cid+" AND document_revision=2 AND prepared_case_version=6 AND snapshot_id=(SELECT snapshot_id FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+cid+")"),"1");
+  assert.equal(exec("SELECT count(*) FROM "+v+" WHERE artifact_id="+lit(manifest.artifactId)+" AND case_version=6"),"1");
+  assert.equal(exec("SELECT count(*) FROM "+b),"0");
+  exec(owner(7,"SELECT schoolnet_private.r25_scope_for_case("+cid+","+lit(configurationId)+")"),/R25_REVISED_PUBLICATION_DISABLED/);
+  console.log("PASS R25 R2 actual private file and separate visa; no publication binding");
+  return;
+ }
  // Never permit a legacy artifact/visa with a missing marker for a marked case.
  exec(owner(7,"INSERT INTO "+v+"(artifact_id,actor_id,case_version,pdf_sha256) VALUES("+lit(manifest.artifactId)+","+approver+",3,"+lit(sha)+")"),/R25_PDF_MARKER/);
  assert.equal(exec("SELECT count(*) FROM "+a+" WHERE r25_scope_id="+lit(registered)),"1");

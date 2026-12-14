@@ -125,4 +125,5 @@ export async function testRevisionSubmission({exec,claims,lit,q,school,registere
  exec("BEGIN; "+claims(7)+"UPDATE schoolnet_private.school_bulletin_v2_cases SET state='correction_requested',row_version=3,updated_at=clock_timestamp() WHERE id="+cid+"; SET CONSTRAINTS ALL IMMEDIATE; ROLLBACK;",/R25_REV_EVENT_REQUIRED/);
  exec("BEGIN; "+claims(7)+"UPDATE schoolnet_private.school_bulletin_v2_cases SET state='approved',approver_id="+q(7)+",row_version=3,updated_at=clock_timestamp() WHERE id="+cid+"; SET CONSTRAINTS ALL IMMEDIATE; ROLLBACK;",/R25_REV_EVENT_REQUIRED/);
  console.log("PASS R25 REVISION SUBMISSION: original-session return, refusal, stale source and reason controls, revalidated council, R2 snapshot, R1 immutable, replay, post-submit lock, legacy approval denied, exact revised approval/replay and refusal; alternate transaction rolled back");
+ return approvedProcedure;
 }
