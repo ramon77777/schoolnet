@@ -1,14 +1,14 @@
 import {useEffect,useRef,useState} from "react";
-import {executeR25PdfPreparation,previewR25PreparedPdf,readR25PdfPreparation,r25PdfPreparationError} from "../lib/r25PublicationUiApi";
-import {mayConfirmPdfVisa,pdfPreparationActions,samePdfStatus,type R25OperatorEntry,type R25PdfStatus,type R25Viewer} from "../lib/r25PublicationUiModel";
+import {executeR25PdfPreparation,previewR25PreparedPdf,readR25PdfPreparation,r25PdfPreparationError,type R25PedPdfContext} from "../lib/r25PublicationUiApi";
+import {mayConfirmPdfVisa,pdfPreparationActions,samePdfStatus,type R25PdfPanelEntry,type R25PdfStatus,type R25Viewer} from "../lib/r25PublicationUiModel";
 type Notice={ok:boolean;text:string};
 type Pending="status"|"prepare"|"preview"|"visa";
 type Preview={url:string;status:R25PdfStatus};
 // View only: no client-derived grant, no buttons until a successful exact
 // status read. The opened/reviewed booleans are an operator attestation,
 // not proof that a human actually read the document.
-export function R25PdfPreparationView({entry,status,preview,opened,reviewed,disabled,pending,onStatus,onPrepare,onPreview,onOpened,onReviewed,onVisa}:{entry:R25OperatorEntry;status:R25PdfStatus|null;preview:Preview|null;opened:boolean;reviewed:boolean;disabled:boolean;pending:Pending|null;onStatus:()=>void;onPrepare:()=>void;onPreview:()=>void;onOpened:()=>void;onReviewed:(value:boolean)=>void;onVisa:()=>void}){
- const actions=status?pdfPreparationActions(status):null;
+export function R25PdfPreparationView({entry,status,preview,opened,reviewed,disabled,pending,onStatus,onPrepare,onPreview,onOpened,onReviewed,onVisa}:{entry:R25PdfPanelEntry;status:R25PdfStatus|null;preview:Preview|null;opened:boolean;reviewed:boolean;disabled:boolean;pending:Pending|null;onStatus:()=>void;onPrepare:()=>void;onPreview:()=>void;onOpened:()=>void;onReviewed:(value:boolean)=>void;onVisa:()=>void}){
+ const actions=status&&status.caseId===entry.caseId&&status.caseVersion===entry.caseVersion?pdfPreparationActions(status):null;
  const locked=disabled||pending!==null;
  const display=!!status&&!!preview&&samePdfStatus(status,preview.status)&&!locked;
  return <section className="sn-card min-w-0 space-y-4 p-5 md:p-6" aria-label="Préparation du bulletin et visa">
@@ -25,12 +25,12 @@ export function R25PdfPreparationView({entry,status,preview,opened,reviewed,disa
     </div>}
    </div>}
    {actions.visa&&<button type="button" className="sn-btn-primary w-full sm:w-auto" disabled={locked||!mayConfirmPdfVisa(status,preview?.status??null,opened,reviewed)} onClick={onVisa}>Enregistrer le visa administratif</button>}
-   {status.visaId&&<p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">Visa enregistré. Les décisions de publication restent soumises aux contrôles du circuit et aux habilitations.</p>}
+   {status.visaId&&<p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">Visa enregistré. {entry.revision>1?"La publication de cette révision reste verrouillée.":"Les décisions de publication restent soumises aux contrôles du circuit et aux habilitations."}</p>}
    <p className="text-xs leading-5 text-slate-500">L’état affiché ne garantit pas à lui seul la disponibilité du fichier. Les octets et les droits sont vérifiés à chaque consultation et à chaque visa.</p>
   </>}
  </section>;
 }
-export default function R25PdfPreparationPanel({viewer,entry,disabled,begin,finish}:{viewer:R25Viewer;entry:R25OperatorEntry;disabled:boolean;begin:()=>boolean;finish:(reload:boolean,notice:Notice|null)=>void}){
+export default function R25PdfPreparationPanel({viewer,entry,disabled,begin,finish,pedagogical}:{viewer:R25Viewer;entry:R25PdfPanelEntry;disabled:boolean;begin:()=>boolean;finish:(reload:boolean,notice:Notice|null)=>void;pedagogical?:R25PedPdfContext}){
  const [status,setStatus]=useState<R25PdfStatus|null>(null),[preview,setPreview]=useState<Preview|null>(null),[opened,setOpened]=useState(false),[reviewed,setReviewed]=useState(false),[pending,setPending]=useState<Pending|null>(null),[notice,setNotice]=useState<Notice|null>(null);
  const life=useRef<AbortController|null>(null),ownedUrl=useRef<string|null>(null),running=useRef(false);
  useEffect(()=>{
@@ -48,16 +48,16 @@ export default function R25PdfPreparationPanel({viewer,entry,disabled,begin,fini
   const mutation=action==="prepare"||action==="visa";
   let outcome:Notice|null=null;
   try{
-   if(action==="status"){setStatus(null);const result=await readR25PdfPreparation(viewer,entry,signal);if(!signal.aborted)setStatus(result);}
+   if(action==="status"){setStatus(null);const result=await readR25PdfPreparation(viewer,entry,signal,pedagogical);if(!signal.aborted)setStatus(result);}
    else if(action==="preview"&&current){
-    const blob=await previewR25PreparedPdf(viewer,entry,current,signal);
+    const blob=await previewR25PreparedPdf(viewer,entry,current,signal,pedagogical);
     if(signal.aborted)return;
     const url=URL.createObjectURL(blob);ownedUrl.current=url;setPreview({url,status:current});
    }else if(mutation&&current){
-    const result=await executeR25PdfPreparation(viewer,entry,current,action,signal);
+    const result=await executeR25PdfPreparation(viewer,entry,current,action,signal,pedagogical);
     if(signal.aborted)return;
     setStatus(result);
-    outcome={ok:true,text:action==="prepare"?"PDF enregistré et vérifié. Le visa reste une décision distincte.":"Visa administratif enregistré. Les contrôles de publication sont relus."};
+    outcome={ok:true,text:action==="prepare"?"PDF enregistré et vérifié. Le visa reste une décision distincte.":entry.revision>1?"Visa administratif enregistré. La publication reste verrouillée.":"Visa administratif enregistré. Les contrôles de publication sont relus."};
    }
   }catch(e){
    if(!signal.aborted){setStatus(null);outcome={ok:false,text:r25PdfPreparationError(e)};if(!mutation)setNotice(outcome);}

@@ -74,10 +74,21 @@ try{
  const returned=renderRevision(revised("teacher","correction_requested",1,{changed:true}));assert.match(returned,/Projection figée · R1/);assert.match(returned,/Projection avant soumission · R2/);assert.match(returned,/<button[^>]*disabled[^>]*>Soumettre la nouvelle révision<\/button>/);
  const review=renderRevision(revised("approver","submitted",2));assert.match(review,/Approuver la révision<\/button>/);assert.match(review,/Motif obligatoire/);assert.doesNotMatch(review,/>Approuver le bulletin<\/button>/);
  assert.doesNotMatch(renderRevision(revised("teacher","submitted",2)),/Motif obligatoire|Approuver la révision<\/button>/);
- assert.match(renderRevision(revised("approver","approved",2)),/Le PDF et la publication de cette révision restent bloqués/);
+ assert.match(renderRevision(revised("approver","approved",2)),/La publication de cette révision reste verrouillée/);
  const {R25RevisionHistory}=await server.ssrLoadModule("/src/features/official-documents/components/R25PedagogicalViews.tsx");
  assert.match(renderToStaticMarkup(createElement(R25RevisionHistory,{revision:revised("approver","submitted",2).revision,selected:1,disabled:false,onSelect:()=>{}})),/Consultation historique en lecture seule/);
- console.log("PASS React SSR: revision correction, resubmission, historical read-only, approval and publication fence");
+ const {pedPdfEntry}=await import("../../src/features/official-documents/lib/r25PublicationUiModel.ts");
+ const rf=revisionFixture("approver","approved",2),r2=pedPdfEntry(rf.entry,revised("approver","approved",2),null);
+ assert.equal(r2.revision,2);
+ const r2status={...prepared,caseId:r2.caseId,caseVersion:6},r2empty={...empty,caseId:r2.caseId,caseVersion:6};
+ const prep2=(status,preview=null,opened=false,reviewed=false)=>renderToStaticMarkup(createElement(R25PdfPreparationView,{entry:r2,status,preview,opened,reviewed,disabled:false,pending:null,onStatus:()=>{},onPrepare:()=>{},onPreview:()=>{},onOpened:()=>{},onReviewed:()=>{},onVisa:()=>{}}));
+ assert.match(prep2(null),/R2/);assert.doesNotMatch(prep2(null),/>Générer le bulletin PDF<\/button>/);
+ assert.match(prep2(r2empty),/>Générer le bulletin PDF<\/button>/);
+ assert.doesNotMatch(prep2({...r2empty,caseVersion:3}),/>Générer le bulletin PDF<\/button>/);
+ assert.match(prep2(r2status,{url:"blob:fixture",status:{...r2status,caseVersion:3}},true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
+ assert.doesNotMatch(prep2(r2status,{url:"blob:fixture",status:r2status},true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
+ assert.match(prep2({...r2status,visaId:id(10)}),/La publication de cette révision reste verrouillée/);
+ console.log("PASS React SSR: revision correction, resubmission, historical read-only, approval, revised PDF panel and publication fence");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

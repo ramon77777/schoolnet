@@ -1,3 +1,4 @@
+import type {PedEntry,PedDetail} from "./r25PedagogicalModel";
 // Strict contracts for the actual R2.5 configuration and family SQL facades.
 // UI role checks do not replace server authorization.
 export const R25_PROJECT="https://anttmbhaphkhmkoqsofd.supabase.co";
@@ -166,10 +167,24 @@ export function filterOperatorEntries(rows:R25OperatorEntry[],query:string){
 export type R25PdfStatus={caseId:string;caseVersion:number;artifactId:string|null;visaId:string|null;sha256:string|null;bytes:number|null;specimenOnly:true};
 export type R25PdfAction="status"|"prepare"|"preview"|"visa";
 export type R25PdfMutation="prepare"|"visa";
-type R25PdfEntry=Pick<R25OperatorEntry,"schoolId"|"caseId"|"caseVersion"|"revision"|"specimenOnly">;
+export type R25PdfEntry=Omit<Pick<R25OperatorEntry,"schoolId"|"caseId"|"caseVersion"|"revision"|"specimenOnly">,"revision">&{revision:number};
+export type R25PdfPanelEntry=R25PdfEntry&Pick<R25OperatorEntry,"studentName"|"className"|"periodName"|"schoolYearName">;
+const validPdfEntry=(e:R25PdfEntry)=>isUuid(e.schoolId)&&isUuid(e.caseId)&&int(e.revision,1,50)&&e.caseVersion===3*e.revision&&e.specimenOnly===true;
+// Presentation eligibility only. The original JWT and the complete exact
+// pedagogical dossier are re-read by the API before all PDF operations.
+export function pedPdfEntry(entry:PedEntry,d:PedDetail,selectedRevision:number|null):R25PdfPanelEntry|null{
+ const r=d.revision;
+ if(selectedRevision!==null||entry.actorRole!=="approver"||d.actorRole!=="approver"||entry.specimenOnly!==true||d.specimenOnly!==true||
+ !["schoolId","scopeId","schoolYearId","classId","periodId","studentId"].every(k=>entry[k as keyof PedEntry]===d[k as keyof PedDetail])||
+ (entry.caseId!==null&&entry.caseId!==d.caseId)||!d.caseId||d.caseVersion===null||d.caseState!=="approved"||!d.policyReady||d.sourceMatches!==true||!isHash(d.submittedDigest)||d.liveDigest!==d.submittedDigest||
+ !r||r.schoolId!==d.schoolId||r.scopeId!==d.scopeId||r.caseId!==d.caseId||r.actorRole!=="approver"||r.caseState!=="approved"||r.caseVersion!==d.caseVersion||r.specimenOnly!==true||
+ r.selectedRevision!==r.documentRevision||r.selectedDigest!==d.submittedDigest||r.submittedDigest!==d.submittedDigest||r.liveDigest!==d.submittedDigest||r.liveState!=="ready"||!r.sourceMatches)return null;
+ const result={schoolId:d.schoolId,caseId:d.caseId,caseVersion:d.caseVersion,revision:r.documentRevision,specimenOnly:true as const,studentName:entry.studentName,className:entry.className,periodName:entry.periodName,schoolYearName:entry.schoolYearName};
+ return validPdfEntry(result)?result:null;
+}
 const pdfStatusKeys="caseId,caseVersion,artifactId,visaId,sha256,bytes,specimenOnly";
 export function parsePdfStatus(v:unknown,entry:R25PdfEntry):R25PdfStatus{
- if(!obj(v)||!keys(v,pdfStatusKeys)||!isUuid(entry.schoolId)||!isUuid(entry.caseId)||!version(entry.caseVersion)||entry.revision!==1||entry.specimenOnly!==true||v.caseId!==entry.caseId||v.caseVersion!==entry.caseVersion||v.specimenOnly!==true
+ if(!obj(v)||!keys(v,pdfStatusKeys)||!validPdfEntry(entry)||v.caseId!==entry.caseId||v.caseVersion!==entry.caseVersion||v.specimenOnly!==true
  ||!(v.artifactId===null||isUuid(v.artifactId))||!(v.visaId===null||isUuid(v.visaId))
  ||!((v.sha256===null&&v.bytes===null)||(isHash(v.sha256)&&int(v.bytes,500,1048576)))
  ||(v.artifactId!==null&&v.sha256===null)||(v.visaId!==null&&v.artifactId===null))throw Error("PDF_INVALID");
@@ -182,7 +197,7 @@ export function pdfPreparationActions(status:R25PdfStatus){
  return {prepare:status.artifactId===null,preview:status.artifactId!==null,visa:status.artifactId!==null&&status.visaId===null};
 }
 export function pdfPreparationCommand(entry:R25PdfEntry,action:R25PdfAction,status:R25PdfStatus|null=null){
- if(!isUuid(entry.schoolId)||!isUuid(entry.caseId)||!version(entry.caseVersion)||entry.revision!==1||entry.specimenOnly!==true||!["status","prepare","preview","visa"].includes(action))throw Error("PDF_INVALID");
+ if(!validPdfEntry(entry)||!["status","prepare","preview","visa"].includes(action))throw Error("PDF_INVALID");
  const common={schoolId:entry.schoolId,caseId:entry.caseId,caseVersion:entry.caseVersion,action};
  if(action==="status")return common;
  const c=parsePdfStatus(status,entry),allowed=pdfPreparationActions(c);

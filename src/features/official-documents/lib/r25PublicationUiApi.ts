@@ -3,7 +3,7 @@ import {supabase} from "@/lib/supabaseClient";
 import {SCHOOLNET_R25_RELEASED} from "./r25PublicationRelease";
 import {R25_PROJECT,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,type R25Role,type R25Viewer,type R25Config,type R25Mode,type R25Document} from "./r25PublicationUiModel";
 import {isUuid,parseOperatorPage,parseOperatorControls,sameOperatorControls,operatorCommand,parseOperatorResult,R25_OPERATOR_PAGE_SIZE,type R25OperatorEntry,type R25OperatorControls,type R25Action} from "./r25PublicationUiModel";
-import {parsePdfStatus,samePdfStatus,pdfPreparationCommand,parsePdfMutation,type R25PdfStatus,type R25PdfMutation} from "./r25PublicationUiModel";
+import {parsePdfStatus,samePdfStatus,pdfPreparationCommand,parsePdfMutation,pedPdfEntry,type R25PdfEntry,type R25PdfStatus,type R25PdfMutation} from "./r25PublicationUiModel";
 import {parseAdminSchools,parseAdminPage,adminCursor,R25_ADMIN_PAGE_SIZE,R25_ADMIN_LIST_MAX,parseAdminCircuit,sameAdminRow,adminCommand,parseAdminMutation,type R25AdminSchool,type R25AdminScope,type R25AdminListKind,type R25AdminListContext,type R25AdminLists,type R25AdminContext,type R25AdminPlan,type R25AdminCircuit} from "./r25PublicationUiModel";
 export function canOpenR25Ui(user:R25Viewer|null|undefined,role:R25Role){
  return typeof window!=="undefined"&&allowedR25Viewer(user,role)&&r25UiEnabled({released:SCHOOLNET_R25_RELEASED,prod:import.meta.env.PROD,dev:import.meta.env.DEV,origin:window.location.origin,url:String(import.meta.env.VITE_SUPABASE_URL??"")});
@@ -144,28 +144,44 @@ export function r25OperatorError(cause:unknown){
 }
 
 const pdfPreparationPath="/functions/v1/schoolnet-r25-pdf-preparation";
-const readPdfStatus=(token:string,entry:R25OperatorEntry,signal:AbortSignal)=>request(token,pdfPreparationPath,pdfPreparationCommand(entry,"status"),signal,false,45000).then(v=>parsePdfStatus(v,entry));
-export async function readR25PdfPreparation(viewer:R25Viewer,entry:R25OperatorEntry,signal:AbortSignal){
- const token=await session(viewer,"school_admin",signal);
- const status=await readPdfStatus(token,entry,signal);
- await verify(viewer,"school_admin",token,signal);return status;
+export type R25PedPdfContext={entry:PedEntry;detail:PedDetail};
+async function verifyPdfContext(viewer:R25Viewer,token:string,entry:R25PdfEntry,signal:AbortSignal,context?:R25PedPdfContext){
+ await verify(viewer,"school_admin",token,signal);
+ if(!context){if(entry.revision!==1)throw Error("PDF_INVALID");return;}
+ if(requirePedEntry(viewer,context.entry)!=="school_admin")throw Error("PDF_ACTION_DENIED");
+ const expected=pedPdfEntry(context.entry,context.detail,null);
+ if(!expected||expected.schoolId!==entry.schoolId||expected.caseId!==entry.caseId||expected.caseVersion!==entry.caseVersion||expected.revision!==entry.revision)throw Error("PDF_INVALID");
+ const fresh=await readPed(token,context.entry,signal);
+ if(!samePedDetail(context.detail,fresh)||!pedPdfEntry(context.entry,fresh,null))throw Error("CONTROLS_CHANGED");
+ await verify(viewer,"school_admin",token,signal);
 }
-export async function executeR25PdfPreparation(viewer:R25Viewer,entry:R25OperatorEntry,current:R25PdfStatus,action:R25PdfMutation,signal:AbortSignal){
+const readPdfStatus=(token:string,entry:R25PdfEntry,signal:AbortSignal)=>request(token,pdfPreparationPath,pdfPreparationCommand(entry,"status"),signal,false,45000).then(v=>parsePdfStatus(v,entry));
+export async function readR25PdfPreparation(viewer:R25Viewer,entry:R25PdfEntry,signal:AbortSignal,context?:R25PedPdfContext){
+ const token=await session(viewer,"school_admin",signal);
+ await verifyPdfContext(viewer,token,entry,signal,context);
+ const status=await readPdfStatus(token,entry,signal);
+ await verifyPdfContext(viewer,token,entry,signal,context);return status;
+}
+export async function executeR25PdfPreparation(viewer:R25Viewer,entry:R25PdfEntry,current:R25PdfStatus,action:R25PdfMutation,signal:AbortSignal,context?:R25PedPdfContext){
  pdfPreparationCommand(entry,action,current);
- const token=await session(viewer,"school_admin",signal),fresh=await readPdfStatus(token,entry,signal);
+ const token=await session(viewer,"school_admin",signal);
+ await verifyPdfContext(viewer,token,entry,signal,context);
+ const fresh=await readPdfStatus(token,entry,signal);
  if(!samePdfStatus(current,fresh))throw Error("CONTROLS_CHANGED");
  const command=pdfPreparationCommand(entry,action,fresh);
- await verify(viewer,"school_admin",token,signal);
+ await verifyPdfContext(viewer,token,entry,signal,context);
  try{
   // One explicit mutation only; no privileged credentials or client bytes.
   const result=parsePdfMutation(await request(token,pdfPreparationPath,command,signal,false,180000),entry,fresh,action);
-  await verify(viewer,"school_admin",token,signal);
+  await verifyPdfContext(viewer,token,entry,signal,context);
   return result;
  }catch{throw Error("PDF_RESULT_UNCONFIRMED");}
 }
-export async function previewR25PreparedPdf(viewer:R25Viewer,entry:R25OperatorEntry,current:R25PdfStatus,signal:AbortSignal):Promise<Blob>{
+export async function previewR25PreparedPdf(viewer:R25Viewer,entry:R25PdfEntry,current:R25PdfStatus,signal:AbortSignal,context?:R25PedPdfContext):Promise<Blob>{
  pdfPreparationCommand(entry,"preview",current);
- const token=await session(viewer,"school_admin",signal),fresh=await readPdfStatus(token,entry,signal);
+ const token=await session(viewer,"school_admin",signal);
+ await verifyPdfContext(viewer,token,entry,signal,context);
+ const fresh=await readPdfStatus(token,entry,signal);
  if(!samePdfStatus(current,fresh))throw Error("CONTROLS_CHANGED");
  const raw=await request(token,pdfPreparationPath,pdfPreparationCommand(entry,"preview",fresh),signal,true,120000);
  if(!(raw instanceof ArrayBuffer)||raw.byteLength!==fresh.bytes||raw.byteLength<500||new TextDecoder().decode(new Uint8Array(raw,0,5))!=="%PDF-")throw Error("PDF_INVALID");
@@ -173,7 +189,7 @@ export async function previewR25PreparedPdf(viewer:R25Viewer,entry:R25OperatorEn
  if(sha!==fresh.sha256)throw Error("PDF_INVALID");
  const after=await readPdfStatus(token,entry,signal);
  if(!samePdfStatus(fresh,after))throw Error("CONTROLS_CHANGED");
- await verify(viewer,"school_admin",token,signal);
+ await verifyPdfContext(viewer,token,entry,signal,context);
  return new Blob([raw],{type:"application/pdf"});
 }
 export function r25PdfPreparationError(cause:unknown){

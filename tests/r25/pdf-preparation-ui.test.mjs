@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parsePdfStatus,pdfPreparationActions,pdfPreparationCommand,parsePdfMutation,samePdfStatus,mayConfirmPdfVisa} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
+import {parsePdfStatus,pdfPreparationActions,pdfPreparationCommand,parsePdfMutation,samePdfStatus,mayConfirmPdfVisa,pedPdfEntry} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
+import {parsePedDetail,parsePedRevision,attachPedRevision} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
+import {revisionFixture} from "./revision-ui-fixture.mjs";
 const id=n=>"a1000000-0000-4000-8000-"+String(n).padStart(12,"0"),hash="a".repeat(64);
 const entry={schoolId:id(1),caseId:id(2),caseVersion:3,revision:1,specimenOnly:true};
 const initial={caseId:entry.caseId,caseVersion:3,artifactId:null,visaId:null,sha256:null,bytes:null,specimenOnly:true};
@@ -48,4 +50,50 @@ test("shared operation lock, fresh controls, single mutation, temporary PDF only
  assert.match(view,/URL\.revokeObjectURL/);assert.match(view,/URL\.createObjectURL/);assert.match(view,/if\(!begin\(\)\)return/);assert.match(view,/mayConfirmPdfVisa\(current,preview\?\.status/);
  assert.doesNotMatch(view,/localStorage|sessionStorage|setInterval|worker_commit|\/storage\/v1/);
  assert.match(release,/SCHOOLNET_R25_RELEASED\s*(?::\s*boolean)?\s*=\s*false/);
+});
+
+test("PDF eligibility derives only from current approved exact pedagogical scope",()=>{
+ const build=(role,state,revision,options={})=>{const f=revisionFixture(role,state,revision,options);return {e:f.entry,d:attachPedRevision(parsePedDetail(f.detail,f.entry),parsePedRevision(f.raw,f.entry,null))};};
+ for(const revision of [1,2,50]){
+  const {e,d}=build("approver","approved",revision),pdf=pedPdfEntry(e,d,null);
+  assert.equal(pdf.revision,revision);assert.equal(pdf.caseVersion,3*revision);assert.equal(pdf.caseId,d.caseId);
+  assert.equal(pedPdfEntry(e,d,1),null);
+  assert.equal(pedPdfEntry({...e,schoolId:id(99)},d,null),null);
+  assert.equal(pedPdfEntry({...e,scopeId:id(99)},d,null),null);
+  assert.equal(pedPdfEntry(e,{...d,sourceMatches:false},null),null);
+  assert.equal(pedPdfEntry(e,{...d,policyReady:false},null),null);
+  assert.equal(pedPdfEntry(e,{...d,revision:{...d.revision,selectedRevision:0}},null),null);
+  assert.equal(pedPdfEntry(e,{...d,revision:{...d.revision,caseVersion:2}},null),null);
+  assert.equal(pedPdfEntry(e,{...d,revision:{...d.revision,selectedDigest:"f".repeat(64)}},null),null);
+  const s={...initial,caseId:pdf.caseId,caseVersion:pdf.caseVersion};
+  const file={...s,artifactId:id(3),sha256:hash,bytes:8354};
+  assert.deepEqual(parsePdfStatus(s,pdf),s);
+  assert.equal(pdfPreparationCommand(pdf,"prepare",s).caseVersion,3*revision);
+  assert.deepEqual(parsePdfMutation({...file,action:"register",replayed:false},pdf,s,"prepare"),file);
+  assert.throws(()=>parsePdfStatus(s,{...pdf,revision:51}));
+  assert.throws(()=>pdfPreparationCommand({...pdf,caseVersion:pdf.caseVersion+1},"status"));
+  assert.equal(mayConfirmPdfVisa(file,{...file,caseVersion:pdf.caseVersion+3},true,true),false);
+ }
+ for(const [role,state,changed] of [["teacher","approved",false],["approver","submitted",false],["approver","refused",false],["approver","correction_requested",false],["approver","approved",true]]){
+  const {e,d}=build(role,state,2,{changed});assert.equal(pedPdfEntry(e,d,null),null);
+ }
+});
+test("pedagogical PDF access rechecks exact dossier and original session, never publication binding",()=>{
+ const api=readFileSync("src/features/official-documents/lib/r25PublicationUiApi.ts","utf8"),page=readFileSync("src/features/official-documents/pages/R25PedagogicalWorkspace.tsx","utf8"),view=readFileSync("src/features/official-documents/components/R25PdfPreparationPanel.tsx","utf8");
+ const guard=api.slice(api.indexOf("async function verifyPdfContext"),api.indexOf("const readPdfStatus"));
+ assert.match(guard,/if\(!context\)\{if\(entry\.revision!==1\)/);
+ assert.match(guard,/await readPed\(token,context\.entry,signal\)/);
+ assert.match(guard,/!samePedDetail\(context\.detail,fresh\)/);
+ assert.match(guard,/await verify\(viewer,"school_admin",token,signal\)/);
+ for(const fn of ["readR25PdfPreparation","executeR25PdfPreparation","previewR25PreparedPdf"]){
+  const start=api.indexOf("export async function "+fn),end=api.indexOf("\n}",start);
+  assert.ok((api.slice(start,end).match(/await verifyPdfContext\(/g)??[]).length>=2);
+ }
+ assert.match(page,/function beginPdf\(\)\{\s*if\(running\.current\|\|action\|\|!pdfEntry/);
+ assert.match(page,/detail&&pdfEntry&&selectedRevision===null&&<R25PdfPreparationPanel/);
+ assert.match(page,/pedagogical=\{\{entry,detail\}\}/);
+ assert.match(page,/if\(reload\)setTick/);
+ assert.doesNotMatch(page,/bindingId|publishThroughEdge|operatorCommand/);
+ assert.match(view,/La publication de cette révision reste verrouillée/);
+ assert.match(view,/status\.caseVersion===entry\.caseVersion/);
 });

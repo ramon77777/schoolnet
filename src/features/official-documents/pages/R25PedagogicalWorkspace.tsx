@@ -2,10 +2,11 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Link} from "react-router-dom";
 import {readR25PedSchools,readR25PedPage,readR25PedDetail,readR25PedRevision,executeR25PedAction,r25UiError} from "../lib/r25PublicationUiApi";
 import {actionTitle,pedCommand,caseLabel,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "../lib/r25PedagogicalModel";
-import {type R25Viewer,type R25School} from "../lib/r25PublicationUiModel";
+import {pedPdfEntry,type R25Viewer,type R25School} from "../lib/r25PublicationUiModel";
 import {R25Header} from "../components/R25PublicationViews";
 import {R25PedagogicalView,R25RevisionHistory,Preview} from "../components/R25PedagogicalViews";
 import {R25AppreciationEditor} from "../components/R25AppreciationEditor";
+import R25PdfPreparationPanel from "../components/R25PdfPreparationPanel";
 import {inputClass} from "../lib/r25AdminPresentation";
 
 type Load<T>={data:T|null;error:string|null};
@@ -46,7 +47,17 @@ function Panel({viewer,entry,onBusy,onRefreshList}:{viewer:R25Viewer;entry:PedEn
  const loader=useCallback((s:AbortSignal)=>{void tick;return readR25PedDetail(viewer,entry,s);},[viewer,entry,tick]),record=useRead(loader),detail=record?.data;
  const reviewRef=useRef<HTMLDivElement>(null);
  const [selectedRevision,setSelectedRevision]=useState<number|null>(null);
+ const pdfEntry=detail&&viewer.role==="school_admin"?pedPdfEntry(entry,detail,selectedRevision):null;
  const historicalLoader=useCallback((s:AbortSignal)=>selectedRevision!==null&&detail?readR25PedRevision(viewer,entry,detail,selectedRevision,s):Promise.resolve(null),[viewer,entry,detail,selectedRevision]),historical=useRead(historicalLoader);
+ function beginPdf(){
+  if(running.current||action||!pdfEntry||!life.current||life.current.signal.aborted)return false;
+  running.current=true;setBusy(true);onBusy(true);setNotice(null);return true;
+ }
+ function finishPdf(reload:boolean,outcome:{ok:boolean;text:string}|null){
+  running.current=false;setBusy(false);onBusy(false);if(outcome)setNotice(outcome);
+  // Re-read the exact dossier after a possible write and discard preview state.
+  if(reload)setTick(v=>v+1);
+ }
  function stage(a:PedAction){
   if(!detail||selectedRevision!==null||action||running.current||life.current?.signal.aborted)return;
   try{pedCommand(detail,a,crypto.randomUUID());setNotice(null);setAction(a);}
@@ -75,6 +86,7 @@ function Panel({viewer,entry,onBusy,onRefreshList}:{viewer:R25Viewer;entry:PedEn
   {detail?.revision&&<R25RevisionHistory revision={detail.revision} selected={selectedRevision} disabled={busy||!!action} onSelect={setSelectedRevision}/>}
   {detail&&selectedRevision!==null&&<><LoadState record={historical} label="Chargement de la version historique…"/>{historical?.data&&<Preview value={historical.data.frozenPreview} frozen title={"Version historique · R"+historical.data.selectedRevision}/>}</>}
   {detail&&selectedRevision===null&&<R25PedagogicalView key={entry.scopeId+"|"+tick} detail={detail} disabled={busy||!!action} onStage={stage} renderAppreciation={(subjectId,label)=><R25AppreciationEditor key={subjectId??"general"} viewer={viewer} entry={entry} detail={detail} subjectId={subjectId} label={label} disabled={busy||!!action} onStage={stage}/>}/>}
+  {detail&&pdfEntry&&selectedRevision===null&&<R25PdfPreparationPanel key={pdfEntry.caseId+"|"+pdfEntry.caseVersion+"|"+tick} viewer={viewer} entry={pdfEntry} pedagogical={{entry,detail}} disabled={busy||!!action} begin={beginPdf} finish={finishPdf}/>}
   {detail&&(detail.caseState!==entry.caseState||detail.caseVersion!==entry.caseVersion)&&<button type="button" className="sn-btn-ghost" disabled={busy||!!action} onClick={onRefreshList}>Actualiser la liste des dossiers</button>}
  </div>;
 }
