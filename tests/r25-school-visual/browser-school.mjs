@@ -30,6 +30,7 @@ try{
  const scenario=async key=>pick("Scénario de recette").selectOption(key);
  const controls=()=>page.getByRole("region",{name:"Contrôles de publication"});
  const status=async s=>visible(controls().getByText(s,{exact:true}));
+ const pedStatus=async s=>visible(page.locator("section").filter({has:page.getByRole("heading",{name:"État du dossier",exact:true})}).getByText(s,{exact:true}));
  const absent=async name=>assert.equal(await button(name).count(),0,"Unexpected action "+name);
  const actions=["Publier le bulletin","Autoriser la publication","Demander la publication","Finaliser la publication","Annuler l’autorisation","Retirer le bulletin"];
  const allowed=async names=>{for(const name of actions){if(names.includes(name))await visible(controls().getByRole("button",{name,exact:true}));else await absent(name);}};
@@ -118,14 +119,14 @@ try{
  await scenario("ped-review");await pedagogy();await visible(button("Approuver la révision"));
  await pick("Version à consulter").selectOption("1");await visible(page.getByText("Version historique · R1",{exact:true}));await absent("Approuver la révision");await writes([]);
  await pick("Version à consulter").selectOption("");await button("Approuver la révision").click();await confirmPed({cancel:true});await writes([]);
- await button("Approuver la révision").click();await confirmPed();await visible(txt("Bulletin approuvé · R2"));
+ await button("Approuver la révision").click();await confirmPed();await pedStatus("Bulletin approuvé · R2");
  await writes(["revision_approve"]);await absent("Publier le bulletin");await preparePdf("07-pdf-visa-R2");await writes(["revision_approve","prepare","visa"]);
  console.log("PASS F3-C revision approval, historical read-only and distinct R2 PDF/visa in pedagogical workspace");
 
  await scenario("ped-stale");await pedagogy();await visible(page.getByText(/La source actuelle ne correspond plus/));await absent("Approuver la révision");
- await page.getByRole("textbox",{name:"Motif obligatoire",exact:true}).fill("QA correction motivée");await button("Préparer la demande de correction").click();await confirmPed();await visible(txt("Correction demandée · R2"));await writes(["revision_decide"]);assert.equal((await audit()).writes[0].body.p_action,"correction_requested");
+ await page.getByRole("textbox",{name:"Motif obligatoire",exact:true}).fill("QA correction motivée");await button("Préparer la demande de correction").click();await confirmPed();await pedStatus("Correction demandée · R2");await writes(["revision_decide"]);assert.equal((await audit()).writes[0].body.p_action,"correction_requested");
  await scenario("ped-refusal");await pedagogy();await pick("Décision").selectOption("approval_refused");
- const why=page.getByRole("textbox",{name:"Motif obligatoire",exact:true});await why.fill("abc");assert.ok(await button("Préparer le refus").isDisabled());await why.fill("QA refus motivé");await button("Préparer le refus").click();await confirmPed();await visible(txt("Refusé · R2"));await writes(["revision_decide"]);assert.equal((await audit()).writes[0].body.p_action,"approval_refused");
+ const why=page.getByRole("textbox",{name:"Motif obligatoire",exact:true});await why.fill("abc");assert.ok(await button("Préparer le refus").isDisabled());await why.fill("QA refus motivé");await button("Préparer le refus").click();await confirmPed();await pedStatus("Refusé · R2");await writes(["revision_decide"]);assert.equal((await audit()).writes[0].body.p_action,"approval_refused");
  console.log("PASS F3-C obsolete source blocks approval; correction and refusal require exact motivated decisions");
 
  await page.setViewportSize({width:390,height:844});

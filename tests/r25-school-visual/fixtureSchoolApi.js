@@ -149,5 +149,19 @@ export function r25UiError(e){
  if(e?.message==="SERVER_REFUSED")return "Préparation indisponible pour ce dossier. Seul l’approbateur habilité d’un dossier valide peut y accéder.";
  return "Ce service R2.5 n’est pas encore disponible.";
 }
-export const r25OperatorError=r25UiError,r25PdfPreparationError=r25UiError;
+// Gate lazily imports all workspaces. The bundler must resolve their named
+// exports even though this school-only laboratory never opens those routes.
+// Deny all out-of-scope operations explicitly; do not import real transport.
+export async function readR25AdminSchools(){deny("UNAVAILABLE");}
+export async function readR25AdminScopes(){deny("UNAVAILABLE");}
+export async function readR25AdminOpening(){deny("UNAVAILABLE");}
+export async function readR25AdminStudents(){deny("UNAVAILABLE");}
+export async function readR25AdminStaff(){deny("UNAVAILABLE");}
+export async function readR25AdminCircuit(){deny("UNAVAILABLE");}
+export async function readR25AdminRecipients(){deny("UNAVAILABLE");}
+export async function readR25AdminGrants(){deny("UNAVAILABLE");}
+export async function executeR25Admin(){deny("UNAVAILABLE");}
+export async function readR25Documents(){deny("UNAVAILABLE");}
+export async function downloadR25Document(){deny("UNAVAILABLE");}
+export const r25OperatorError=r25UiError,r25PdfPreparationError=r25UiError,r25AdminError=r25UiError;
 resetSchoolFixture("simple");
