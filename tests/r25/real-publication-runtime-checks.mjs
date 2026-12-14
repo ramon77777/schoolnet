@@ -3,6 +3,7 @@
 // the original disconnected SQL assertions are not changed.
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import {parseOperatorPage,parseOperatorControls,operatorCommand,parseOperatorResult} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
 const n="schoolnet_private.",pub="schoolnet_bulletin_r25_",spec={"operator_list":{"sig":"uuid,uuid,integer","role":"authenticated"},"operator_controls":{"sig":"uuid,uuid,uuid","role":"authenticated"},"operator_transition":{"sig":"uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,text","role":"authenticated"},"operator_file_proof":{"sig":"uuid,uuid,uuid,text,integer,integer,uuid,text,uuid","role":"authenticated"},"operator_worker_commit":{"sig":"uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,uuid,uuid,bigint,bytea","role":"service_role"}};
 const gates=Object.entries(spec).flatMap(([name,v])=>[n+"r25_api_"+name+"("+v.sig+")","public."+pub+name+"("+v.sig+")"].map(f=>({f,role:v.role})));
 const deny=r=>assert.ok([400,401,403,404,409,422].includes(r.status),"Unexpected denial HTTP "+r.status);
@@ -17,8 +18,9 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
  const caseVersion=3*revision;
  const params={p_school:value(school),p_case:value(cid),p_binding:bid};
  const query={p_school:params.p_school,p_after:null,p_limit:50};
+ let selectedEntry;
  const controls=async who=>{
-  const r=await qa.rpc(who,pub+"operator_controls",params);assert.equal(r.status,200,"Operator controls HTTP "+r.status+" "+String(r.data?.code??""));return r.data;
+  const r=await qa.rpc(who,pub+"operator_controls",params);assert.equal(r.status,200,"Operator controls HTTP "+r.status+" "+String(r.data?.code??""));return parseOperatorControls(r.data,selectedEntry);
  };
  const counters=()=>JSON.parse(exec("SELECT jsonb_build_object('pending',(SELECT count(*) FROM "+n+"school_bulletin_publication_pending_events),'final',(SELECT count(*) FROM "+n+"school_bulletin_publication_final_events),'receipts',(SELECT count(*) FROM "+n+"school_bulletin_publication_receipts),'commands',(SELECT count(*) FROM "+n+"school_bulletin_r25_simplified_commands))"));
  const input={schoolId:params.p_school,caseId:params.p_case,bindingId:bid,action:mode==="simplified"?"publish":"finalize",configurationVersion:1,caseVersion,expectedEventId:null,sha256:sha,operationKey:randomUUID()};
@@ -32,14 +34,14 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
   assert.equal(response.status,200,"Actual publication Edge HTTP "+response.status);
   assert.match(response.headers.get("cache-control")??"",/private, no-store/);
   const result=await response.json();assert.deepEqual(Object.keys(result).sort(),["bindingId","caseId","eventId","action","replayed"].sort());
-  assert.equal(result.bindingId,bid);assert.equal(result.caseId,params.p_case);assert.equal(result.action,"published");return result;
+  assert.equal(result.bindingId,bid);assert.equal(result.caseId,params.p_case);assert.equal(result.action,"published");return parseOperatorResult(result,selectedEntry,input.action);
  };
  deny(await qa.rpc(7,pub+"operator_controls",params)); // closed before temporary activation
  acl(exec,true);
  try{
   for(let i=0;i<30;i++){
    const res=await qa.rpc(7,pub+"operator_list",query);
-   if(res.status===200){assert.equal(res.data.length,1);assert.equal(res.data[0].bindingId,bid);assert.equal(res.data[0].revision,revision);assert.equal(res.data[0].caseVersion,caseVersion);break;}
+   if(res.status===200){const rows=parseOperatorPage(res.data,params.p_school,null);assert.equal(rows.length,1);selectedEntry=rows[0];assert.equal(res.data[0].bindingId,bid);assert.equal(res.data[0].revision,revision);assert.equal(res.data[0].caseVersion,caseVersion);break;}
    assert.ok(res.data?.code==="PGRST202"||res.status===404,"Unexpected API status "+res.status+" "+String(res.data?.code??""));
    assert.ok(i<29);await new Promise(r=>setTimeout(r,500));
   }
@@ -58,6 +60,7 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
    const requested=await transition(41,"request",authorized.eventId);assert.equal(requested.action,"request");input.expectedEventId=requested.eventId;
    assert.equal((await controls(7)).capabilities.finalize,true);
   }else{assert.equal(first.capabilities.publish,true);}
+  const current=await controls(7);assert.deepEqual(operatorCommand(selectedEntry,current,input.action,input.operationKey,"").body,input);
   const start=counters();assert.deepEqual(start,{pending:mode==="advanced"?2:0,final:0,receipts:0,commands:0});
   for(const who of [5,6,8,9,40,41,62])deny(await edge(who));
   deny(await edge(7,{...input,actorId:value(qa.q(7))}));

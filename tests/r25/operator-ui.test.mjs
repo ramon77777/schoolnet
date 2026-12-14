@@ -11,7 +11,7 @@ const requested={...ac,status:"requested",latestPendingId:id(5),pendingUntil:dat
 const published={...ctl,status:"published",latestPendingId:id(5),publicationId:id(6),pendingUntil:date,sha256:null,bytes:null,capabilities:caps("withdraw")};
 test("exact roster rows, scoped school, cursor order, duplicate and field rejection",()=>{
  assert.deepEqual(parseOperatorPage([row],row.schoolId,null),[row]);assert.deepEqual(parseOperatorPage([],row.schoolId,row.bindingId),[]);
- for(const rows of [[{...row,schoolId:id(9)}],[{...row,revision:2}],[{...row,studentName:""}],[{...row,path:"secret"}],[row,row],[{...row,bindingId:id(4)},row]])assert.throws(()=>parseOperatorPage(rows,row.schoolId,null));
+ for(const rows of [[{...row,schoolId:id(9)}],[{...row,revision:2}],[{...row,revision:51,caseVersion:153}],[{...row,revision:0,caseVersion:0}],[{...row,revision:"2",caseVersion:6}],[{...row,studentName:""}],[{...row,path:"secret"}],[row,row],[{...row,bindingId:id(4)},row]])assert.throws(()=>parseOperatorPage(rows,row.schoolId,null));
  assert.throws(()=>parseOperatorPage([row],row.schoolId,row.bindingId));
  assert.deepEqual(filterOperatorEntries([row],"eleve trimestre"),[row]);assert.deepEqual(filterOperatorEntries([row],"autre"),[]);
 });
@@ -58,4 +58,21 @@ test("dormant route, one mutation, fresh controls, no browser file or credential
  assert.doesNotMatch(fn,/p_actor|p_session|p_content|SERVICE_ROLE|storage\.from|localStorage|sessionStorage|retry|setInterval/);
  assert.match(panel,/running\.current=true/);assert.match(panel,/crypto\.randomUUID\(\)/);
  assert.match(panel,/Confirmer la décision/);assert.match(panel,/setTick\(v=>v\+1\)/);
+});
+
+test("revised operator controls and commands require matching approved case version",()=>{
+ for(const revision of [2,50]){
+  const e={...row,revision,caseVersion:3*revision},c={...ctl,revision,caseVersion:3*revision};
+  assert.deepEqual(parseOperatorPage([e],e.schoolId,null),[e]);assert.deepEqual(parseOperatorControls(c,e),c);
+  assert.equal(operatorCommand(e,c,"publish",id(7),"").body.caseVersion,3*revision);
+  assert.deepEqual(filterOperatorEntries([e],"R"+revision),[e]);
+  assert.throws(()=>parseOperatorControls(ctl,e));
+  assert.throws(()=>parseOperatorControls({...c,caseVersion:3*revision+1},e));
+  assert.throws(()=>operatorCommand({...e,caseVersion:3}, {...c,caseVersion:3},"publish",id(7),""));
+  assert.throws(()=>parseOperatorPage([e,{...e,bindingId:id(99),revision:1,caseVersion:3}],e.schoolId,null));
+  const advanced={...e,mode:"advanced"},ac={...c,mode:"advanced",capabilities:caps("authorize")};
+  assert.equal(operatorCommand(advanced,ac,"authorize",id(7),"").body.p_case_version,3*revision);
+  const done={...c,status:"published",latestPendingId:id(8),publicationId:id(9),sha256:null,bytes:null,capabilities:caps("withdraw")};
+  assert.equal(operatorCommand(e,done,"withdraw",id(7),"Motif vérifié").body.p_expected,id(9));
+ }
 });

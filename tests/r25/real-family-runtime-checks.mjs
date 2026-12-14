@@ -1,6 +1,7 @@
 // Real HTTP checks on the same pedagogical/publication fixture as SQL CI.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {parseDocuments,parseProof,sameProof} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
 import {installRevisionFamilyAccess,installFamilyAPI} from "./family-api-disposable.mjs";
 import {installAdmin,grantFamilyThroughHttp} from "./admin-lifecycle-disposable.mjs";
 import {once,ORIGIN} from "./real-family-runtime-kit.mjs";
@@ -17,7 +18,7 @@ function acl(exec,open){
 const deny=r=>assert.ok([400,401,403,404,409,422].includes(r.status),"Unexpected HTTP denial status "+r.status);
 async function pdfDenied(r){deny(r);assert.doesNotMatch(r.headers.get("content-type")??"",/application\/pdf/);}
 async function list(x,who){
- const started=performance.now();const r=await x.qa.rpc(who,listName);const elapsed=Math.round(performance.now()-started);assert.equal(r.status,200,"Family list HTTP "+r.status+" "+String(r.data?.code??"")+" "+String(r.data?.message??""));assert.ok(Array.isArray(r.data));assert.ok(elapsed<7000,"Family list must complete below the API statement budget: "+elapsed+"ms");console.log("QA family list "+elapsed+"ms, "+r.data.length+" item(s)");return r.data;
+ const started=performance.now();const r=await x.qa.rpc(who,listName);const elapsed=Math.round(performance.now()-started);assert.equal(r.status,200,"Family list HTTP "+r.status+" "+String(r.data?.code??"")+" "+String(r.data?.message??""));parseDocuments(r.data);assert.ok(elapsed<7000,"Family list must complete below the API statement budget: "+elapsed+"ms");console.log("QA family list "+elapsed+"ms, "+r.data.length+" item(s)");return r.data;
 }
 async function withAPI(x,body){
  acl(x.exec,true);
@@ -66,7 +67,7 @@ export async function familyPublished(x,published){
    const items=await list(x,who);assert.equal(items.length,1);assert.equal(items[0].publicationId,input.publicationId);assert.equal(items[0].revision,x.revision);
    for(const field of ["sha256","fingerprint","objectPath","schoolId","sourceDigest"])assert.equal(Object.hasOwn(items[0],field),false);
    const started=performance.now();const p=await qa.rpc(who,proofName,body);const elapsed=Math.round(performance.now()-started);assert.equal(p.status,200,"Family proof HTTP "+p.status+" "+String(p.data?.message??""));assert.ok(elapsed<7000,"Family proof exceeds API latency budget: "+elapsed+"ms");console.log("QA family proof "+elapsed+"ms");assert.equal(p.data.revision,x.revision);assert.equal(p.data.sha256,x.sha);assert.equal(p.data.bytes,qa.bytes.length);
-   if(proof)assert.deepEqual(p.data,proof);proof=p.data;
+   const parsed=parseProof(p.data,items[0]);if(proof)assert.equal(sameProof(parsed,proof),true);proof=parsed;
    const r=await qa.callEdge(who,input);
    assert.equal(r.status,200,"Actual local Edge download "+r.status);assert.match(r.headers.get("content-type")??"",/^application\/pdf/);
    assert.match(r.headers.get("cache-control")??"",/private, no-store/);assert.match(r.headers.get("content-disposition")??"",new RegExp('^attachment; filename="schoolnet-bulletin-specimen-R'+x.revision+'\\.pdf"$'));

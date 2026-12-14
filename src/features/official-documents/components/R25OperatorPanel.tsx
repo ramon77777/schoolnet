@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {Link} from "react-router-dom";
 import R25PdfPreparationPanel from "./R25PdfPreparationPanel";
 import {executeR25OperatorAction,readR25OperatorControls,r25OperatorError} from "../lib/r25PublicationUiApi";
 import {actionName,formatR25Date,modeName,needsOperatorReason,operatorActions,operatorCommand,operatorStatus,type R25Action,type R25OperatorControls,type R25OperatorEntry,type R25Viewer} from "../lib/r25PublicationUiModel";
@@ -35,7 +36,7 @@ export default function R25OperatorPanel({viewer,entry,onBusy}:{viewer:R25Viewer
  },[viewer,entry,tick]);
  const record=loaded?.tick===tick?loaded:null,controls=record?.controls??null;
  function refresh(){if(!running.current){setAction(null);setReason("");setPdfEpoch(v=>v+1);setTick(v=>v+1);}}
- function beginPdf(){if(running.current||action!==null||!controls||["published","withdrawn","abandoned"].includes(controls.status))return false;running.current=true;setBusy(true);onBusy(true);setNotice(null);return true;}
+ function beginPdf(){if(entry.revision!==1||running.current||action!==null||!controls||["published","withdrawn","abandoned"].includes(controls.status))return false;running.current=true;setBusy(true);onBusy(true);setNotice(null);return true;}
  function finishPdf(reload:boolean,outcome:{ok:boolean;text:string}|null){running.current=false;setBusy(false);onBusy(false);if(outcome)setNotice(outcome);if(reload)setTick(v=>v+1);}
  function choose(next:R25Action){if(!running.current&&controls?.capabilities[next]){setAction(next);setReason("");setNotice(null);}}
  const valid=!!controls&&!!action&&controls.capabilities[action]&&(!needsOperatorReason(action)||(Array.from(reason.trim()).length>=5&&Array.from(reason.trim()).length<=500));
@@ -56,10 +57,11 @@ export default function R25OperatorPanel({viewer,entry,onBusy}:{viewer:R25Viewer
   {notice&&<p role={notice.ok?"status":"alert"} className={notice.ok?"rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950":"rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"}>{notice.text}</p>}
   {!record&&<p role="status" className="sn-card p-5 text-sm text-slate-600">Vérification des droits et du dossier…</p>}
   {record?.error&&<p role="alert" className="sn-card p-5 text-sm text-rose-800">{record.error}</p>}
-  {action===null&&loaded?.controls&&!["published","withdrawn","abandoned"].includes(loaded.controls.status)&&<R25PdfPreparationPanel key={pdfEpoch} viewer={viewer} entry={entry} disabled={busy||!controls} begin={beginPdf} finish={finishPdf}/>}
+  {entry.revision===1&&action===null&&loaded?.controls&&!["published","withdrawn","abandoned"].includes(loaded.controls.status)&&<R25PdfPreparationPanel key={pdfEpoch} viewer={viewer} entry={entry} disabled={busy||!controls} begin={beginPdf} finish={finishPdf}/>}
+  {controls&&entry.revision>1&&!["published","withdrawn","abandoned"].includes(controls.status)&&<p className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">Pour R{entry.revision}, la préparation et le visa relèvent de l’approbateur dans l’espace pédagogique. Un circuit révisé exige ces preuves avant son ouverture. <Link to="/app/school/r25-pedagogical" className="font-semibold underline">Espace pédagogique</Link></p>}
   {controls&&<R25OperatorControlView entry={entry} controls={controls} busy={busy||action!==null} onAction={choose}/>}
   {action&&controls&&<section aria-label="Confirmation de la décision" className="space-y-4 rounded-2xl border border-amber-300 bg-amber-50 p-5">
-   <h3 className="text-lg font-extrabold text-amber-950">Confirmer : {actionName(action)}</h3><p className="break-words text-sm font-semibold text-amber-950">{entry.studentName} · {entry.className} · {entry.periodName} · {entry.schoolYearName}</p><p className="text-sm leading-6 text-amber-950">{explanation[action]}</p>
+   <h3 className="text-lg font-extrabold text-amber-950">Confirmer : {actionName(action)}</h3><p className="break-words text-sm font-semibold text-amber-950">{entry.studentName} · {entry.className} · {entry.periodName} · {entry.schoolYearName} · R{entry.revision} / V{entry.caseVersion}</p><p className="text-sm leading-6 text-amber-950">{explanation[action]}</p>
    {needsOperatorReason(action)&&<div><label htmlFor="r25-action-reason" className="block text-sm font-semibold text-amber-950">Motif obligatoire (5 à 500 caractères)</label><textarea id="r25-action-reason" rows={3} maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} className="mt-2 w-full rounded-xl border border-amber-300 bg-white p-3 text-sm" required/></div>}
    <div className="flex flex-wrap gap-3"><button type="button" className="sn-btn-primary" disabled={!valid||busy} onClick={()=>void commit()}>{busy?"Traitement sécurisé en cours…":"Confirmer la décision"}</button><button type="button" className="sn-btn-ghost" disabled={busy} onClick={()=>{setAction(null);setReason("");}}>Revenir au dossier</button></div>
    <p className="text-xs leading-5 text-amber-950">Les contrôles sont relus avant l’envoi. Une réponse perdue ne déclenche jamais une relance automatique.</p>

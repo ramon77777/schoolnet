@@ -46,7 +46,7 @@ test("shared operation lock, fresh controls, single mutation, temporary PDF only
  assert.equal((execute.match(/await request\(/g)??[]).length,1);
  assert.match(preview,/crypto\.subtle\.digest\("SHA-256"/);assert.match(preview,/samePdfStatus\(fresh,after\)/);
  assert.doesNotMatch(execute+preview,/p_actor|p_session|p_content|SERVICE_ROLE|storage\.from|localStorage|sessionStorage/);
- assert.match(panel,/function beginPdf\(\)\{if\(running\.current/);assert.match(panel,/if\(reload\)setTick/);assert.match(panel,/disabled=\{busy\|\|!controls\}/);
+ assert.match(panel,/function beginPdf\(\)\{if\(entry\.revision!==1\|\|running\.current/);assert.match(panel,/entry\.revision===1&&action===null&&loaded\?\.controls/);assert.match(panel,/if\(reload\)setTick/);assert.match(panel,/disabled=\{busy\|\|!controls\}/);
  assert.match(view,/URL\.revokeObjectURL/);assert.match(view,/URL\.createObjectURL/);assert.match(view,/if\(!begin\(\)\)return/);assert.match(view,/mayConfirmPdfVisa\(current,preview\?\.status/);
  assert.doesNotMatch(view,/localStorage|sessionStorage|setInterval|worker_commit|\/storage\/v1/);
  assert.match(release,/SCHOOLNET_R25_RELEASED\s*(?::\s*boolean)?\s*=\s*false/);
@@ -94,6 +94,6 @@ test("pedagogical PDF access rechecks exact dossier and original session, never 
  assert.match(page,/pedagogical=\{\{entry,detail\}\}/);
  assert.match(page,/if\(reload\)setTick/);
  assert.doesNotMatch(page,/bindingId|publishThroughEdge|operatorCommand/);
- assert.match(view,/La publication de cette révision reste verrouillée/);
+ assert.match(view,/Les décisions de publication de cette révision restent soumises/);
  assert.match(view,/status\.caseVersion===entry\.caseVersion/);
 });

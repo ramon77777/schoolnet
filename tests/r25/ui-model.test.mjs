@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {R25_PROJECT,R25_ORIGIN,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,filterDocuments} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
+import {R25_PROJECT,R25_ORIGIN,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,sameDocument,filterDocuments} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
 import {SCHOOLNET_R25_RELEASED} from "../../src/features/official-documents/lib/r25PublicationRelease.ts";
 const id=n=>"a1000000-0000-4000-8000-"+String(n).padStart(12,"0"),date="2026-12-09T12:00:00+00:00",hash="a".repeat(64);
 const base={schoolId:id(1),configured:false,configurationId:null,version:0,mode:null,configuredAt:null,canConfigure:true};
@@ -42,7 +42,7 @@ test("history must match the latest read and contain ordered contiguous versions
 });
 test("family responses are actual R25 contracts, no storage path/extra fields or old specimen",()=>{
  assert.deepEqual(parseDocuments([doc]),[doc]);assert.deepEqual(parseDocuments([]),[]);
- for(const v of [[{...doc,revision:3}],[{...doc,specimenOnly:false}],[{...doc,bytes:1048577}],[{...doc,studentName:""}],[{...doc,objectPath:"private"}],[doc,doc]])assert.throws(()=>parseDocuments(v));
+ for(const v of [[{...doc,revision:51}],[{...doc,revision:0}],[{...doc,revision:"2"}],[{...doc,revision:2.5}],[{...doc,specimenOnly:false}],[{...doc,bytes:1048577}],[{...doc,studentName:""}],[{...doc,objectPath:"private"}],[doc,doc]])assert.throws(()=>parseDocuments(v));
  assert.deepEqual(parseProof(proof,doc),proof);
  for(const v of [{...proof,caseId:id(99)},{...proof,publicationId:id(99)},{...proof,bytes:999},{...proof,sha256:"bad"},{...proof,specimenOnly:false},{...proof,path:"private"}])assert.throws(()=>parseProof(v,doc));
  assert.equal(sameProof(proof,{...proof}),true);assert.equal(sameProof(proof,{...proof,fingerprint:hash}),false);
@@ -64,4 +64,18 @@ test("routes and sidebar are separately gated; old pilot untouched; no client se
  const config=read("src/features/official-documents/pages/R25PublicationConfiguration.tsx");assert.match(config,/role==="admin"&&current\?\.canConfigure===true/);assert.match(config,/Confirmer la décision/);
  const family=read("src/features/official-documents/pages/R25FamilyBulletins.tsx");assert.match(family,/URL\.revokeObjectURL/);assert.match(family,/controller|c\.abort\(\)/);
  assert.equal(JSON.parse(read("vercel.json")).git.deploymentEnabled["feature/schoolnet-v8-r25-config-20261209"],false);
+});
+
+test("R2/R50 family contracts keep exact publication and revision, no historical duplicates",()=>{
+ for(const revision of [2,50]){
+  const d={...doc,revision},p={...proof,revision};
+  assert.deepEqual(parseDocuments([d]),[d]);assert.deepEqual(parseProof(p,d),p);
+  assert.equal(sameDocument(d,{...d}),true);assert.equal(sameDocument(d,doc),false);
+  assert.equal(sameDocument(d,{...d,publicationId:id(99)}),false);
+  assert.equal(sameProof(p,proof),false);
+  assert.throws(()=>parseProof(proof,d));assert.throws(()=>parseProof({...p,publicationId:id(99)},d));
+  assert.throws(()=>parseDocuments([d,{...doc,publicationId:id(99)}]));
+  assert.deepEqual(filterDocuments([d],"révision "+revision),[d]);
+  assert.deepEqual(filterDocuments([d],"R"+revision),[d]);
+ }
 });

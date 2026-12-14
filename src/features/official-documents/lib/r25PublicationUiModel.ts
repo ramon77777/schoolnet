@@ -65,22 +65,25 @@ export function validateConfigurationWrite(v:unknown,current:R25Config,mode:R25M
 export function sameConfig(a:R25Config,b:R25Config){
  return a.schoolId===b.schoolId&&a.configured===b.configured&&a.configurationId===b.configurationId&&a.version===b.version&&a.mode===b.mode&&a.configuredAt===b.configuredAt&&a.canConfigure===b.canConfigure;
 }
-export type R25Document={caseId:string;publicationId:string;revision:1;bytes:number;schoolName:string;schoolYearName:string;className:string;periodName:string;studentName:string;publishedAt:string;specimenOnly:true};
+export const isDocumentRevision=(v:unknown):v is number=>int(v,1,50);
+const approvedRevisionVersion=(revision:unknown,caseVersion:unknown)=>isDocumentRevision(revision)&&caseVersion===3*revision;
+export type R25Document={caseId:string;publicationId:string;revision:number;bytes:number;schoolName:string;schoolYearName:string;className:string;periodName:string;studentName:string;publishedAt:string;specimenOnly:true};
 export function parseDocuments(v:unknown):R25Document[]{
- if(!Array.isArray(v)||v.length>500||!v.every(d=>obj(d)&&keys(d,"caseId,publicationId,revision,bytes,schoolName,schoolYearName,className,periodName,studentName,publishedAt,specimenOnly")&&isUuid(d.caseId)&&isUuid(d.publicationId)&&d.revision===1&&int(d.bytes,500,1048576)&&d.specimenOnly===true&&[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName].every(s=>label(s))&&timestamp(d.publishedAt)))throw Error("DOCUMENTS_INVALID");
+ if(!Array.isArray(v)||v.length>500||!v.every(d=>obj(d)&&keys(d,"caseId,publicationId,revision,bytes,schoolName,schoolYearName,className,periodName,studentName,publishedAt,specimenOnly")&&isUuid(d.caseId)&&isUuid(d.publicationId)&&isDocumentRevision(d.revision)&&int(d.bytes,500,1048576)&&d.specimenOnly===true&&[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName].every(s=>label(s))&&timestamp(d.publishedAt)))throw Error("DOCUMENTS_INVALID");
  const rows=v as R25Document[];
  if(new Set(rows.map(d=>d.publicationId)).size!==rows.length||new Set(rows.map(d=>d.caseId)).size!==rows.length)throw Error("DOCUMENTS_INVALID");
  return rows;
 }
-export type R25Proof={caseId:string;publicationId:string;revision:1;schoolId:string;schoolYearId:string;classId:string;periodId:string;sourceDigest:string;sha256:string;bytes:number;fingerprint:string;specimenOnly:true};
+export type R25Proof={caseId:string;publicationId:string;revision:number;schoolId:string;schoolYearId:string;classId:string;periodId:string;sourceDigest:string;sha256:string;bytes:number;fingerprint:string;specimenOnly:true};
 export function parseProof(v:unknown,doc:R25Document):R25Proof{
- if(!obj(v)||!keys(v,"caseId,publicationId,revision,schoolId,schoolYearId,classId,periodId,sourceDigest,sha256,bytes,fingerprint,specimenOnly")||v.caseId!==doc.caseId||v.publicationId!==doc.publicationId||v.revision!==1||v.bytes!==doc.bytes||v.specimenOnly!==true||![v.schoolId,v.schoolYearId,v.classId,v.periodId].every(isUuid)||![v.sourceDigest,v.sha256,v.fingerprint].every(isHash))throw Error("PROOF_INVALID");
+ if(!obj(v)||!keys(v,"caseId,publicationId,revision,schoolId,schoolYearId,classId,periodId,sourceDigest,sha256,bytes,fingerprint,specimenOnly")||v.caseId!==doc.caseId||v.publicationId!==doc.publicationId||!isDocumentRevision(doc.revision)||v.revision!==doc.revision||v.bytes!==doc.bytes||v.specimenOnly!==true||![v.schoolId,v.schoolYearId,v.classId,v.periodId].every(isUuid)||![v.sourceDigest,v.sha256,v.fingerprint].every(isHash))throw Error("PROOF_INVALID");
  return v as unknown as R25Proof;
 }
+export function sameDocument(a:R25Document,b:R25Document){return sameAdminRow(a,b);}
 export function sameProof(a:R25Proof,b:R25Proof){return (Object.keys(a) as (keyof R25Proof)[]).every(k=>a[k]===b[k]);}
 export function filterDocuments(rows:R25Document[],query:string){
  const terms=query.trim().toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
- return rows.filter(d=>{const text=[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName].join(" ").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");return terms.every(term=>text.includes(term));});
+ return rows.filter(d=>{const text=[d.schoolName,d.schoolYearName,d.className,d.periodName,d.studentName,"R"+d.revision,"Révision "+d.revision].join(" ").toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");return terms.every(term=>text.includes(term));});
 }
 export const formatR25Date=(s:string)=>new Intl.DateTimeFormat("fr-FR",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Abidjan"}).format(new Date(s));
 
@@ -91,19 +94,19 @@ export const R25_OPERATOR_PAGE_SIZE=50;
 export const R25_ACTIONS=["publish","authorize","request","finalize","cancel","withdraw"] as const;
 export type R25Action=typeof R25_ACTIONS[number];
 export type R25OperatorStatus="ready"|"authorized"|"requested"|"cancelled"|"abandoned"|"published"|"withdrawn";
-export type R25OperatorEntry={schoolId:string;caseId:string;bindingId:string;mode:R25Mode;configurationVersion:number;caseVersion:number;revision:1;studentName:string;className:string;schoolYearName:string;periodName:string;specimenOnly:true};
-export type R25OperatorControls={schoolId:string;caseId:string;bindingId:string;configurationId:string;configurationVersion:number;caseVersion:number;revision:1;mode:R25Mode;status:R25OperatorStatus;latestPendingId:string|null;publicationId:string|null;windowUntil:string|null;pendingUntil:string|null;sha256:string|null;bytes:number|null;specimenOnly:true;capabilities:Record<R25Action,boolean>};
+export type R25OperatorEntry={schoolId:string;caseId:string;bindingId:string;mode:R25Mode;configurationVersion:number;caseVersion:number;revision:number;studentName:string;className:string;schoolYearName:string;periodName:string;specimenOnly:true};
+export type R25OperatorControls={schoolId:string;caseId:string;bindingId:string;configurationId:string;configurationVersion:number;caseVersion:number;revision:number;mode:R25Mode;status:R25OperatorStatus;latestPendingId:string|null;publicationId:string|null;windowUntil:string|null;pendingUntil:string|null;sha256:string|null;bytes:number|null;specimenOnly:true;capabilities:Record<R25Action,boolean>};
 const statuses:readonly R25OperatorStatus[]=["ready","authorized","requested","cancelled","abandoned","published","withdrawn"];
 const version=(v:unknown)=>int(v,1,2147483647);
 const entryKeys="schoolId,caseId,bindingId,mode,configurationVersion,caseVersion,revision,studentName,className,schoolYearName,periodName,specimenOnly";
 export function parseOperatorPage(v:unknown,schoolId:string,after:string|null):R25OperatorEntry[]{
- if(!isUuid(schoolId)||(after!==null&&!isUuid(after))||!Array.isArray(v)||v.length>R25_OPERATOR_PAGE_SIZE||!v.every(x=>obj(x)&&keys(x,entryKeys)&&x.schoolId===schoolId&&isUuid(x.caseId)&&isUuid(x.bindingId)&&isMode(x.mode)&&version(x.configurationVersion)&&version(x.caseVersion)&&x.revision===1&&x.specimenOnly===true&&[x.studentName,x.className,x.schoolYearName,x.periodName].every(s=>label(s))))throw Error("OPERATOR_INVALID");
+ if(!isUuid(schoolId)||(after!==null&&!isUuid(after))||!Array.isArray(v)||v.length>R25_OPERATOR_PAGE_SIZE||!v.every(x=>obj(x)&&keys(x,entryKeys)&&x.schoolId===schoolId&&isUuid(x.caseId)&&isUuid(x.bindingId)&&isMode(x.mode)&&version(x.configurationVersion)&&approvedRevisionVersion(x.revision,x.caseVersion)&&x.specimenOnly===true&&[x.studentName,x.className,x.schoolYearName,x.periodName].every(s=>label(s))))throw Error("OPERATOR_INVALID");
  const rows=v as R25OperatorEntry[];
  if(rows.some((x,i)=>i>0?x.bindingId<=rows[i-1].bindingId:after!==null&&x.bindingId<=after)||new Set(rows.map(x=>x.caseId)).size!==rows.length)throw Error("OPERATOR_INVALID");
  return rows;
 }
 export function parseOperatorControls(v:unknown,entry:R25OperatorEntry):R25OperatorControls{
- if(!obj(v)||!keys(v,"schoolId,caseId,bindingId,configurationId,configurationVersion,caseVersion,revision,mode,status,latestPendingId,publicationId,windowUntil,pendingUntil,sha256,bytes,specimenOnly,capabilities")
+ if(!approvedRevisionVersion(entry.revision,entry.caseVersion)||entry.specimenOnly!==true||!isUuid(entry.schoolId)||!isUuid(entry.caseId)||!isUuid(entry.bindingId)||!isMode(entry.mode)||!version(entry.configurationVersion)||!obj(v)||!keys(v,"schoolId,caseId,bindingId,configurationId,configurationVersion,caseVersion,revision,mode,status,latestPendingId,publicationId,windowUntil,pendingUntil,sha256,bytes,specimenOnly,capabilities")
  ||!isUuid(v.configurationId)||!statuses.includes(v.status as R25OperatorStatus)
  ||!obj(v.capabilities)||!keys(v.capabilities,R25_ACTIONS.join(","))||!R25_ACTIONS.every(a=>typeof (v.capabilities as Record<string,unknown>)[a]==="boolean"))throw Error("OPERATOR_INVALID");
  for(const k of ["schoolId","caseId","bindingId","configurationVersion","caseVersion","revision","mode","specimenOnly"] as const){if(v[k]!==entry[k])throw Error("CONTROLS_CHANGED");}
@@ -158,7 +161,7 @@ export function parseOperatorResult(v:unknown,entry:R25OperatorEntry,action:R25A
 export function filterOperatorEntries(rows:R25OperatorEntry[],query:string){
  const norm=(s:string)=>s.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  const terms=norm(query.trim()).split(/\s+/).filter(Boolean);
- return rows.filter(row=>terms.every(term=>norm([row.studentName,row.className,row.periodName,row.schoolYearName,modeName(row.mode)].join(" ")).includes(term)));
+ return rows.filter(row=>terms.every(term=>norm([row.studentName,row.className,row.periodName,row.schoolYearName,modeName(row.mode),"R"+row.revision,"Révision "+row.revision].join(" ")).includes(term)));
 }
 
 
@@ -228,7 +231,7 @@ export type R25AdminSchool={id:string;code:string;name:string;status:"active"|"s
 export type R25AdminContext={schoolId:string;curriculumId:string;configurationVersion:number;schoolYearId:string;classId:string;periodId:string;principalId:string;teacherId:string;teacherName:string;schoolYearName:string;className:string;periodName:string;subjectCount:number;specimenOnly:true};
 export type R25AdminStudent={schoolId:string;curriculumId:string;principalId:string;studentId:string;studentName:string;specimenOnly:true};
 export type R25AdminStaff={schoolId:string;userId:string;name:string;specimenOnly:true};
-export type R25AdminCaseState="submitted"|"approved"|null;
+export type R25AdminCaseState="submitted"|"approved"|"correction_requested"|"refused"|null;
 export type R25AdminScope={schoolId:string;scopeId:string;configurationId:string;configurationVersion:number;mode:R25Mode;schoolYearId:string;classId:string;periodId:string;studentId:string;principalId:string;teacherId:string;approverId:string;studentName:string|null;className:string|null;periodName:string|null;schoolYearName:string|null;validUntil:string;scopeValid:boolean;policyId:string|null;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;specimenOnly:true};
 export type R25AdminCircuit={schoolId:string;scopeId:string;configurationVersion:number;mode:R25Mode;scopeValid:boolean;closed:boolean;validUntil:string;studentId:string;approverId:string;caseId:string|null;caseVersion:number|null;caseState:R25AdminCaseState;bindingId:string|null;authorizerId:string|null;publisherId:string|null;windowUntil:string|null;latestPendingId:string|null;latestPendingAction:"authorize"|"request"|"cancel"|"abandon"|null;latestFinalId:string|null;latestFinalAction:"published"|"withdrawn"|null;specimenOnly:true};
 export type R25AdminRecipient={schoolId:string;bindingId:string;recipientId:string;role:"student"|"parent";parentLinkId:string|null;recipientName:string;specimenOnly:true};
@@ -241,7 +244,19 @@ const nullId=(x:unknown)=>x===null||isUuid(x);
 const nullDate=(x:unknown)=>x===null||timestamp(x);
 const nullableLabel=(x:unknown)=>x===null||typeof x==="string"&&x.length<=300;
 const adminIds=(...xs:unknown[])=>xs.every(isUuid);
-const adminCase=(v:Record<string,unknown>)=>v.caseId===null?v.caseVersion===null&&v.caseState===null:isUuid(v.caseId)&&((v.caseState==="submitted"&&v.caseVersion===2)||(v.caseState==="approved"&&v.caseVersion===3));
+// This circuit records three events per submitted document revision. The
+// approved/returned/refused states end the review of that revision.
+// The server remains the authority.
+export function adminDocumentRevision(v:{caseId:unknown;caseVersion:unknown;caseState:unknown}):number|null{
+ if(!isUuid(v.caseId)||!int(v.caseVersion,2,150))return null;
+ const n=v.caseVersion;
+ if(v.caseState==="submitted")return n%3===2?(n+1)/3:null;
+ return (v.caseState==="approved"||v.caseState==="correction_requested"||v.caseState==="refused")&&n%3===0?n/3:null;
+}
+const adminCase=(v:Record<string,unknown>)=>v.caseId===null?v.caseVersion===null&&v.caseState===null:adminDocumentRevision({caseId:v.caseId,caseVersion:v.caseVersion,caseState:v.caseState})!==null;
+export function adminRevisionLabel(v:Pick<R25AdminScope,"caseId"|"caseVersion"|"caseState">){
+ const revision=adminDocumentRevision(v);return revision===null?"Aucune révision soumise":"R"+revision+" / V"+v.caseVersion;
+}
 const adminFamily=(v:Record<string,unknown>,studentId:string|undefined)=>v.role==="student"?v.recipientId===studentId&&v.parentLinkId===null:v.role==="parent"&&v.recipientId!==studentId&&isUuid(v.parentLinkId);
 export const R25_ADMIN_PAGE_SIZE=50;
 export const R25_ADMIN_LIST_MAX=500;
@@ -299,9 +314,10 @@ export function sameAdminRow(a:object,b:object){
 }
 export function adminCircuitActions(c:R25AdminCircuit,active:boolean){
  const terminal=c.latestFinalAction==="withdrawn"||c.latestPendingAction==="abandon";
+ const approved=c.caseState==="approved"&&adminDocumentRevision(c)!==null;
  return {
-  bind:active&&!c.closed&&c.scopeValid&&c.caseState==="approved"&&c.bindingId===null,
-  grant:active&&!c.closed&&c.scopeValid&&c.bindingId!==null&&!terminal,
+  bind:active&&!c.closed&&c.scopeValid&&approved&&c.bindingId===null,
+  grant:active&&!c.closed&&c.scopeValid&&approved&&c.bindingId!==null&&!terminal,
   abandon:active&&!c.closed&&c.bindingId!==null&&c.latestFinalId===null&&!terminal,
   withdraw:c.bindingId!==null&&c.latestFinalAction==="published",
   close:active&&!c.closed&&(c.bindingId===null||terminal),

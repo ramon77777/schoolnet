@@ -14,6 +14,7 @@ const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
+ "src/features/official-documents/lib/r25PublicationUiModel.ts": "693a11eb6d2c795983ec9d3eb8bd65dc8db56e01",
  "supabase/proposals/r25f2c2c3b_revision_operator_controls_CANDIDATE_ONLY.sql": "9df0c934cf97eb5063344f32c5760b4353b4b68d",
  "supabase/proposals/r25f2c2c3b_revision_operator_api_CANDIDATE_ONLY.sql": "6b104a7900ea22ec422d1d93d62c16edc4516d56",
  "supabase/proposals/r25f2c2c3b_revision_admin_circuit_CANDIDATE_ONLY.sql": "9e51660a790cf42a22a45ee6176df1edabfed4e7",
@@ -36,8 +37,8 @@ const pins={
  "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
- "tests/r25/real-family-runtime-checks.mjs": "7dec489521d89bee88f64682096b385da6884fd0",
- "tests/r25/admin-lifecycle-disposable.mjs": "6b0671aa6820321879b8a5ec99731ae2c2282a83",
+ "tests/r25/real-family-runtime-checks.mjs": "802f97163df296fbe5101064d14ef709730a23ed",
+ "tests/r25/admin-lifecycle-disposable.mjs": "48d141060d5adc7f812f7cc6179e13a2894819dc",
  "supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql": "de76e12da412eb513f4a48c03a92da077f45fb31",
  "supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql": "97677da2dffc4b29a5680c4f41936a544a6e17fd",
  "supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql": "98fb3ee89432b0814a77384577355a1b349db29c",
@@ -54,7 +55,7 @@ const pins={
  "supabase/proposals/r25-publication-edge/publication.mjs": "9ed45538b4f62c423f7d2b613fb50951f601da36",
  "supabase/proposals/r25-publication-edge/publicationIO.mjs": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
  "supabase/proposals/r25-publication-edge/index.ts": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
- "tests/r25/real-publication-runtime-checks.mjs": "689cbc78263584acaceecc2d62741fd9da2d2e2f",
+ "tests/r25/real-publication-runtime-checks.mjs": "c0a526c50ddfdb5be85061b7b66df5c4bb50c6a8",
  "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
  "tests/r25/operator-api-disposable.mjs": "a1e47a477a137ee90a47557c07b6fef465ac69c8",
  "tests/r25/operator-command-disposable.mjs": "29e1355d8842b8a69371b3fcf19663bdc3b5bf1a",

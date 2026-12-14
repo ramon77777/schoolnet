@@ -25,7 +25,7 @@ export function R25PdfPreparationView({entry,status,preview,opened,reviewed,disa
     </div>}
    </div>}
    {actions.visa&&<button type="button" className="sn-btn-primary w-full sm:w-auto" disabled={locked||!mayConfirmPdfVisa(status,preview?.status??null,opened,reviewed)} onClick={onVisa}>Enregistrer le visa administratif</button>}
-   {status.visaId&&<p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">Visa enregistré. {entry.revision>1?"La publication de cette révision reste verrouillée.":"Les décisions de publication restent soumises aux contrôles du circuit et aux habilitations."}</p>}
+   {status.visaId&&<p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">Visa enregistré. Les décisions de publication de cette révision restent soumises aux contrôles du circuit et aux habilitations.</p>}
    <p className="text-xs leading-5 text-slate-500">L’état affiché ne garantit pas à lui seul la disponibilité du fichier. Les octets et les droits sont vérifiés à chaque consultation et à chaque visa.</p>
   </>}
  </section>;
@@ -57,7 +57,7 @@ export default function R25PdfPreparationPanel({viewer,entry,disabled,begin,fini
     const result=await executeR25PdfPreparation(viewer,entry,current,action,signal,pedagogical);
     if(signal.aborted)return;
     setStatus(result);
-    outcome={ok:true,text:action==="prepare"?"PDF enregistré et vérifié. Le visa reste une décision distincte.":entry.revision>1?"Visa administratif enregistré. La publication reste verrouillée.":"Visa administratif enregistré. Les contrôles de publication sont relus."};
+    outcome={ok:true,text:action==="prepare"?"PDF enregistré et vérifié. Le visa reste une décision distincte.":"Visa administratif enregistré. La publication exige des décisions distinctes dans le circuit habilité."};
    }
   }catch(e){
    if(!signal.aborted){setStatus(null);outcome={ok:false,text:r25PdfPreparationError(e)};if(!mutation)setNotice(outcome);}

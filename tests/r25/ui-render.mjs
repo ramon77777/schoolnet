@@ -40,7 +40,7 @@ try{
  assert.match(prep(prepared,{url:"blob:fixture",status:prepared},true,true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
  assert.doesNotMatch(prep({...prepared,visaId:id(10)}),/>Enregistrer le visa administratif<\/button>/);
  console.log("PASS React SSR: preparation denied by default, exact reserved/prepared/visa states and manual preview confirmation");
- const {R25AdminPick,R25AdminDecision}=await server.ssrLoadModule("/src/features/official-documents/components/R25AdminPublicationViews.tsx");
+ const {R25AdminPick,R25AdminDecision,R25AdminCircuitSummary}=await server.ssrLoadModule("/src/features/official-documents/components/R25AdminPublicationViews.tsx");
  const adminPicker=renderToStaticMarkup(createElement(R25AdminPick,{label:"Destinataire éligible",value:"",options:[{id:id(11),name:"Parent fictif"}],onChange:()=>{}}));assert.match(adminPicker,/Parent fictif/);assert.match(adminPicker,/Sélectionner/);
  const adminDecision=renderToStaticMarkup(createElement(R25AdminDecision,{title:"Retrait d’urgence",description:"Spécimen fictif",disabled:true,danger:true,onConfirm:()=>{}}));assert.match(adminDecision,/<button[^>]*disabled[^>]*>Retrait d’urgence<\/button>/);assert.doesNotMatch(adminDecision,/type="submit"/);
  console.log("PASS React SSR: administration explicit selection and disabled decision");
@@ -74,7 +74,7 @@ try{
  const returned=renderRevision(revised("teacher","correction_requested",1,{changed:true}));assert.match(returned,/Projection figée · R1/);assert.match(returned,/Projection avant soumission · R2/);assert.match(returned,/<button[^>]*disabled[^>]*>Soumettre la nouvelle révision<\/button>/);
  const review=renderRevision(revised("approver","submitted",2));assert.match(review,/Approuver la révision<\/button>/);assert.match(review,/Motif obligatoire/);assert.doesNotMatch(review,/>Approuver le bulletin<\/button>/);
  assert.doesNotMatch(renderRevision(revised("teacher","submitted",2)),/Motif obligatoire|Approuver la révision<\/button>/);
- assert.match(renderRevision(revised("approver","approved",2)),/La publication de cette révision reste verrouillée/);
+ assert.match(renderRevision(revised("approver","approved",2)),/La publication de cette révision exige un circuit habilité/);
  const {R25RevisionHistory}=await server.ssrLoadModule("/src/features/official-documents/components/R25PedagogicalViews.tsx");
  assert.match(renderToStaticMarkup(createElement(R25RevisionHistory,{revision:revised("approver","submitted",2).revision,selected:1,disabled:false,onSelect:()=>{}})),/Consultation historique en lecture seule/);
  const {pedPdfEntry}=await import("../../src/features/official-documents/lib/r25PublicationUiModel.ts");
@@ -87,8 +87,15 @@ try{
  assert.doesNotMatch(prep2({...r2empty,caseVersion:3}),/>Générer le bulletin PDF<\/button>/);
  assert.match(prep2(r2status,{url:"blob:fixture",status:{...r2status,caseVersion:3}},true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
  assert.doesNotMatch(prep2(r2status,{url:"blob:fixture",status:r2status},true,true),/<button[^>]*disabled[^>]*>Enregistrer le visa administratif<\/button>/);
- assert.match(prep2({...r2status,visaId:id(10)}),/La publication de cette révision reste verrouillée/);
- console.log("PASS React SSR: revision correction, resubmission, historical read-only, approval, revised PDF panel and publication fence");
+ assert.match(prep2({...r2status,visaId:id(10)}),/Les décisions de publication de cette révision restent soumises/);
+ const family2=renderToStaticMarkup(createElement(R25FamilyList,{rows:[{...doc,revision:2}],busy:false,activeId:null,onDownload:()=>{}}));
+ assert.match(family2,/Révision 2/);assert.match(family2,/aria-label="Télécharger le bulletin R2/);assert.doesNotMatch(family2,/https?:\/\//);
+ const entry2={...entry,revision:2,caseVersion:6},ctl2={...ctl,revision:2,caseVersion:6};
+ assert.match(operator(entry2,ctl2),/R2 \/ V6/);assert.match(operator(entry2,ctl2),/>Publier le bulletin<\/button>/);
+ assert.doesNotMatch(operator(entry2,{...ctl2,status:"withdrawn",latestPendingId:id(7),publicationId:id(8),sha256:null,bytes:null,capabilities:caps()}),/<button/);
+ const summary=(caseState,caseVersion)=>renderToStaticMarkup(createElement(R25AdminCircuitSummary,{scope:{studentName:"Élève fictif",className:"6e A",periodName:"T1",schoolYearName:"2026-2027",policyId:id(3)},circuit:{caseId:id(4),caseState,caseVersion,configurationVersion:1,mode:"simplified",validUntil:date,windowUntil:null,closed:false,scopeValid:true,bindingId:null,latestPendingAction:null,latestFinalAction:null}}));
+ assert.match(summary("approved",6),/R2 \/ V6/);assert.match(summary("correction_requested",3),/Correction demandée/);assert.match(summary("refused",6),/Bulletin refusé/);
+ console.log("PASS React SSR: revised preparation, exact revision supervision, operator decision and family download views");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

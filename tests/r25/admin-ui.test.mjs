@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parseAdminSchools,parseAdminPage,parseAdminCircuit,adminCircuitActions,adminCommand,parseAdminMutation,sameAdminRow} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
+import {parseAdminSchools,parseAdminPage,parseAdminCircuit,adminCircuitActions,adminCommand,parseAdminMutation,sameAdminRow,adminDocumentRevision,adminRevisionLabel} from "../../src/features/official-documents/lib/r25PublicationUiModel.ts";
 const id=n=>"a1000000-0000-4000-8000-"+String(n).padStart(12,"0"),date="2026-12-10T12:00:00+00:00";
 const school={id:id(1),name:"École fictive",code:"QA",status:"active"},config={schoolId:school.id,configured:true,configurationId:id(2),version:1,mode:"simplified",configuredAt:date,canConfigure:true};
 const context={schoolId:school.id,curriculumId:id(3),configurationVersion:1,schoolYearId:id(4),classId:id(5),periodId:id(6),principalId:id(7),teacherId:id(8),teacherName:"Professeur fictif",schoolYearName:"2026-2027",className:"6e A",periodName:"Trimestre 1",subjectCount:1,specimenOnly:true};
@@ -67,4 +67,26 @@ test("dormant admin route, confirmed one mutation, re-read before action, no pri
  assert.match(execute,/sameAdminRow\(fresh,plan.circuit\)/);assert.match(execute,/sameConfig\(fresh,plan.config\)/);assert.equal((execute.match(/await adminRpc\(/g)??[]).length,1);assert.match(execute,/ADMIN_UNCONFIRMED/);
  assert.doesNotMatch(execute,/SERVICE_ROLE|p_actor|p_session|localStorage|sessionStorage/);
  assert.match(page,/running.current=true/);assert.match(page,/crypto.randomUUID\(\)/);assert.match(page,/setEpoch\(v=>v\+1\)/);
+});
+
+test("admin supervises actual submitted, returned, refused and approved revision states",()=>{
+ for(const revision of [1,2,50]){
+  for(const state of ["submitted","correction_requested","refused","approved"]){
+   const version=3*revision-(state==="submitted"?1:0),s={...scope,caseVersion:version,caseState:state},c={...circuit,caseVersion:version,caseState:state};
+   assert.deepEqual(parseAdminPage("scope_list",[s],{schoolId:school.id},null),[s]);
+   assert.deepEqual(parseAdminCircuit(c,s),c);
+   assert.equal(adminDocumentRevision(c),revision);assert.equal(adminRevisionLabel(c),"R"+revision+" / V"+version);
+   assert.equal(adminCircuitActions(c,true).bind,state==="approved");
+   if(state==="approved"){
+    const p={...bind,scope:s,circuit:c};
+    assert.equal(cmd(p).body.p_case_version,version);
+    assert.doesNotThrow(()=>parseAdminMutation({schoolId:school.id,scopeId:s.scopeId,caseId:s.caseId,bindingId:id(14),caseVersion:version,configurationVersion:1,windowUntil:date,specimenOnly:true},p));
+    if(revision>1)assert.throws(()=>parseAdminCircuit(c,scope));
+   }else{assert.throws(()=>cmd({...bind,scope:s,circuit:c}));}
+  }
+ }
+ for(const [caseState,caseVersion] of [["approved",5],["submitted",6],["refused",0],["correction_requested",151],["draft",4],["approved",153]]){
+  const s={...scope,caseState,caseVersion};assert.throws(()=>parseAdminPage("scope_list",[s],{schoolId:school.id},null));
+ }
+ assert.equal(adminDocumentRevision({caseId:null,caseVersion:null,caseState:null}),null);
 });
