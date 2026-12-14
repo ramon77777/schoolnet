@@ -1,6 +1,6 @@
 import {useState,type ReactNode} from "react";
 import {formatR25Date} from "../lib/r25PublicationUiModel";
-import {packageLabel,subjectLabel,type PedAction,type PedDetail,type PedIdentity,type PedIdentityInput,type PedDecision,type PedAttendance,type PedPreview} from "../lib/r25PedagogicalModel";
+import {packageLabel,subjectLabel,caseLabel,canPreparePed,validRevisionReason,type PedAction,type PedDetail,type PedIdentity,type PedIdentityInput,type PedDecision,type PedAttendance,type PedPreview,type PedRevision} from "../lib/r25PedagogicalModel";
 import {inputClass} from "../lib/r25AdminPresentation";
 
 const show=(v:string|number|null)=>v===null?"Non renseigné":String(v);
@@ -86,8 +86,8 @@ function CouncilReturn({disabled,onStage}:{disabled:boolean;onStage:(a:PedAction
  const [reason,setReason]=useState("");
  return <form className="space-y-2 rounded-xl border border-slate-200 p-3" onSubmit={e=>{e.preventDefault();if(!disabled&&reason.trim().length>=5)onStage({kind:"council",action:"returned",decision:null,reason});}}><label className="block text-sm font-semibold text-slate-700">Motif du retour du conseil (5 à 2 000 caractères)<textarea className={inputClass} required maxLength={2000} rows={3} value={reason} disabled={disabled} onChange={e=>setReason(e.target.value)}/></label><button type="submit" className="sn-btn-ghost" disabled={disabled||reason.trim().length<5}>Retourner la décision du conseil</button><p className="text-xs text-slate-500">Cette opération ne retourne pas un bulletin déjà soumis.</p></form>;
 }
-function Preview({value:p,frozen}:{value:PedPreview;frozen:boolean}){
- return <Section title={frozen?"Projection figée du bulletin soumis":"Projection avant soumission"}>
+export function Preview({value:p,frozen,title}:{value:PedPreview;frozen:boolean;title?:string}){
+ return <Section title={title??(frozen?"Projection figée du bulletin soumis":"Projection avant soumission")}>
   <p className="text-sm text-slate-600">{frozen?"Les données suivantes proviennent de l’instantané immuable, non des valeurs actuelles.":"Aperçu pédagogique non officiel calculé côté serveur."}</p>
   <IdentityValues identity={p.identity}/>
   <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-indigo-50 p-4"><p className="text-xs font-semibold text-indigo-800">Moyenne générale</p><p className="text-2xl font-extrabold text-indigo-950">{score(p.averageOn20)} / 20</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-semibold text-slate-600">Rang</p><p className="text-2xl font-extrabold">{p.rank} / {p.studentCount}</p></div></div>
@@ -98,12 +98,16 @@ function Preview({value:p,frozen}:{value:PedPreview;frozen:boolean}){
 }
 export function R25PedagogicalView({detail:d,disabled,onStage,renderAppreciation}:{detail:PedDetail;disabled:boolean;onStage:(a:PedAction)=>void;renderAppreciation?:(subjectId:string|null,label:string)=>ReactNode}){
  const [ack,setAck]=useState(false);
- const frozen=d.caseId!==null;
+ const frozen=!canPreparePed(d),r=d.revision;
+ const [reason,setReason]=useState("");
+ const [decision,setDecision]=useState<"correction_requested"|"approval_refused">("correction_requested");
  return <div className="min-w-0 space-y-4">
-  <Section title="État du dossier"><p className="text-sm font-semibold">{d.caseState==="approved"?"Bulletin approuvé":d.caseState==="submitted"?"Bulletin soumis":"En préparation pédagogique"}</p><p className="text-sm text-slate-600">{packageLabel(d.packageState)} · Périmètre valide jusqu’au {formatR25Date(d.validUntil)} (Abidjan)</p>
+  <Section title="État du dossier"><p className="text-sm font-semibold">{d.caseState==="approved"?"Bulletin approuvé":d.caseState==="submitted"?"Bulletin soumis":caseLabel(d.caseState)}{r&&" · R"+r.documentRevision}</p><p className="text-sm text-slate-600">{packageLabel(d.packageState)} · Périmètre valide jusqu’au {formatR25Date(d.validUntil)} (Abidjan)</p>
    {!d.policyReady&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Politique de bulletin non prête.</p>}
-   {frozen&&d.sourceMatches!==true&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">La source actuelle ne correspond plus au bulletin figé. L’approbation est bloquée. Aucune correction du dossier soumis n’est possible dans cette étape.</p>}
-   {d.caseState==="approved"&&<p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Approbation pédagogique enregistrée. La préparation du PDF et la publication relèvent de leurs circuits distincts.</p>}
+   {frozen&&d.sourceMatches!==true&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">La source actuelle ne correspond plus au bulletin figé. L’approbation est bloquée. Une demande de correction motivée est nécessaire pour reprendre le dossier.</p>}
+   {d.caseState==="approved"&&<p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Approbation pédagogique enregistrée. {r&&r.documentRevision>1?"Le PDF et la publication de cette révision restent bloqués jusqu’à leur qualification dédiée.":"La préparation du PDF et la publication relèvent de leurs circuits distincts."}</p>}
+   {r?.canPrepare&&<p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Reprise autorisée du dossier. R{r.documentRevision} reste figée ; les corrections portent uniquement sur la source de la prochaine révision.</p>}
+   {r&&(r.caseState==="correction_requested"||r.caseState==="refused")&&!r.canPrepare&&<p className="rounded-xl bg-amber-50 p-3 text-sm">Limite du pilote atteinte. Aucune nouvelle préparation autorisée.</p>}
   </Section>
   {!frozen&&<>
    <Section title="Identité scolaire"><IdentityValues identity={d.identity}/>{d.actorRole==="approver"&&d.identity.canEdit&&<IdentityForm identity={d.identity} disabled={disabled} onStage={onStage}/>}</Section>
@@ -124,8 +128,21 @@ export function R25PedagogicalView({detail:d,disabled,onStage,renderAppreciation
     {d.council.history.length>0&&<details><summary className="cursor-pointer text-sm font-semibold">Historique du conseil ({d.council.history.length})</summary><ol className="mt-2 space-y-2">{d.council.history.map(h=><li key={h.eventId} className="break-words rounded-lg bg-slate-50 p-3 text-sm"><strong>{councilActions[h.action]}</strong> · {h.actorName}<p className="text-xs text-slate-500">{formatR25Date(h.createdAt)}</p>{h.reason&&<p className="whitespace-pre-wrap">{h.reason}</p>}</li>)}</ol></details>}
    </Section>
   </>}
-  {d.preview&&<Preview value={d.preview} frozen={frozen}/>}
+  {d.preview&&<Preview value={d.preview} frozen={d.caseId!==null} title={r?"Projection figée · R"+r.documentRevision:undefined}/>}
+  {r?.canPrepare&&r.livePreview&&<Preview value={r.livePreview} frozen={false} title={"Projection avant soumission · R"+(r.documentRevision+1)}/>}
+  {r?.canResubmit&&d.policyReady&&<Section title={"Nouvelle soumission · R"+(r.documentRevision+1)}>{r.requiresAttendanceAck&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} disabled={disabled} onChange={e=>setAck(e.target.checked)}/><span>Je confirme avoir constaté que l’assiduité est indéterminée faute de séances observées.</span></label>}<p className="text-sm text-slate-600">La nouvelle version sera figée. Toutes les révisions précédentes sont conservées.</p><button type="button" className="sn-btn-primary" disabled={disabled||(r.requiresAttendanceAck&&!ack)} onClick={()=>onStage({kind:"revision_submit",ack:r.requiresAttendanceAck&&ack})}>Soumettre la nouvelle révision</button></Section>}
+  {r?.canApprove&&d.policyReady&&<Section title={"Approbation de R"+r.documentRevision}><p className="text-sm text-slate-600">Vérifiez la version courante figée. Cette décision n’autorise pas encore le PDF ni la publication.</p><button type="button" className="sn-btn-primary" disabled={disabled} onClick={()=>onStage({kind:"revision_approve"})}>Approuver la révision</button></Section>}
+  {r?.canDecide&&<Section title="Décision motivée sur le bulletin"><form className="space-y-3" onSubmit={e=>{e.preventDefault();if(!disabled&&validRevisionReason(reason))onStage({kind:"revision_decide",decision,reason:reason.trim()});}}><label className="block text-sm font-semibold text-slate-700">Décision<select className={inputClass} value={decision} disabled={disabled} onChange={e=>setDecision(e.target.value==="approval_refused"?"approval_refused":"correction_requested")}><option value="correction_requested">Demander une correction</option><option value="approval_refused">Refuser le bulletin</option></select></label><label className="block text-sm font-semibold text-slate-700">Motif obligatoire<textarea className={inputClass} rows={4} maxLength={4000} value={reason} required disabled={disabled} onChange={e=>setReason(e.target.value)}/></label><p className="text-xs text-slate-500">{Array.from(reason.trim()).length} / 2 000 caractères (minimum 5). Le motif sera conservé et la reprise restera soumise aux habilitations.</p><button type="submit" className="sn-btn-primary" disabled={disabled||!validRevisionReason(reason)}>{decision==="approval_refused"?"Préparer le refus":"Préparer la demande de correction"}</button></form></Section>}
   {d.actorRole==="teacher"&&d.canSubmit&&d.preview&&<Section title="Soumission pédagogique">{d.requiresAttendanceAck&&<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} disabled={disabled} onChange={e=>setAck(e.target.checked)}/><span>Je confirme avoir constaté que l’assiduité est indéterminée faute de séances observées.</span></label>}<p className="text-sm text-slate-600">La soumission fige la projection et interdit les modifications directes.</p><button type="button" className="sn-btn-primary" disabled={disabled||(d.requiresAttendanceAck&&!ack)} onClick={()=>onStage({kind:"submit",ack})}>Soumettre le bulletin</button></Section>}
   {d.actorRole==="approver"&&d.canApprove&&d.preview&&d.sourceMatches===true&&<Section title="Approbation pédagogique"><p className="text-sm text-slate-600">Vérifiez la projection figée ci-dessus avant d’approuver. L’approbation ne publie pas le bulletin.</p><button type="button" className="sn-btn-primary" disabled={disabled} onClick={()=>onStage({kind:"approve"})}>Approuver le bulletin</button></Section>}
  </div>;
+}
+
+const eventLabels:Record<PedRevision["events"][number]["action"],string>={case_opened:"Dossier ouvert",review_submitted:"Bulletin soumis",correction_requested:"Correction demandée",approval_refused:"Bulletin refusé",revision_started:"Nouvelle révision",approval_granted:"Bulletin approuvé"};
+export function R25RevisionHistory({revision:r,selected,disabled,onSelect}:{revision:PedRevision;selected:number|null;disabled:boolean;onSelect:(v:number|null)=>void}){
+ return <Section title="Versions et historique du bulletin">
+  <label className="block text-sm font-semibold text-slate-700">Version à consulter<select className={inputClass} disabled={disabled} value={selected??""} onChange={e=>onSelect(e.target.value?Number(e.target.value):null)}><option value="">R{r.documentRevision} · version courante</option>{r.revisions.filter(v=>v.revision!==r.documentRevision).map(v=><option key={v.revision} value={v.revision}>R{v.revision} · {formatR25Date(v.capturedAt)}</option>)}</select></label>
+  {selected!==null&&<p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">Consultation historique en lecture seule. Revenez à la version courante pour toute décision.</p>}
+  <details open={r.caseState==="correction_requested"||r.caseState==="refused"?true:undefined}><summary className="cursor-pointer text-sm font-semibold">Chronologie des décisions ({r.events.length})</summary><ol className="mt-3 space-y-2">{[...r.events].reverse().map(e=><li key={e.eventId} className="rounded-xl border border-slate-200 p-3 text-sm"><p className="font-bold">{eventLabels[e.action]} · R{Math.ceil(e.toVersion/3)}</p><p className="text-xs text-slate-500">{e.actorName} · {formatR25Date(e.createdAt)} (Abidjan)</p>{e.reason!==null&&<p className="mt-2 whitespace-pre-wrap break-words">{e.reason}</p>}</li>)}</ol></details>
+ </Section>;
 }

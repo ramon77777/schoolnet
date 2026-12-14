@@ -67,6 +67,17 @@ try{
  const withEditors=(role,options={})=>renderToStaticMarkup(createElement(R25PedagogicalView,{detail:parsePedDetail(rawDetail(role,options),pedEntry(role,options.state??null)),disabled:false,onStage:()=>{},renderAppreciation:(subject,label)=>createElement("div",{"data-appreciation":subject??"general"},label)}));
  assert.match(withEditors("teacher"),/data-appreciation="general"/);assert.match(withEditors("teacher"),/Appréciation de la matière/);assert.doesNotMatch(withEditors("approver"),/data-appreciation=/);assert.doesNotMatch(withEditors("teacher",{state:"submitted"}),/data-appreciation=/);
  console.log("PASS React SSR: appreciation creation/update, length guard, read-only and role/frozen separation");
+ const {revisionFixture}=await import("./revision-ui-fixture.mjs");
+ const {parsePedRevision,attachPedRevision}=await import("../../src/features/official-documents/lib/r25PedagogicalModel.ts");
+ const revised=(role,state,revision,options={})=>{const f=revisionFixture(role,state,revision,options);return attachPedRevision(parsePedDetail(f.detail,f.entry),parsePedRevision(f.raw,f.entry,null));};
+ const renderRevision=d=>renderToStaticMarkup(createElement(R25PedagogicalView,{detail:d,disabled:false,onStage:()=>{}}));
+ const returned=renderRevision(revised("teacher","correction_requested",1,{changed:true}));assert.match(returned,/Projection figée · R1/);assert.match(returned,/Projection avant soumission · R2/);assert.match(returned,/<button[^>]*disabled[^>]*>Soumettre la nouvelle révision<\/button>/);
+ const review=renderRevision(revised("approver","submitted",2));assert.match(review,/Approuver la révision<\/button>/);assert.match(review,/Motif obligatoire/);assert.doesNotMatch(review,/>Approuver le bulletin<\/button>/);
+ assert.doesNotMatch(renderRevision(revised("teacher","submitted",2)),/Motif obligatoire|Approuver la révision<\/button>/);
+ assert.match(renderRevision(revised("approver","approved",2)),/Le PDF et la publication de cette révision restent bloqués/);
+ const {R25RevisionHistory}=await server.ssrLoadModule("/src/features/official-documents/components/R25PedagogicalViews.tsx");
+ assert.match(renderToStaticMarkup(createElement(R25RevisionHistory,{revision:revised("approver","submitted",2).revision,selected:1,disabled:false,onSelect:()=>{}})),/Consultation historique en lecture seule/);
+ console.log("PASS React SSR: revision correction, resubmission, historical read-only, approval and publication fence");
  console.log("PASS React SSR: operator single action, advanced separation, disabled and terminal states");
  console.log("PASS React SSR: unconfigured mode, two choices, read-only mode, version history and family document card");
 }finally{await server.close();}

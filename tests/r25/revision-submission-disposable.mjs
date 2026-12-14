@@ -28,6 +28,7 @@ export async function testRevisionSubmission({exec,claims,lit,q,school,registere
  const decision=p+"revision_decide("+dargs+",'correction_requested','qa-rev-return','QA corriger la synthèse')";
  const read=p+"revision_read("+args+",NULL)";
  const general=p+"appreciation_read("+args+",NULL,NULL)";
+ const preparation=p+"read("+args+")";
  const approve=(revision="2",version="5",digest="r->>'submittedDigest'",key="'qa-revision-approve'")=>p+"revision_approve("+args+","+cid+","+revision+","+version+","+key+","+digest+")";
  const submit=(digest="r->>'liveDigest'",ack="true")=>p+"revision_submit("+args+","+cid+",3,"+lit(ready.digest)+","+digest+",'qa-revision-submit',"+ack+")";
  // No role spoofing: all commands go through public invoker wrappers and the
@@ -44,6 +45,8 @@ export async function testRevisionSubmission({exec,claims,lit,q,school,registere
  ${actor(6)}
  r:=${read};
  ${check("(r->>'canPrepare')::boolean AND NOT (r->>'canResubmit')::boolean AND r->'frozenPreview'=original->'frozenPreview'","EDIT_ONLY")}
+ j:=${preparation};
+ ${check("j->>'caseState'='correction_requested' AND (j->>'caseVersion')::int=3 AND j->'preview'=original->'frozenPreview' AND j->'subjects'=r->'subjects'","PREPARATION_READ")}
  ${denial(submit(lit(ready.digest)),"UNCHANGED")}
  g:=${general};
  ${check("(g->>'canWrite')::boolean","GENERAL_UNLOCK")}
@@ -72,6 +75,8 @@ export async function testRevisionSubmission({exec,claims,lit,q,school,registere
  r:=${read};old_revision:=${p}revision_read(${args},1);
  ${check("(r->>'documentRevision')::int=2 AND (r->>'selectedRevision')::int=2 AND NOT (r->>'canPrepare')::boolean AND jsonb_array_length(r->'revisions')=2 AND jsonb_array_length(r->'events')=5 AND r->'frozenPreview'<>original->'frozenPreview' AND old_revision->'frozenPreview'=original->'frozenPreview' AND old_revision->>'selectedDigest'=original->>'selectedDigest'","IMMUTABLE_R1")}
  ${check("NOT ("+general+"->>'canWrite')::boolean","R2_LOCK")}
+ j:=${preparation};
+ ${check("j->>'caseState'='submitted' AND (j->>'caseVersion')::int=5 AND NOT (j->>'canSubmit')::boolean AND j->'preview'=r->'frozenPreview'","R2_DETAIL")}
  ${denial(p+"appreciation_write("+args+",NULL,NULL,'QA forbidden')","R2_WRITE")}
  ${check("NOT (r->>'canApprove')::boolean","TEACHER_NO_APPROVAL")}
  ${denial(approve(),"TEACHER_APPROVAL_DENIED")}

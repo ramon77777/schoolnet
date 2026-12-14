@@ -29,6 +29,7 @@ on:
       - 'supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2c2a_revision_approval_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25f2c2a_revision_publication_fence_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2b_revision_ui_CANDIDATE_ONLY.sql'
       - 'tests/r25/**'
       - 'docs/releases/SCHOOLNET_V8_R25C3B2_RUNTIME_2026-12-09.md'
       - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
@@ -256,7 +257,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: R25 contracts and old R2 UI regression
-        run: node --experimental-strip-types --test tests/r25/ui-model.test.mjs tests/r25/operator-ui.test.mjs tests/r25/pdf-preparation-ui.test.mjs tests/r25/admin-ui.test.mjs tests/r25/pedagogical-ui.test.mjs tests/r25/appreciation-ui.test.mjs scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs
+        run: node --experimental-strip-types --test tests/r25/ui-model.test.mjs tests/r25/operator-ui.test.mjs tests/r25/pdf-preparation-ui.test.mjs tests/r25/admin-ui.test.mjs tests/r25/pedagogical-ui.test.mjs tests/r25/appreciation-ui.test.mjs tests/r25/revision-ui.test.mjs scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs
       - name: Render candidate React view components without a live account
         run: node tests/r25/ui-render.mjs
       - name: Lint candidate UI and integration

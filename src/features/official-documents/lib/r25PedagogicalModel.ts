@@ -1,7 +1,8 @@
-// R2.5-F.2-B.1: exact nominated-scope client contracts, initial revision only.
+// R2.5-F.2-B.1: exact nominated-scope client contracts, including reviewed revisions.
 // The database remains the sole authority for permissions and transitions.
 export type PedRole="teacher"|"approver";
-export type PedEntry={scopeId:string;schoolId:string;schoolYearId:string;classId:string;periodId:string;studentId:string;studentName:string;className:string;periodName:string;schoolYearName:string;actorRole:PedRole;validUntil:string;caseId:string|null;caseVersion:2|3|null;caseState:"submitted"|"approved"|null;specimenOnly:true};
+export type PedCaseState="submitted"|"approved"|"correction_requested"|"refused";
+export type PedEntry={scopeId:string;schoolId:string;schoolYearId:string;classId:string;periodId:string;studentId:string;studentName:string;className:string;periodName:string;schoolYearName:string;actorRole:PedRole;validUntil:string;caseId:string|null;caseVersion:number|null;caseState:PedCaseState|null;specimenOnly:true};
 export type PedIdentityInput={officialName:string;nationalMatricule:string|null;birthDate:string|null;birthPlace:string|null;schoolGender:"male"|"female"|null;repeatingStatus:"yes"|"no"|null;sourceReference:string;correctionReason:string|null};
 export type PedIdentity=Omit<PedIdentityInput,"officialName"|"sourceReference"|"correctionReason">&{officialName:string|null;sourceReference:string|null;fullName:string|null;internalEnrollmentNumber:string|null;recordId:string|null;recordVersion:number;photoState:"recorded"|"not_provided"|"verification_required";photoSha256:string|null;canEdit:boolean};
 export type PedSubject={subjectId:string;subjectName:string;teachers:string[];state:"ready"|"unassigned"|"assignment_review"|"results_incomplete"|"appreciation_missing";visaState:"pending"|"valid"|"revoked"|"stale";averageOn20:number|null;coefficient:number|null;appreciation:string|null;expectedDigest:string|null;lastEventId:string|null;canSign:boolean;canRevoke:boolean};
@@ -9,7 +10,7 @@ export type PedDecision={councilDate:string;reference:string;appreciation:string
 export type PedCouncil={sourceState:string;state:"none"|"returned"|"stale"|"proposed"|"confirmed";expectedDigest:string|null;eventId:string|null;decision:PedDecision|null;canPropose:boolean;canConfirm:boolean;canReturn:boolean;history:{eventId:string;sequence:number;action:"proposed"|"confirmed"|"returned";actorName:string;createdAt:string;reason:string|null}[]};
 export type PedAttendance={state:"no_sessions"|"partial"|"observed";observedSessions:number;present:number|null;justifiedAbsences:number|null;unjustifiedAbsences:number|null;pendingAbsences:number|null;late:number|null};
 export type PedPreview={averageOn20:number;rank:number;studentCount:number;officialName:string;identity:PedIdentity;subjects:{subjectId:string;subjectName:string;coefficient:number;averageOn20:number}[];comments:{id:string;subjectId:string|null;authorName:string;body:string}[];attendance:PedAttendance;council:PedDecision};
-export type PedDetail=Omit<PedEntry,"studentName"|"className"|"periodName"|"schoolYearName">&{packageState:string;liveDigest:string|null;submittedDigest:string|null;sourceMatches:boolean|null;policyReady:boolean;identity:PedIdentity;attendance:PedAttendance;subjects:PedSubject[];council:PedCouncil;preview:PedPreview|null;requiresAttendanceAck:boolean;canSubmit:boolean;canApprove:boolean};
+export type PedDetail=Omit<PedEntry,"studentName"|"className"|"periodName"|"schoolYearName">&{packageState:string;liveDigest:string|null;submittedDigest:string|null;sourceMatches:boolean|null;policyReady:boolean;identity:PedIdentity;attendance:PedAttendance;subjects:PedSubject[];council:PedCouncil;preview:PedPreview|null;requiresAttendanceAck:boolean;canSubmit:boolean;canApprove:boolean;revision?:PedRevision};
 export const PED_PAGE_SIZE=50;
 function fail():never{throw Error("PED_INVALID");}
 const object=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:fail();
@@ -36,10 +37,14 @@ const stamp=(v:unknown)=>typeof v==="string"&&v.length<=45&&/^\d{4}-\d{2}-\d{2}T
 const list=(v:unknown,min:number,max:number):unknown[]=>Array.isArray(v)&&v.length>=min&&v.length<=max?v:fail();
 const tupleKeys=["schoolId","schoolYearId","classId","periodId","studentId"] as const;
 const coreKeys="scopeId,schoolId,schoolYearId,classId,periodId,studentId,actorRole,validUntil,caseId,caseVersion,caseState,specimenOnly";
+const validCase=(state:unknown,version:unknown):boolean=>typeof version==="number"&&Number.isInteger(version)&&version>=2&&version<=150&&(state==="submitted"?version%3===2:typeof state==="string"&&["approved","correction_requested","refused"].includes(state)&&version%3===0);
+const editableCase=(state:PedCaseState|null,version:number|null)=> (state==="correction_requested"||state==="refused")&&version!==null&&version<150;
+export const canPreparePed=(d:PedDetail)=>d.caseId===null||(editableCase(d.caseState,d.caseVersion)&&d.revision?.canPrepare===true);
+export const caseLabel=(state:PedCaseState|null)=>state==="submitted"?"Soumis":state==="approved"?"Approuvé":state==="correction_requested"?"Correction demandée":state==="refused"?"Refusé":"En préparation";
 const core=(o:Record<string,unknown>,schoolId:string,role:PedRole)=>{
  const scopeId=id(o.scopeId),schoolYearId=id(o.schoolYearId),classId=id(o.classId),periodId=id(o.periodId),studentId=id(o.studentId),caseId=nullableId(o.caseId);
  if(id(o.schoolId)!==schoolId||o.actorRole!==role||o.specimenOnly!==true)fail();
- if(caseId===null?(o.caseState!==null||o.caseVersion!==null):!((o.caseState==="submitted"&&o.caseVersion===2)||(o.caseState==="approved"&&o.caseVersion===3)))fail();
+ if(caseId===null?(o.caseState!==null||o.caseVersion!==null):!validCase(o.caseState,o.caseVersion))fail();
  return {scopeId,schoolId,schoolYearId,classId,periodId,studentId,actorRole:role,validUntil:stamp(o.validUntil),caseId,caseVersion:o.caseVersion as PedEntry["caseVersion"],caseState:o.caseState as PedEntry["caseState"],specimenOnly:true as const};
 };
 function sameTuple(o:Record<string,unknown>,entry:PedEntry){if(tupleKeys.some(k=>o[k]!==entry[k]))fail();}
@@ -95,7 +100,7 @@ function parsePreview(v:unknown,entry:PedEntry):PedPreview{
 }
 export function parsePedDetail(raw:unknown,entry:PedEntry):PedDetail{
  const o=object(raw);exact(o,coreKeys+",packageState,liveDigest,submittedDigest,sourceMatches,policyReady,identity,subjects,council,preview,requiresAttendanceAck,canSubmit,canApprove");
- sameTuple(o,entry);if(o.scopeId!==entry.scopeId)fail();
+ sameTuple(o,entry);if(o.scopeId!==entry.scopeId||(entry.caseId!==null&&o.caseId!==entry.caseId))fail();
  const c=core(o,entry.schoolId,entry.actorRole),identityEnvelope=object(o.identity);sameTuple(identityEnvelope,entry);if(identityEnvelope.previewOnly!==true||identityEnvelope.rule!=="OBSERVED_SESSIONS_V1")fail();
  const identity=parseIdentity(identityEnvelope.identity,entry.actorRole),attendance=parseAttendance(identityEnvelope.attendance),subjects=list(o.subjects,1,2).map(v=>parseSubject(v,entry.actorRole)),council=parseCouncil(o.council,entry);
  if(new Set(subjects.map(s=>s.subjectId)).size!==subjects.length)fail();
@@ -103,15 +108,15 @@ export function parsePedDetail(raw:unknown,entry:PedEntry):PedDetail{
  const liveDigest=digest(o.liveDigest),submittedDigest=digest(o.submittedDigest),sourceMatches=o.sourceMatches===null?null:bool(o.sourceMatches),policyReady=bool(o.policyReady),canSubmit=bool(o.canSubmit),canApprove=bool(o.canApprove),requiresAttendanceAck=bool(o.requiresAttendanceAck),preview=o.preview===null?null:parsePreview(o.preview,entry);
  if((packageState==="ready")!==(liveDigest!==null)||(c.caseId===null?(submittedDigest!==null||sourceMatches!==null||(preview!==null)!==(packageState==="ready")):(submittedDigest===null||sourceMatches===null||preview===null)))fail();
  if(sourceMatches===true&&liveDigest!==submittedDigest)fail();
- if(c.caseId!==null&&(identity.canEdit||subjects.some(s=>s.canSign||s.canRevoke)||council.canPropose||council.canConfirm||council.canReturn||canSubmit))fail();
- if(canSubmit!==(entry.actorRole==="teacher"&&c.caseId===null&&policyReady&&packageState==="ready")||canApprove!==(entry.actorRole==="approver"&&c.caseState==="submitted"&&policyReady&&sourceMatches===true))fail();
+ if(c.caseId!==null&&!editableCase(c.caseState,c.caseVersion)&&(identity.canEdit||subjects.some(s=>s.canSign||s.canRevoke)||council.canPropose||council.canConfirm||council.canReturn||canSubmit))fail();
+ if(canSubmit!==(entry.actorRole==="teacher"&&c.caseId===null&&policyReady&&packageState==="ready")||canApprove!==(entry.actorRole==="approver"&&c.caseState==="submitted"&&c.caseVersion===2&&policyReady&&sourceMatches===true))fail();
  if(requiresAttendanceAck!==(packageState==="ready"&&attendance.state==="no_sessions"))fail();
  return {...c,packageState,liveDigest,submittedDigest,sourceMatches,policyReady,identity,attendance,subjects,council,preview,requiresAttendanceAck,canSubmit,canApprove};
 }
 export type PedAppreciationEvent={eventId:string;previousId:string|null;body:string;createdAt:string};
 export type PedAppreciationPage={schoolId:string;scopeId:string;subjectId:string|null;current:PedAppreciationEvent|null;history:PedAppreciationEvent[];nextBefore:string|null;canWrite:boolean;specimenOnly:true};
 export type PedAppreciationAction={kind:"appreciation";subjectId:string|null;expected:string|null;previousBody:string|null;body:string};
-export type PedAction=PedAppreciationAction|{kind:"identity";data:PedIdentityInput;photoAction:"keep"|"remove"|"replace";photoBase64:string|null}|{kind:"visa";subjectId:string;action:"signed"|"revoked"}|{kind:"council";action:"proposed"|"confirmed"|"returned";decision:PedDecision|null;reason:string|null}|{kind:"submit";ack:boolean}|{kind:"approve"};
+export type PedAction=PedAppreciationAction|{kind:"revision_decide";decision:"correction_requested"|"approval_refused";reason:string}|{kind:"revision_submit";ack:boolean}|{kind:"revision_approve"}|{kind:"identity";data:PedIdentityInput;photoAction:"keep"|"remove"|"replace";photoBase64:string|null}|{kind:"visa";subjectId:string;action:"signed"|"revoked"}|{kind:"council";action:"proposed"|"confirmed"|"returned";decision:PedDecision|null;reason:string|null}|{kind:"submit";ack:boolean}|{kind:"approve"};
 function appreciationEvent(v:unknown):PedAppreciationEvent{
  const o=object(v);exact(o,"eventId,previousId,body,createdAt");
  const event={eventId:id(o.eventId),previousId:nullableId(o.previousId),body:appreciationText(o.body),createdAt:stamp(o.createdAt)};
@@ -151,30 +156,39 @@ export function pedCommand(d:PedDetail,a:PedAction,key:string):{endpoint:string;
  const base={p_school:id(d.schoolId),p_scope:id(d.scopeId)};
  if(Date.parse(d.validUntil)<=Date.now())fail();
  if(a.kind==="appreciation"){
-  if(d.actorRole!=="teacher"||d.caseId!==null||(a.subjectId!==null&&!d.subjects.some(s=>s.subjectId===a.subjectId)))fail();
+  if(d.actorRole!=="teacher"||!canPreparePed(d)||(a.subjectId!==null&&!d.subjects.some(s=>s.subjectId===a.subjectId)))fail();
   const expected=nullableId(a.expected),body=appreciationText(a.body).trim();
   if((expected===null)!==(a.previousBody===null)||a.previousBody===body)fail();
   if(a.previousBody!==null)appreciationText(a.previousBody);
   return {endpoint:"appreciation_write",body:{...base,p_subject:nullableId(a.subjectId),p_expected:expected,p_body:body}};
  }
  if(a.kind==="identity"){
-  if(d.actorRole!=="approver"||d.caseId!==null||!d.identity.canEdit)fail();
+  if(d.actorRole!=="approver"||!canPreparePed(d)||!d.identity.canEdit)fail();
   if(!["keep","remove","replace"].includes(a.photoAction)|| (a.photoAction==="replace"?(typeof a.photoBase64!=="string"||a.photoBase64.length>174764||!/^[A-Za-z0-9+/]+={0,2}$/.test(a.photoBase64)):a.photoBase64!==null))fail();
   return {endpoint:"identity_write",body:{...base,p_expected:d.identity.recordId,p_data:identityData(a.data,d.identity.recordId!==null),p_photo_action:a.photoAction,p_photo_base64:a.photoBase64}};
  }
  if(a.kind==="visa"){
   const s=d.subjects.find(s=>s.subjectId===a.subjectId);
-  if(!s||d.actorRole!=="teacher"||d.caseId!==null||!s.expectedDigest||(a.action==="signed"?!s.canSign:a.action==="revoked"?!s.canRevoke:true))return fail();
+  if(!s||d.actorRole!=="teacher"||!canPreparePed(d)||!s.expectedDigest||(a.action==="signed"?!s.canSign:a.action==="revoked"?!s.canRevoke:true))return fail();
   return {endpoint:"subject_write",body:{...base,p_subject:s.subjectId,p_action:a.action,p_digest:s.expectedDigest,p_previous:s.lastEventId}};
  }
  if(a.kind==="council"){
-  const c=d.council;if(d.caseId!==null)fail();
+  const c=d.council;if(!canPreparePed(d))fail();
   if(a.action==="proposed"){if(d.actorRole!=="teacher"||!c.canPropose||!c.expectedDigest||a.reason!==null||a.decision===null)fail();}
   else if(a.action==="confirmed"){if(d.actorRole!=="approver"||!c.canConfirm||!c.expectedDigest||a.decision!==null||a.reason!==null)fail();}
   else if(a.action==="returned"){if(d.actorRole!=="approver"||!c.canReturn||a.decision!==null||a.reason===null)fail();}else fail();
   return {endpoint:"council_write",body:{...base,p_action:a.action,p_expected_event:c.eventId,p_expected_digest:a.action==="returned"?null:c.expectedDigest,p_decision:a.decision===null?null:decision(a.decision),p_reason:a.action==="returned"?str(a.reason,2000,5).trim():null}};
  }
  id(key);
+ const r=d.revision;
+ if(a.kind==="revision_decide"||a.kind==="revision_submit"||a.kind==="revision_approve"){
+  if(!r||r.selectedRevision!==r.documentRevision||r.caseId!==d.caseId||r.caseVersion!==d.caseVersion)fail();
+  const common={...base,p_case:r.caseId,p_version:r.caseVersion,p_key:key};
+  if(a.kind==="revision_decide"&&r.canDecide&&d.actorRole==="approver")return {endpoint:"revision_decide",body:{...common,p_digest:r.submittedDigest,p_action:one(a.decision,["correction_requested","approval_refused"] as const),p_reason:revisionReason(a.reason)}};
+  if(a.kind==="revision_submit"&&r.canResubmit&&d.actorRole==="teacher"&&r.liveDigest&&r.requiresAttendanceAck===a.ack&&d.policyReady)return {endpoint:"revision_submit",body:{...common,p_previous_digest:r.submittedDigest,p_live_digest:r.liveDigest,p_ack_unknown:bool(a.ack)}};
+  if(a.kind==="revision_approve"&&r.canApprove&&d.actorRole==="approver"&&d.policyReady)return {endpoint:"revision_approve",body:{...common,p_revision:r.documentRevision,p_expected_digest:r.submittedDigest}};
+  return fail();
+ }
  if(a.kind==="submit"&&d.actorRole==="teacher"&&d.canSubmit&&d.caseId===null&&d.liveDigest&&(!d.requiresAttendanceAck||a.ack===true))return {endpoint:"submit",body:{...base,p_key:key,p_expected_digest:d.liveDigest,p_ack_unknown:bool(a.ack)}};
  if(a.kind==="approve"&&d.actorRole==="approver"&&d.canApprove&&d.caseId&&d.caseVersion===2&&d.submittedDigest&&d.sourceMatches===true)return {endpoint:"approve",body:{...base,p_case:d.caseId,p_version:2,p_key:key,p_expected_digest:d.submittedDigest}};
  return fail();
@@ -186,15 +200,63 @@ export function parsePedMutation(v:unknown,d:PedDetail,a:PedAction){
  else if(a.kind==="identity"){exact(o,"eventId,version,scopeId,specimenOnly");id(o.eventId);if(o.version!==d.identity.recordVersion+1)fail();}
  else if(a.kind==="visa"){exact(o,"eventId,action,scopeId,subjectId,specimenOnly");id(o.eventId);if(o.action!==a.action||o.subjectId!==a.subjectId)fail();}
  else if(a.kind==="council"){exact(o,"eventId,action,scopeId,specimenOnly");id(o.eventId);if(o.action!==a.action)fail();}
+ else if(a.kind==="revision_decide"||a.kind==="revision_submit"||a.kind==="revision_approve"){
+  const r=d.revision;if(!r)fail();exact(o,"caseId,state,version,documentRevision,replayed,scopeId,specimenOnly");bool(o.replayed);
+  const submit=a.kind==="revision_submit",state=submit?"submitted":a.kind==="revision_approve"?"approved":a.decision==="approval_refused"?"refused":"correction_requested";
+  if(o.caseId!==r.caseId||o.state!==state||o.version!==r.caseVersion+(submit?2:1)||o.documentRevision!==r.documentRevision+(submit?1:0))fail();
+ }
  else{exact(o,"caseId,state,version,replayed,scopeId,specimenOnly");id(o.caseId);bool(o.replayed);if(a.kind==="submit"?(o.state!=="submitted"||o.version!==2):(o.caseId!==d.caseId||o.state!=="approved"||o.version!==3))fail();}
 }
 export const packageLabel=(state:string):string=>({"dossier_incomplete":"Résultats ou appréciations à compléter","ranking_pending":"Classement à vérifier","subject_visas_pending":"Visas de matières en attente","identity_pending":"Identité scolaire à vérifier","council_pending":"Conseil de classe à confirmer","attendance_review":"Assiduité à vérifier","ready":"Dossier complet"} as Record<string,string>)[state]??"État non reconnu";
 export const subjectLabel=(state:string):string=>({"ready":"Résultats et appréciation prêts","unassigned":"Aucun enseignant affecté","assignment_review":"Affectation à vérifier","results_incomplete":"Résultats incomplets","appreciation_missing":"Appréciation manquante","pending":"Visa en attente","valid":"Visa valide","revoked":"Visa révoqué","stale":"À revoir : source modifiée"} as Record<string,string>)[state]??"État non reconnu";
 
 export function actionTitle(a:PedAction):string{
+ if(a.kind==="revision_decide")return a.decision==="approval_refused"?"Refuser le bulletin":"Demander une correction";
+ if(a.kind==="revision_submit")return "Soumettre la nouvelle révision";
+ if(a.kind==="revision_approve")return "Approuver la révision";
  if(a.kind==="appreciation")return a.expected===null?"Enregistrer l’appréciation":"Enregistrer une nouvelle version de l’appréciation";
  if(a.kind==="identity")return "Enregistrer l’identité scolaire";
  if(a.kind==="visa")return a.action==="signed"?"Viser la matière":"Révoquer le visa";
  if(a.kind==="council")return a.action==="proposed"?"Proposer le conseil de classe":a.action==="confirmed"?"Confirmer le conseil de classe":"Retourner la décision du conseil";
  return a.kind==="submit"?"Soumettre le bulletin":"Approuver le bulletin";
+}
+
+export type PedRevisionEvent={eventId:string;action:"case_opened"|"review_submitted"|"correction_requested"|"approval_refused"|"revision_started"|"approval_granted";fromState:string;toState:string;fromVersion:number;toVersion:number;reason:string|null;actorName:string;createdAt:string};
+export type PedRevision={schoolId:string;scopeId:string;caseId:string;actorRole:PedRole;caseState:PedCaseState;caseVersion:number;documentRevision:number;selectedRevision:number;submittedDigest:string;selectedDigest:string;frozenPreview:PedPreview;liveState:string;liveDigest:string|null;livePreview:PedPreview|null;sourceMatches:boolean;canPrepare:boolean;canDecide:boolean;canApprove:boolean;canResubmit:boolean;requiresAttendanceAck:boolean;identity:PedIdentity|null;attendance:PedAttendance|null;subjects:PedSubject[];council:PedCouncil|null;events:PedRevisionEvent[];revisions:{revision:number;digest:string;capturedAt:string}[];specimenOnly:true};
+export function validRevisionReason(v:unknown):v is string{
+ return typeof v==="string"&&Array.from(v.trim()).length>=5&&Array.from(v.trim()).length<=2000&&Array.from(v).every(c=>{const n=c.codePointAt(0)??0;return n!==0&&(n<0xd800||n>0xdfff);});
+}
+function revisionReason(v:unknown):string{if(!validRevisionReason(v))fail();return v.trim();}
+const requiredDigest=(v:unknown):string=>digest(v)??fail();
+export function parsePedRevision(raw:unknown,entry:PedEntry,selected:number|null):PedRevision{
+ const o=object(raw);exact(o,"schoolId,scopeId,caseId,actorRole,caseState,caseVersion,documentRevision,selectedRevision,submittedDigest,selectedDigest,frozenPreview,liveState,liveDigest,livePreview,sourceMatches,canPrepare,canDecide,canApprove,canResubmit,requiresAttendanceAck,identity,subjects,council,events,revisions,specimenOnly");
+ if(o.schoolId!==entry.schoolId||o.scopeId!==entry.scopeId||o.actorRole!==entry.actorRole||o.specimenOnly!==true||(entry.caseId!==null&&o.caseId!==entry.caseId))fail();
+ const caseId=id(o.caseId),caseState=one(o.caseState,["submitted","approved","correction_requested","refused"] as const),caseVersion=integer(o.caseVersion,2,150),documentRevision=integer(o.documentRevision,1,50),selectedRevision=integer(o.selectedRevision,1,documentRevision);
+ if(!validCase(caseState,caseVersion)||caseVersion!==3*documentRevision-(caseState==="submitted"?1:0)||selectedRevision!==(selected??documentRevision))fail();
+ const submittedDigest=requiredDigest(o.submittedDigest),selectedDigest=requiredDigest(o.selectedDigest),frozenPreview=parsePreview(o.frozenPreview,entry);
+ const liveState=one(o.liveState,["dossier_incomplete","ranking_pending","subject_visas_pending","identity_pending","council_pending","attendance_review","ready"] as const),liveDigest=digest(o.liveDigest),sourceMatches=bool(o.sourceMatches),canPrepare=bool(o.canPrepare),canDecide=bool(o.canDecide),canApprove=bool(o.canApprove),canResubmit=bool(o.canResubmit),requiresAttendanceAck=bool(o.requiresAttendanceAck),livePreview=o.livePreview===null?null:parsePreview(o.livePreview,entry);
+ if((liveState==="ready")!==(liveDigest!==null)||sourceMatches!==(liveState==="ready"&&liveDigest===submittedDigest)||canPrepare!==editableCase(caseState,caseVersion)||canDecide!==(entry.actorRole==="approver"&&caseState==="submitted")||canApprove!==(canDecide&&documentRevision>1&&selectedRevision===documentRevision&&sourceMatches)||canResubmit!==(entry.actorRole==="teacher"&&canPrepare&&liveState==="ready"&&liveDigest!==submittedDigest)||(livePreview!==null)!==(canPrepare&&liveState==="ready"))fail();
+ const revisions=list(o.revisions,documentRevision,documentRevision).map((v,i)=>{const x=object(v);exact(x,"revision,digest,capturedAt");if(x.revision!==i+1)fail();return {revision:i+1,digest:requiredDigest(x.digest),capturedAt:stamp(x.capturedAt)};});
+ if(revisions[documentRevision-1].digest!==submittedDigest||revisions[selectedRevision-1].digest!==selectedDigest||revisions.some((x,i)=>i>0&&(x.digest===revisions[i-1].digest||Date.parse(x.capturedAt)<Date.parse(revisions[i-1].capturedAt))))fail();
+ let previous="none",revisionCount=0;
+ const events=list(o.events,caseVersion,caseVersion).map((v,i)=>{
+  const e=object(v);exact(e,"eventId,action,fromState,toState,fromVersion,toVersion,reason,actorName,createdAt");
+  const action=one(e.action,["case_opened","review_submitted","correction_requested","approval_refused","revision_started","approval_granted"] as const);
+  const transition={case_opened:["none","draft"],review_submitted:["draft","submitted"],correction_requested:["submitted","correction_requested"],approval_refused:["submitted","refused"],revision_started:[previous,"draft"],approval_granted:["submitted","approved"]}[action];
+  if(e.fromVersion!==i||e.toVersion!==i+1||e.fromState!==previous||e.fromState!==transition[0]||e.toState!==transition[1]||(action==="revision_started"&&!["correction_requested","refused"].includes(previous))||(action==="case_opened"&&i!==0))fail();
+  const reason=action==="correction_requested"||action==="approval_refused"?revisionReason(e.reason):e.reason===null?null:fail();
+  previous=transition[1];if(action==="review_submitted")revisionCount++;
+  return {eventId:id(e.eventId),action,fromState:transition[0],toState:transition[1],fromVersion:i,toVersion:i+1,reason,actorName:str(e.actorName),createdAt:stamp(e.createdAt)};
+ });
+ if(previous!==caseState||revisionCount!==documentRevision||new Set(events.map(e=>e.eventId)).size!==events.length||events.some((e,i)=>i>0&&Date.parse(e.createdAt)<Date.parse(events[i-1].createdAt)))fail();
+ let identity:PedIdentity|null=null,attendance:PedAttendance|null=null,council:PedCouncil|null=null,subjects:PedSubject[]=[];
+ if(canPrepare){const envelope=object(o.identity);sameTuple(envelope,entry);if(envelope.previewOnly!==true||envelope.rule!=="OBSERVED_SESSIONS_V1")fail();identity=parseIdentity(envelope.identity,entry.actorRole);attendance=parseAttendance(envelope.attendance);council=parseCouncil(o.council,entry);subjects=list(o.subjects,1,2).map(v=>parseSubject(v,entry.actorRole));if(new Set(subjects.map(s=>s.subjectId)).size!==subjects.length||requiresAttendanceAck!==(liveState==="ready"&&attendance.state==="no_sessions"))fail();}
+ else if(o.identity!==null||o.council!==null||list(o.subjects,0,0).length!==0)fail();
+ return {schoolId:entry.schoolId,scopeId:entry.scopeId,caseId,actorRole:entry.actorRole,caseState,caseVersion,documentRevision,selectedRevision,submittedDigest,selectedDigest,frozenPreview,liveState,liveDigest,livePreview,sourceMatches,canPrepare,canDecide,canApprove,canResubmit,requiresAttendanceAck,identity,attendance,subjects,council,events,revisions,specimenOnly:true};
+}
+export function attachPedRevision(d:PedDetail,r:PedRevision):PedDetail{
+ if(d.schoolId!==r.schoolId||d.scopeId!==r.scopeId||d.caseId!==r.caseId||d.actorRole!==r.actorRole||d.caseState!==r.caseState||d.caseVersion!==r.caseVersion||d.submittedDigest!==r.submittedDigest||d.liveDigest!==r.liveDigest||d.packageState!==r.liveState||d.sourceMatches!==r.sourceMatches||d.requiresAttendanceAck!==r.requiresAttendanceAck||r.selectedRevision!==r.documentRevision||JSON.stringify(d.preview)!==JSON.stringify(r.frozenPreview))fail();
+ if(r.canPrepare&&(JSON.stringify(d.identity)!==JSON.stringify(r.identity)||JSON.stringify(d.attendance)!==JSON.stringify(r.attendance)||JSON.stringify(d.subjects)!==JSON.stringify(r.subjects)||JSON.stringify(d.council)!==JSON.stringify(r.council)))fail();
+ if((r.canResubmit||r.canApprove)&&!d.policyReady)fail();
+ return {...d,revision:r};
 }

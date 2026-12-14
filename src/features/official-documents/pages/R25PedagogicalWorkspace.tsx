@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Link} from "react-router-dom";
-import {readR25PedSchools,readR25PedPage,readR25PedDetail,executeR25PedAction,r25UiError} from "../lib/r25PublicationUiApi";
-import {actionTitle,pedCommand,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "../lib/r25PedagogicalModel";
+import {readR25PedSchools,readR25PedPage,readR25PedDetail,readR25PedRevision,executeR25PedAction,r25UiError} from "../lib/r25PublicationUiApi";
+import {actionTitle,pedCommand,caseLabel,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "../lib/r25PedagogicalModel";
 import {type R25Viewer,type R25School} from "../lib/r25PublicationUiModel";
 import {R25Header} from "../components/R25PublicationViews";
-import {R25PedagogicalView} from "../components/R25PedagogicalViews";
+import {R25PedagogicalView,R25RevisionHistory,Preview} from "../components/R25PedagogicalViews";
 import {R25AppreciationEditor} from "../components/R25AppreciationEditor";
 import {inputClass} from "../lib/r25AdminPresentation";
 
@@ -32,7 +32,9 @@ function ActionReview({action:a,entry,detail:d,disabled,onCancel,onConfirm}:{act
   {a.kind==="council"&&a.decision&&<div className="break-words text-sm text-amber-950"><p>Conseil du {a.decision.councilDate} · {a.decision.reference}</p><p className="whitespace-pre-wrap">{a.decision.appreciation}</p></div>}
   {a.kind==="council"&&a.reason&&<p className="whitespace-pre-wrap break-words text-sm text-amber-950">Motif : {a.reason}</p>}
   {a.kind==="submit"&&<p className="text-sm text-amber-950">Le bulletin et les données pédagogiques seront figés. {d.requiresAttendanceAck?"L’assiduité indéterminée a été reconnue.":""}</p>}
-  {a.kind==="approve"&&<p className="text-sm text-amber-950">La décision porte sur le bulletin soumis et figé. Elle ne constitue pas une publication.</p>}
+  {(a.kind==="approve"||a.kind==="revision_approve")&&<p className="text-sm text-amber-950">La décision porte sur le bulletin soumis et figé. Elle ne constitue pas une publication.</p>}
+  {a.kind==="revision_decide"&&<div className="space-y-2 text-sm text-amber-950"><p>Version R{d.revision?.documentRevision} · {a.decision==="approval_refused"?"Refus":"Correction demandée"}</p><p className="whitespace-pre-wrap break-words">{a.reason}</p><p>La version figée sera conservée. La reprise est limitée aux acteurs habilités.</p></div>}
+  {a.kind==="revision_submit"&&<p className="text-sm text-amber-950">La révision R{(d.revision?.documentRevision??0)+1} sera figée. Les versions antérieures resteront consultables.</p>}
   <label className="flex items-start gap-2 text-sm font-semibold text-amber-950"><input type="checkbox" checked={confirmed} disabled={disabled} onChange={e=>setConfirmed(e.target.checked)}/><span>Je confirme avoir vérifié ce dossier et cette décision.</span></label>
   <div className="flex flex-wrap gap-2"><button type="button" className="sn-btn-primary" disabled={disabled||!confirmed} onClick={onConfirm}>{disabled?"Vérification serveur…":"Confirmer la décision"}</button><button type="button" className="sn-btn-ghost" disabled={disabled} onClick={onCancel}>Annuler</button></div>
  </section>;
@@ -43,15 +45,17 @@ function Panel({viewer,entry,onBusy,onRefreshList}:{viewer:R25Viewer;entry:PedEn
  useEffect(()=>{const c=new AbortController();life.current=c;return()=>{c.abort();};},[]);
  const loader=useCallback((s:AbortSignal)=>{void tick;return readR25PedDetail(viewer,entry,s);},[viewer,entry,tick]),record=useRead(loader),detail=record?.data;
  const reviewRef=useRef<HTMLDivElement>(null);
+ const [selectedRevision,setSelectedRevision]=useState<number|null>(null);
+ const historicalLoader=useCallback((s:AbortSignal)=>selectedRevision!==null&&detail?readR25PedRevision(viewer,entry,detail,selectedRevision,s):Promise.resolve(null),[viewer,entry,detail,selectedRevision]),historical=useRead(historicalLoader);
  function stage(a:PedAction){
-  if(!detail||action||running.current||life.current?.signal.aborted)return;
+  if(!detail||selectedRevision!==null||action||running.current||life.current?.signal.aborted)return;
   try{pedCommand(detail,a,crypto.randomUUID());setNotice(null);setAction(a);}
   catch{setNotice({ok:false,text:"Les champs, la durée du périmètre ou les contrôles ne sont pas valides. Vérifiez les informations puis actualisez le dossier si nécessaire."});}
  }
  useEffect(()=>{if(action)reviewRef.current?.focus();},[action]);
  async function execute(){
   const signal=life.current?.signal;
-  if(!detail||!action||!signal||signal.aborted||running.current)return;
+  if(!detail||selectedRevision!==null||!action||!signal||signal.aborted||running.current)return;
   running.current=true;setBusy(true);onBusy(true);setNotice(null);
   try{
    await executeR25PedAction(viewer,entry,detail,action,crypto.randomUUID(),signal);
@@ -64,12 +68,14 @@ function Panel({viewer,entry,onBusy,onRefreshList}:{viewer:R25Viewer;entry:PedEn
   }
  }
  return <div className="min-w-0 space-y-4">
-  <section className="sn-card space-y-2 p-4 md:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">{entry.actorRole==="teacher"?"Professeur principal":"Approbateur pédagogique"}</p><h2 className="mt-1 break-words text-lg font-extrabold text-slate-950">{entry.studentName}</h2><p className="break-words text-sm text-slate-600">{entry.className} · {entry.periodName} · {entry.schoolYearName}</p></div><button type="button" className="sn-btn-ghost" disabled={busy||!!action} onClick={()=>{setNotice(null);setTick(v=>v+1);}}>Actualiser le dossier</button></div></section>
+  <section className="sn-card space-y-2 p-4 md:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">{entry.actorRole==="teacher"?"Professeur principal":"Approbateur pédagogique"}</p><h2 className="mt-1 break-words text-lg font-extrabold text-slate-950">{entry.studentName}</h2><p className="break-words text-sm text-slate-600">{entry.className} · {entry.periodName} · {entry.schoolYearName}</p></div><button type="button" className="sn-btn-ghost" disabled={busy||!!action} onClick={()=>{setNotice(null);setSelectedRevision(null);setTick(v=>v+1);}}>Actualiser le dossier</button></div></section>
   <LoadState record={record} label="Vérification du dossier et des habilitations…"/>
   {notice&&<p role={notice.ok?"status":"alert"} className={"rounded-xl p-3 text-sm "+(notice.ok?"bg-emerald-50 text-emerald-900":"bg-rose-50 text-rose-900")}>{notice.text}</p>}
   {action&&detail&&<div tabIndex={-1} ref={reviewRef} className="focus:outline-none"><ActionReview action={action} entry={entry} detail={detail} disabled={busy} onCancel={()=>setAction(null)} onConfirm={()=>void execute()}/></div>}
-  {detail&&<R25PedagogicalView key={entry.scopeId+"|"+tick} detail={detail} disabled={busy||!!action} onStage={stage} renderAppreciation={(subjectId,label)=><R25AppreciationEditor key={subjectId??"general"} viewer={viewer} entry={entry} detail={detail} subjectId={subjectId} label={label} disabled={busy||!!action} onStage={stage}/>}/>}
-  {detail&&detail.caseState!==entry.caseState&&<button type="button" className="sn-btn-ghost" disabled={busy||!!action} onClick={onRefreshList}>Actualiser la liste des dossiers</button>}
+  {detail?.revision&&<R25RevisionHistory revision={detail.revision} selected={selectedRevision} disabled={busy||!!action} onSelect={setSelectedRevision}/>}
+  {detail&&selectedRevision!==null&&<><LoadState record={historical} label="Chargement de la version historique…"/>{historical?.data&&<Preview value={historical.data.frozenPreview} frozen title={"Version historique · R"+historical.data.selectedRevision}/>}</>}
+  {detail&&selectedRevision===null&&<R25PedagogicalView key={entry.scopeId+"|"+tick} detail={detail} disabled={busy||!!action} onStage={stage} renderAppreciation={(subjectId,label)=><R25AppreciationEditor key={subjectId??"general"} viewer={viewer} entry={entry} detail={detail} subjectId={subjectId} label={label} disabled={busy||!!action} onStage={stage}/>}/>}
+  {detail&&(detail.caseState!==entry.caseState||detail.caseVersion!==entry.caseVersion)&&<button type="button" className="sn-btn-ghost" disabled={busy||!!action} onClick={onRefreshList}>Actualiser la liste des dossiers</button>}
  </div>;
 }
 function Workspace({viewer,school,busy,onBusy}:{viewer:R25Viewer;school:R25School;busy:boolean;onBusy:(v:boolean)=>void}){
@@ -88,7 +94,7 @@ function Workspace({viewer,school,busy,onBusy}:{viewer:R25Viewer;school:R25Schoo
    <LoadState record={record} label="Chargement des dossiers habilités…"/>
    {rows?.length===0&&<p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Aucun dossier attribué sur cette page. Les périmètres non autorisés ou expirés ne sont pas proposés.</p>}
    {!!rows?.length&&filtered.length===0&&<p className="text-sm text-slate-600">Aucun résultat sur cette page.</p>}
-   <div className="space-y-2">{filtered.map(r=><button key={r.scopeId} type="button" aria-pressed={r.scopeId===selected} disabled={busy} className={"block w-full min-w-0 rounded-xl border p-3 text-left "+(r.scopeId===selected?"border-indigo-500 bg-indigo-50 ring-1 ring-indigo-400":"border-slate-200 bg-white hover:border-indigo-300")} onClick={()=>setSelected(r.scopeId)}><p className="break-words font-bold text-slate-950">{r.studentName}</p><p className="mt-1 break-words text-sm text-slate-600">{r.className} · {r.periodName}</p><p className="mt-1 text-xs text-slate-500">{r.schoolYearName} · {r.caseState==="approved"?"Approuvé":r.caseState==="submitted"?"Soumis":"En préparation"}</p></button>)}</div>
+   <div className="space-y-2">{filtered.map(r=><button key={r.scopeId} type="button" aria-pressed={r.scopeId===selected} disabled={busy} className={"block w-full min-w-0 rounded-xl border p-3 text-left "+(r.scopeId===selected?"border-indigo-500 bg-indigo-50 ring-1 ring-indigo-400":"border-slate-200 bg-white hover:border-indigo-300")} onClick={()=>setSelected(r.scopeId)}><p className="break-words font-bold text-slate-950">{r.studentName}</p><p className="mt-1 break-words text-sm text-slate-600">{r.className} · {r.periodName}</p><p className="mt-1 text-xs text-slate-500">{r.schoolYearName} · {caseLabel(r.caseState)}</p></button>)}</div>
    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3"><button type="button" className="sn-btn-ghost" disabled={busy||cursors.length===1} onClick={previous}>Précédent</button><span className="text-xs text-slate-500">Page {cursors.length} · {rows?.length??0} dossier(s)</span><button type="button" className="sn-btn-ghost" disabled={busy||rows?.length!==PED_PAGE_SIZE} onClick={next}>Suivant</button></div>
   </section>
   {entry?<Panel key={entry.scopeId+"|"+tick} viewer={viewer} entry={entry} onBusy={onBusy} onRefreshList={refresh}/>:<section className="sn-card p-6 text-center"><h2 className="font-extrabold text-slate-900">Sélectionnez un dossier pédagogique</h2><p className="mt-2 text-sm text-slate-600">Seuls les dossiers qui vous sont nominativement attribués sont disponibles.</p></section>}

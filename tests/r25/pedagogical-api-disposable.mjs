@@ -2,7 +2,7 @@
 // the real local Supabase runtime with original authenticated user JWTs.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {parsePedPage,parsePedDetail,parsePedAppreciationPage} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
+import {parsePedPage,parsePedDetail,parsePedAppreciationPage,parsePedRevision,attachPedRevision} from "../../src/features/official-documents/lib/r25PedagogicalModel.ts";
 const spec={"list":{"sig":"uuid,uuid,integer","params":["p_school","p_after","p_limit"]},"read":{"sig":"uuid,uuid","params":["p_school","p_scope"]},"identity_write":{"sig":"uuid,uuid,uuid,jsonb,text,text","params":["p_school","p_scope","p_expected","p_data","p_photo_action","p_photo_base64"]},"subject_write":{"sig":"uuid,uuid,uuid,text,text,uuid","params":["p_school","p_scope","p_subject","p_action","p_digest","p_previous"]},"council_write":{"sig":"uuid,uuid,text,uuid,text,jsonb,text","params":["p_school","p_scope","p_action","p_expected_event","p_expected_digest","p_decision","p_reason"]},"submit":{"sig":"uuid,uuid,text,text,boolean","params":["p_school","p_scope","p_key","p_expected_digest","p_ack_unknown"]},"approve":{"sig":"uuid,uuid,uuid,integer,text,text","params":["p_school","p_scope","p_case","p_version","p_key","p_expected_digest"]}},prefix="schoolnet_bulletin_r25_pedagogical_",priv="schoolnet_private.r25_api_pedagogical_";
 spec.appreciation_read={sig:"uuid,uuid,uuid,uuid",params:["p_school","p_scope","p_subject","p_before"]};
 spec.appreciation_write={sig:"uuid,uuid,uuid,uuid,text",params:["p_school","p_scope","p_subject","p_expected","p_body"]};
@@ -21,6 +21,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
  exec(readFileSync("supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25f2c2a_revision_approval_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c2b_revision_ui_CANDIDATE_ONLY.sql","utf8"));
  assertClosed(exec);
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY["+funcs.map(f=>"'"+f+"'").join(",")+"]) f JOIN pg_proc p ON p.oid=to_regprocedure(f) JOIN pg_namespace s ON s.oid=p.pronamespace WHERE (s.nspname='public' AND p.prosecdef) OR (s.nspname='schoolnet_private' AND (NOT p.prosecdef OR NOT 'search_path=pg_catalog'=ANY(p.proconfig)))"),"0");
  const core={p_school:school.slice(1,-1),p_scope:registered},list={p_school:core.p_school,p_after:null,p_limit:50};
@@ -41,6 +42,11 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
    parsePedDetail(raw,entry);
   }
   if(name==="appreciation_read")parsePedAppreciationPage(raw,args.p_school,args.p_scope,args.p_subject,args.p_before);
+  if(name==="revision_read"){
+   const entry=entries.get(who+"|"+args.p_scope);assert.ok(entry);const revision=parsePedRevision(raw,entry,args.p_revision);
+   if(args.p_revision===null){const detail=await call(who,"read",{p_school:args.p_school,p_scope:args.p_scope});attachPedRevision(parsePedDetail(detail,entry),revision);}
+
+  }
   return raw;
  };
  const reject=async(who,name,args,expected=/42501|PT409|22023/)=>{

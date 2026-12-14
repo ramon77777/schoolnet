@@ -1,4 +1,4 @@
-import {parsePedPage,parsePedDetail,pedCommand,parsePedMutation,samePedDetail,parsePedAppreciationPage,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "./r25PedagogicalModel";
+import {parsePedPage,parsePedDetail,pedCommand,parsePedMutation,samePedDetail,parsePedAppreciationPage,parsePedRevision,attachPedRevision,canPreparePed,PED_PAGE_SIZE,type PedEntry,type PedDetail,type PedAction} from "./r25PedagogicalModel";
 import {supabase} from "@/lib/supabaseClient";
 import {SCHOOLNET_R25_RELEASED} from "./r25PublicationRelease";
 import {R25_PROJECT,r25UiEnabled,allowedR25Viewer,parseSchools,allowedSchools,parseConfig,parseHistory,configurationCommand,validateConfigurationWrite,sameConfig,parseDocuments,parseProof,sameProof,type R25Role,type R25Viewer,type R25Config,type R25Mode,type R25Document} from "./r25PublicationUiModel";
@@ -285,7 +285,20 @@ export async function readR25PedPage(viewer:R25Viewer,schoolId:string,after:stri
  const rows=parsePedPage(await pedagogicalRpc(token,"list",{p_school:schoolId,p_after:after,p_limit:PED_PAGE_SIZE},signal),schoolId,role==="teacher"?"teacher":"approver",after);
  await verify(viewer,role,token,signal);return rows;
 }
-const readPed=(token:string,entry:PedEntry,signal:AbortSignal)=>pedagogicalRpc(token,"read",{p_school:entry.schoolId,p_scope:entry.scopeId},signal).then(v=>parsePedDetail(v,entry));
+const readRevision=(token:string,entry:PedEntry,revision:number|null,signal:AbortSignal)=>pedagogicalRpc(token,"revision_read",{p_school:entry.schoolId,p_scope:entry.scopeId,p_revision:revision},signal).then(v=>parsePedRevision(v,entry,revision));
+async function readPed(token:string,entry:PedEntry,signal:AbortSignal){
+ const d=parsePedDetail(await pedagogicalRpc(token,"read",{p_school:entry.schoolId,p_scope:entry.scopeId},signal),entry);
+ return d.caseId===null?d:attachPedRevision(d,await readRevision(token,entry,null,signal));
+}
+export async function readR25PedRevision(viewer:R25Viewer,entry:PedEntry,current:PedDetail,revision:number,signal:AbortSignal){
+ const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
+ if(!current.revision||!Number.isInteger(revision)||revision<1||revision>=current.revision.documentRevision)throw Error("PED_INVALID");
+ const fresh=await readPed(token,entry,signal);
+ if(!samePedDetail(current,fresh))throw Error("CONTROLS_CHANGED");
+ const result=await readRevision(token,entry,revision,signal),r=fresh.revision;
+ if(!r||result.caseId!==r.caseId||result.caseVersion!==r.caseVersion||result.documentRevision!==r.documentRevision||result.submittedDigest!==r.submittedDigest||result.liveDigest!==r.liveDigest||JSON.stringify(result.events)!==JSON.stringify(r.events)||JSON.stringify(result.revisions)!==JSON.stringify(r.revisions))throw Error("CONTROLS_CHANGED");
+ await verify(viewer,role,token,signal);return result;
+}
 const requirePedEntry=(viewer:R25Viewer,entry:PedEntry)=>{const role=pedRole(viewer);if(entry.actorRole!==(role==="teacher"?"teacher":"approver"))throw Error("PED_INVALID");return role;};
 export async function readR25PedDetail(viewer:R25Viewer,entry:PedEntry,signal:AbortSignal){
  const role=requirePedEntry(viewer,entry),token=await session(viewer,role,signal);
@@ -294,7 +307,7 @@ export async function readR25PedDetail(viewer:R25Viewer,entry:PedEntry,signal:Ab
 const readAppreciation=(token:string,entry:PedEntry,subjectId:string|null,before:string|null,signal:AbortSignal)=>pedagogicalRpc(token,"appreciation_read",{p_school:entry.schoolId,p_scope:entry.scopeId,p_subject:subjectId,p_before:before},signal).then(v=>parsePedAppreciationPage(v,entry.schoolId,entry.scopeId,subjectId,before));
 export async function readR25PedAppreciation(viewer:R25Viewer,entry:PedEntry,detail:PedDetail,subjectId:string|null,before:string|null,signal:AbortSignal){
  const role=requirePedEntry(viewer,entry);
- if(role!=="teacher"||detail.actorRole!=="teacher"||detail.schoolId!==entry.schoolId||detail.scopeId!==entry.scopeId||detail.caseId!==null||(subjectId!==null&&!detail.subjects.some(s=>s.subjectId===subjectId))||(before!==null&&!isUuid(before)))throw Error("PED_INVALID");
+ if(role!=="teacher"||detail.actorRole!=="teacher"||detail.schoolId!==entry.schoolId||detail.scopeId!==entry.scopeId||!canPreparePed(detail)||(subjectId!==null&&!detail.subjects.some(s=>s.subjectId===subjectId))||(before!==null&&!isUuid(before)))throw Error("PED_INVALID");
  const token=await session(viewer,role,signal);
  const result=await readAppreciation(token,entry,subjectId,before,signal);
  await verify(viewer,role,token,signal);return result;
