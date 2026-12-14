@@ -35,10 +35,29 @@ try{
  assert.equal(classify(new URL(origin+"/")),"loopback");assert.equal(classify(new URL("data:application/pdf,local")),"inline-data");
  await context.route("**/*",route=>{
   const url=new URL(route.request().url()),kind=classify(url);
-  if(kind==="forbidden"){external.push({protocol:url.protocol,host:url.host,origin:url.origin});return route.abort();}
+  if(kind==="forbidden"){const info={protocol:url.protocol,host:url.host,origin:url.origin,resource:route.request().resourceType()};external.push(info);console.log("F3-C blocked request: "+JSON.stringify(info));return route.abort();}
   if(kind!=="loopback")internal.set(kind,(internal.get(kind)??0)+1);
   return route.continue();
  });
+ // Observe the native object URL lifecycle in this synthetic browser only.
+ // Reading the actual Blob directly avoids fetch(blob:), which the strict
+ // connect-src 'self' laboratory policy may reject. No CSP relaxation.
+ await context.addInitScript(({expectedOrigin})=>{
+  if(location.origin!==expectedOrigin)return;
+  const originals={create:URL.createObjectURL,revoke:URL.revokeObjectURL},blobs=new Map();
+  URL.createObjectURL=function(value){
+   const url=originals.create.call(URL,value);
+   if(value instanceof Blob&&value.type==="application/pdf")blobs.set(url,value);
+   return url;
+  };
+  URL.revokeObjectURL=function(url){const result=originals.revoke.call(URL,url);blobs.delete(String(url));return result;};
+  Object.defineProperty(window,"__r25InspectLocalPdf",{value:async url=>{
+   const blob=blobs.get(url);if(!blob)return null;
+   const buf=new Uint8Array(await blob.arrayBuffer());
+   const sha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),n=>n.toString(16).padStart(2,"0")).join("");
+   return {type:blob.type,length:buf.length,sha256,header:new TextDecoder().decode(buf.slice(0,5)),tail:new TextDecoder().decode(buf.slice(-16))};
+  },writable:false,configurable:false});
+ },{expectedOrigin:origin});
  const page=await context.newPage();page.on("pageerror",e=>errors.push(e.message));
  const id=n=>"a1000000-0000-4000-8000-"+String(n).padStart(12,"0");
  const button=name=>page.getByRole("button",{name,exact:true}),txt=value=>page.getByText(value,{exact:true});
@@ -96,17 +115,18 @@ try{
   assert.ok(href);assert.equal(classify(new URL(href)),"local-blob");
   // Independently read the actual temporary Blob before the real click;
   // the PDF viewer may use its own internal non-network resources.
-  const localPdf=await page.evaluate(async url=>{
-   const response=await fetch(url),buf=new Uint8Array(await response.arrayBuffer());
-   return {ok:response.ok,type:response.headers.get("content-type"),length:buf.length,header:new TextDecoder().decode(buf.slice(0,5)),tail:new TextDecoder().decode(buf.slice(-16))};
-  },href);
-  assert.equal(localPdf.ok,true);assert.equal(localPdf.type,"application/pdf");assert.ok(localPdf.length>=500);assert.equal(localPdf.header,"%PDF-");assert.ok(localPdf.tail.includes("%%EOF"));
+  const localPdf=await page.evaluate(url=>window.__r25InspectLocalPdf(url),href);
+  assert.ok(localPdf,"The preview link must refer to the PDF Blob created by the actual component");
+  assert.equal(localPdf.type,"application/pdf");assert.ok(localPdf.length>=500);assert.match(localPdf.sha256,/^[0-9a-f]{64}$/);assert.equal(localPdf.header,"%PDF-");assert.ok(localPdf.tail.includes("%%EOF"));
   const [popup]=await Promise.all([context.waitForEvent("page",{timeout:15000}),link.click()]);
   await checked.check();assert.ok(await visa.isEnabled());await snap(name);
   assert.ok(!popup.isClosed(),"PDF consultation tab opened");
   await visa.click();await visible(txt("Visa administratif enregistré. La publication exige des décisions distinctes dans le circuit habilité."));
   for(const p of context.pages())if(p!==page)await p.close();
-  assert.ok((await audit()).pdf.visaId);
+  const proof=await audit();assert.ok(proof.pdf.visaId);
+  const decision=proof.writes.at(-1);assert.equal(decision.endpoint,"visa");
+  assert.equal(decision.body.sha256,localPdf.sha256);assert.equal(decision.body.bytes,localPdf.length);
+  assert.equal(await page.evaluate(url=>window.__r25InspectLocalPdf(url),href),null,"Preview URL must be revoked after the visa");
  }
  await page.goto(origin);await operator();
  await status("Dossier lié");await allowed([]);await preparePdf("01-pdf-visa-R1");await status("Dossier lié");await allowed(["Publier le bulletin"]);
