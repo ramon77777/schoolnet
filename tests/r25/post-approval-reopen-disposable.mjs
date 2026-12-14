@@ -47,7 +47,8 @@ export function reopenProbe({exec,claims,q,lit,school,cid,registered,ready,revis
    // the PDF is not yet prepared. The normal path is re-tested below.
    exec(setup+as(7,call())+claims(8)+bind()+"; ROLLBACK;",/R25_APPROVAL_REOPENED/);
    const writer="SELECT "+n+"r25_ped_writer_scope(s.school_id,s.period_id,s.class_id,s.student_id,'teacher',true) FROM "+n+"school_bulletin_r25_pedagogical_scopes s WHERE s.id="+lit(registered);
-   exec(setup+as(7,call())+claims(6)+writer+"; ROLLBACK;",/R25_PED_CASE_ALREADY_SUBMITTED/);
+   exec("BEGIN; "+claims(6)+writer+"; ROLLBACK;",/R25_PED_CASE_ALREADY_SUBMITTED/);
+   exec(setup+as(7,call())+claims(6)+writer+"; ROLLBACK;");
    assert.equal(cnt(),"0");unchanged();acl();
   },
   pending(bid){
@@ -58,6 +59,8 @@ export function reopenProbe({exec,claims,q,lit,school,cid,registered,ready,revis
    const cmd=call({binding:bid,abandoned:"00000000-0000-4000-8000-000000000099"}).replace(lit("00000000-0000-4000-8000-000000000099"),"(SELECT (current_setting('qa.abandoned'))::uuid)");
    const transaction=setup+claims(8)+"SELECT set_config('qa.abandoned',("+abandon.slice(7)+")->>'eventId',true);";
    const row=JSON.parse(exec(transaction+as(7,cmd)+" ROLLBACK;"));confirm(row,"abandoned");
+   const writer="SELECT "+n+"r25_ped_writer_scope(s.school_id,s.period_id,s.class_id,s.student_id,'teacher',true) FROM "+n+"school_bulletin_r25_pedagogical_scopes s WHERE s.id="+lit(registered);
+   exec(transaction+as(7,cmd)+claims(6)+writer+"; ROLLBACK;");
    exec(transaction+as(7,call({binding:bid,abandoned:q(99).slice(1,-1)}))+" ROLLBACK;",/R25_REOPEN_CIRCUIT_CHANGED/);
    assert.equal(cnt(),"0");unchanged();acl();
   },

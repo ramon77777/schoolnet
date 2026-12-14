@@ -9,6 +9,7 @@ import {renderQaBulletin} from "./professional-pdf-qa.mjs";
 import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";
 import {testCircuitAdmin} from "./admin-lifecycle-disposable.mjs";
 import {reopenProbe} from "./post-approval-reopen-disposable.mjs";
+import {testPostApprovalResubmit} from "./post-approval-resubmit-disposable.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -34,6 +35,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  installPdfWorker(exec);
  exec(read("supabase/proposals/r25f2c2c3a_revision_publication_kernel_CANDIDATE_ONLY.sql"));
  exec(read("supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql"));
+ exec(read("supabase/proposals/r25f2c3b_post_approval_resubmit_CANDIDATE_ONLY.sql"));
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_function_privilege(r,'schoolnet_private.r25_revision_publication_scope(uuid,uuid)','EXECUTE')"),"0");
  const reopen=reopenProbe({exec,claims,q,lit,school,cid,registered,ready,revision,configurationId,mode});
  reopen.unbound();
@@ -139,6 +141,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  assert.equal(JSON.parse(exec(owner(who,withdraw))).replayed,true);
  familyWithdrawn(familyAfter);
  reopen.withdrawn(bid);
+ testPostApprovalResubmit({exec,owner,claims,q,lit,school,cid,registered,ready,revision,bid,published,mode});
  exec(owner(7,close),/R25_CONFIG_DENIED/);
  assert.equal(JSON.parse(exec(owner(8,close))).closed,true);
  assert.equal(JSON.parse(exec(owner(8,close))).replayed,true);
