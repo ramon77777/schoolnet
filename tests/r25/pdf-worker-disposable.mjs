@@ -22,7 +22,7 @@ export function installPdfWorker(exec){
 export function assertPdfWorkerClosed(exec){
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r CROSS JOIN unnest(ARRAY["+pdfWorkerFunctions.map(f=>"'"+f+"'").join(",")+"]) f WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
 }
-export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp,revision=1}){
+export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,content,wrong,path,fp,revision=1,retain=false}){
  const caseVersion=3*revision;
  const n="schoolnet_private.",artifact=n+"school_bulletin_v2_pdf_artifacts",visa=n+"school_bulletin_v2_pilot_visas",sha=rendered.sha256,bytes=rendered.bytes.length;
  const setup="BEGIN; GRANT USAGE ON SCHEMA schoolnet_private TO service_role; "+grantPdfWorker+" ";
@@ -73,5 +73,15 @@ export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,con
  exec(setup+service+reserve+" RESET ROLE; DELETE FROM "+pdfWorkerTable+"; ROLLBACK;",/R25_CONFIG_IMMUTABLE/);
  exec(setup+"UPDATE public.assessment_submissions SET score=15; "+service+call("source")+" ROLLBACK;",/S4G6B_OBSOLETE_SOURCE/);
  empty();assertPdfWorkerClosed(exec);
+ if(retain){
+  assert.equal(revision,2);assert.equal(process.env.CI,"true");
+  const hadUsage=exec("SELECT has_schema_privilege('service_role','schoolnet_private','USAGE')")==="t";
+  // Retain only the exact prepared artifact in the disconnected R2 fixture;
+  // temporary function/schema privileges are restored in the same transaction.
+  exec(setup+service+reserve+register+sign+" RESET ROLE; "+revokePdfWorker+(hadUsage?"":" REVOKE USAGE ON SCHEMA schoolnet_private FROM service_role;")+" COMMIT;");
+  assert.deepEqual(JSON.parse(exec(count)),{reservations:1,artifacts:1,visas:1});
+  assertPdfWorkerClosed(exec);
+  assert.equal(exec("SELECT has_schema_privilege('service_role','schoolnet_private','USAGE')"),hadUsage?"t":"f");
+ }
  console.log("PASS R25 PDF WORKER SQL: service-only exact live source, deterministic digest, one immutable reservation, verified private object, register/visa separated and idempotent, ACL closed");
 }

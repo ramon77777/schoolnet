@@ -4,6 +4,7 @@ import {testOperatorAPI} from "./operator-api-disposable.mjs";
 export function testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,bid,mode,sha,content,wrong}){
  const n="schoolnet_private.",pending=n+"school_bulletin_publication_pending_events",events=n+"school_bulletin_publication_final_events",receipts=n+"school_bulletin_publication_receipts",commands=n+"school_bulletin_r25_simplified_commands";
  exec(readFileSync("supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c2c3a_revision_publication_controls_CANDIDATE_ONLY.sql","utf8"));
  const controls="SELECT schoolnet_private.r25_operator_controls("+[school,cid,lit(bid)].join(",")+")";
  const control=who=>JSON.parse(exec(owner(who,controls)));
  const active=c=>Object.keys(c.capabilities).filter(k=>c.capabilities[k]);

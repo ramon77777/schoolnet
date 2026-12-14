@@ -14,6 +14,9 @@ const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
+ "supabase/proposals/r25f2c2c3a_revision_publication_kernel_CANDIDATE_ONLY.sql": "a07a1e8656240157f4aaf5323d5da1a044958093",
+ "supabase/proposals/r25f2c2c3a_revision_publication_controls_CANDIDATE_ONLY.sql": "8383ae923bfb25adecde013e18902e73b4d12d0c",
+ "tests/r25/revision-publication-disposable.mjs": "f68eaffbe8cd682676cf0fc4cd600a1fc0f868ca",
  "supabase/proposals/r25f2c2c2_revision_pdf_service_CANDIDATE_ONLY.sql": "ed7324d985d5fa1c8888364ff77349bbc421c2e5",
  "supabase/proposals/r25f2c2c1_revision_pdf_foundations_CANDIDATE_ONLY.sql": "e6ea44f2177c164aa0078c644e97dcb40242f15c",
  "tests/r25/revision-pdf-render-disposable.mjs": "1ac75c276dfac5feb9c3e4097c3384db8aad50e7",
@@ -38,7 +41,7 @@ const pins={
  "supabase/proposals/r25-publication-edge/pdfPreparationIndex.ts": "54ac430291a4a9b2a197e17380fb8acffb6bbb12",
  "tests/r25/real-pdf-preparation-checks.mjs": "78d9f38b61e92daef95f88587455a4708ff9775b",
  "tests/r25/real-pdf-worker-checks.mjs": "94c868a45d53db53764df08df95748c87bf436a2",
- "tests/r25/pdf-worker-disposable.mjs": "cb49b3578be59213684b824271a1b30bdae8d73e",
+ "tests/r25/pdf-worker-disposable.mjs": "7f565782b62e4d92a16a8b2cf704bb1a35c4d7a4",
  "supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql": "c448aeb4a39cea70c9528ff8021fd5390555e4e7",
  "tests/r25/family-access-disposable.mjs": "c9c090b12b2a86d60291f1f93f6f080d07fa3320",
  "tests/r25/professional-pdf-qa.mjs": "5510d581639bd59a8fe1c24260332b8d457544b6",
@@ -49,10 +52,10 @@ const pins={
  "tests/r25/real-publication-runtime-checks.mjs": "d4586b8d79616d81524f47afe2e7e90511d0a204",
  "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
  "tests/r25/operator-api-disposable.mjs": "dde1f233022d85693ab3af64c078413416ce7929",
- "tests/r25/operator-command-disposable.mjs": "fdd3849db9b86c18e9d975d6e57f9822fa93803a",
+ "tests/r25/operator-command-disposable.mjs": "7b33972535c0b74a94c60f8b1f2bf62b12343fb8",
  "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
  "tests/r25/pedagogical-writers-disposable.mjs": "6236af848a47e002330a3e015b3a900675f2ff4a",
- "tests/r25/scoped-publication-disposable.mjs": "de0f8ed215815a708970c7716a0ca44e71048a65",
+ "tests/r25/scoped-publication-disposable.mjs": "577e72496b1559b58a825cf45987ab9c3866927a",
  "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",
  "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
