@@ -2,6 +2,7 @@
  // Successful mutations use original-session SQL in one rolled-back transaction.
  // The shared fixture still exercises real PostgREST reads and negative checks.
 import assert from "node:assert/strict";
+import {testRevisionPdfRender} from "./revision-pdf-render-disposable.mjs";
 export async function testRevisionSubmission({exec,claims,lit,q,school,registered,cid,ready,cmd,denyPed,pedReject,core}){
  const readArgs={p_revision:null},base={p_case:cid.slice(1,-1),p_version:2,p_digest:ready.digest,p_action:"correction_requested",p_key:"qa-rev-return",p_reason:"QA corriger la synthèse"};
  const first=await cmd(7,"revision_read",readArgs),teacher=await cmd(6,"revision_read",readArgs);
@@ -109,6 +110,14 @@ export async function testRevisionSubmission({exec,claims,lit,q,school,registere
  ${check("(r->>'canPrepare')::boolean AND NOT (r->>'canResubmit')::boolean AND jsonb_array_length(r->'events')=6","REFUSAL_REVIEW")}
  END $qa$;`;
  exec("BEGIN; SET LOCAL ROLE authenticated; "+procedure+" SET CONSTRAINTS ALL IMMEDIATE; RESET ROLE; SELECT count(*) FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)+"; ROLLBACK;");
+ // Re-execute the same authorized R2 path, retaining the approved case
+ // only within this transaction, then export its exact frozen source for
+ // deterministic renderer checks. No fixture-level substitution.
+ const marker=" -- Exercise the positive approval";
+ assert.ok(procedure.includes(marker));
+ const approvedProcedure=procedure.slice(0,procedure.indexOf(marker))+` j:=${approve()};\n ${check("j->>'state'='approved' AND (j->>'documentRevision')::int=2 AND (j->>'version')::int=6","PDF_APPROVAL")}\n END $qa$;`;
+ const verified=JSON.parse(exec("BEGIN; SET LOCAL ROLE authenticated; "+approvedProcedure+" SET CONSTRAINTS ALL IMMEDIATE; RESET ROLE; SELECT jsonb_build_object('source',schoolnet_private.r25_verify_approved_source(c.id),'expected',jsonb_build_object('caseId',c.id,'schoolId',c.school_id,'schoolYearId',c.school_year_id,'classId',c.class_id,'periodId',c.period_id,'studentId',c.student_id,'snapshotId',x.id,'sourceDigest',x.source_digest,'documentRevision',x.document_revision),'sourceText',x.source_projection::text) FROM schoolnet_private.school_bulletin_v2_cases c JOIN schoolnet_private.school_bulletin_v2_snapshots x ON x.id=c.snapshot_id AND x.r25_scope_id=c.r25_scope_id WHERE c.id="+cid+" AND c.state='approved'; ROLLBACK;"));
+ testRevisionPdfRender(verified,ready.digest);
  assert.equal(exec("SELECT state||':'||row_version||':'||document_revision FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+cid),"submitted:2:1");
  assert.equal(exec("SELECT source_projection::text FROM schoolnet_private.school_bulletin_v2_snapshots WHERE id="+lit(frozenId)),before);
  assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)),"1");

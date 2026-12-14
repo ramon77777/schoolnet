@@ -11,7 +11,10 @@ export const grantPdfWorker=pdfWorkerFunctions.map(f=>"GRANT EXECUTE ON FUNCTION
 export const revokePdfWorker=pdfWorkerFunctions.map(f=>"REVOKE EXECUTE ON FUNCTION "+f+" FROM service_role;").join(" ");
 export function installPdfWorker(exec){
  exec(readFileSync("supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c2c1_revision_pdf_foundations_CANDIDATE_ONLY.sql","utf8"));
  assertPdfWorkerClosed(exec);
+ assert.equal(exec("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='"+pdfWorkerTable+"'::regclass AND contype='p'"),"PRIMARY KEY (case_id, document_revision)");
+ assert.equal(exec("SELECT count(*) FROM pg_trigger WHERE tgrelid='"+pdfWorkerTable+"'::regclass AND tgname IN ('r25_pdf_reservation_immutable','r25_pdf_reservation_no_truncate','r25_pdf_reservation_revision_guard') AND NOT tgisinternal"),"3");
  assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+pdfWorkerTable+"'::regclass"),"t");
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+pdfWorkerTable+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+pdfWorkerTable+"','SELECT,INSERT,UPDATE,REFERENCES')"),"0");
 }
@@ -49,6 +52,10 @@ export function testPdfWorker({exec,claims,q,lit,session,school,cid,rendered,con
  run(call("reserve",{bytes:1048577}),/R25_PDF_WORKER_INVALID/);
  const reserve=call("reserve"),inspect=call("inspect"),register=call("register"),sign=call("visa");
  const first=JSON.parse(run(reserve+reserve));assert.equal(first.reserved,true);assert.equal(first.path,path);assert.equal(first.sha256,sha);
+ assert.equal(exec(setup+service+reserve+" RESET ROLE; SELECT document_revision FROM "+pdfWorkerTable+" WHERE case_id="+cid+"; ROLLBACK;"),"1");
+ // An otherwise identical R1 reservation cannot be relabelled as R2.
+ const mismatch="INSERT INTO "+pdfWorkerTable+"(case_id,document_revision,school_id,scope_id,snapshot_id,case_version,actor_id,source_digest,pdf_sha256,bytes) SELECT case_id,2,school_id,scope_id,snapshot_id,case_version,actor_id,source_digest,pdf_sha256,bytes FROM "+pdfWorkerTable+" WHERE case_id="+cid+";";
+ exec(setup+service+reserve+" RESET ROLE; "+claims(7)+mismatch+" ROLLBACK;",/R25_PDF_RESERVATION_REVISION/);
  run(reserve+call("reserve",{sha:lit("a".repeat(64))}),/R25_PDF_RESERVATION_CHANGED/);
  run(reserve+call("reserve",{bytes:bytes+1}),/R25_PDF_RESERVATION_CHANGED/);
  run(reserve+sign,/R25_PDF_MANIFEST_REQUIRED/);
