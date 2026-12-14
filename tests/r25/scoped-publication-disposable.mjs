@@ -8,6 +8,7 @@ import {testOperatorCommand} from "./operator-command-disposable.mjs";
 import {renderQaBulletin} from "./professional-pdf-qa.mjs";
 import {installPdfWorker,testPdfWorker} from "./pdf-worker-disposable.mjs";
 import {testCircuitAdmin} from "./admin-lifecycle-disposable.mjs";
+import {reopenProbe} from "./post-approval-reopen-disposable.mjs";
 export function testPublication({exec,owner,asRole,claims,q,lit,session,school,cid,registered,approver,teacher,ready,mode,cfg,verify,fn,cut,mig}){
  const read=p=>readFileSync(p,"utf8"),n="schoolnet_private.",a=n+"school_bulletin_v2_pdf_artifacts",v=n+"school_bulletin_v2_pilot_visas",b=n+"school_bulletin_publication_bindings",e=n+"school_bulletin_publication_final_events",w=n+"school_bulletin_publication_windows",p=n+"school_bulletin_publication_pending_events",rr=n+"school_bulletin_publication_receipts",z=n+"school_bulletin_r25_scope_closures";
  const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");
@@ -32,7 +33,10 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  for(const t of [a,v,b,e,w,p,rr,z]){assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+t+"'::regclass;"),"t");assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES');"),"0");}
  installPdfWorker(exec);
  exec(read("supabase/proposals/r25f2c2c3a_revision_publication_kernel_CANDIDATE_ONLY.sql"));
+ exec(read("supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql"));
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_function_privilege(r,'schoolnet_private.r25_revision_publication_scope(uuid,uuid)','EXECUTE')"),"0");
+ const reopen=reopenProbe({exec,claims,q,lit,school,cid,registered,ready,revision,configurationId,mode});
+ reopen.unbound();
  const rendered=renderQaBulletin({exec,owner,cid,ready,mode,verify,revision}),byteLength=rendered.bytes.length;
  const content="decode('"+rendered.bytes.toString("hex")+"','hex')",wrong="decode('"+rendered.wrong.toString("hex")+"','hex')";
  const sha=exec("SELECT encode(sha256("+content+"),'hex')");assert.equal(sha,rendered.sha256);
@@ -95,6 +99,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
   const oldDigest=exec("SELECT source_digest FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)+" AND document_revision=1");
   assert.notEqual(oldDigest,ready.digest);exec(owner(authz,op("authorize",null,50,oldDigest)),/R25_EVIDENCE_DENIED/);
  }
+ reopen.pending(bid);
  const family=familyBefore({exec,owner,asRole,claims,q,lit,session,school,cid,registered,bid,mode,content,wrong,sha,fp,revision});
  const operator=testOperatorCommand({exec,owner,asRole,claims,q,lit,school,cid,bid,mode,sha,content,wrong,revision});
  const authorized=JSON.parse(exec(owner(authz,op("authorize",null,50,sha))));
@@ -118,6 +123,7 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  assert.equal(exec("SELECT count(*) FROM "+e),"0");
  const published=JSON.parse(exec(owner(7,finalize())));assert.equal(published.action,"published");assert.equal(published.familyAccessEnabled,false);
  const familyAfter=familyPublished(family,published);
+ reopen.published(bid,published.eventId);
  exec(owner(7,finalize()),/R25_RECEIPT_DENIED|R25_FINAL_TERMINAL/);
  exec(owner(publisher,op("request",authorized.eventId,51,sha)),/R25_FINAL_TERMINAL/);
  exec(owner(8,op("abandon",requested.eventId,53,null,"QA invalid abandon")),/R25_FINAL_TERMINAL/);
@@ -132,9 +138,11 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  assert.equal(JSON.parse(exec(owner(who,withdraw))).action,"withdrawn");
  assert.equal(JSON.parse(exec(owner(who,withdraw))).replayed,true);
  familyWithdrawn(familyAfter);
+ reopen.withdrawn(bid);
  exec(owner(7,close),/R25_CONFIG_DENIED/);
  assert.equal(JSON.parse(exec(owner(8,close))).closed,true);
  assert.equal(JSON.parse(exec(owner(8,close))).replayed,true);
+ reopen.closed();
  exec(owner(7,verify),/R25_PED_SCOPE_DENIED/);
  assert.equal(JSON.parse(exec(owner(8,cfg(1,mode==="advanced"?"simplified":"advanced")))).version,2);
  assert.equal(exec("SELECT string_agg(action,',' ORDER BY created_at) FROM "+e),"published,withdrawn");
