@@ -14,11 +14,13 @@ const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
+ "supabase/proposals/r25f2c2a_revision_approval_CANDIDATE_ONLY.sql": "820c6ca03fd74cbac84bb9c8622075ecb7a61d63",
+ "supabase/proposals/r25f2c2a_revision_publication_fence_CANDIDATE_ONLY.sql": "f60f9c561616ff9e07aa8d73f093594a03b8bfbd",
  "supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql": "1dbb5e41415b09aef4d7b7d44d6e451204c5b16d",
- "tests/r25/revision-submission-disposable.mjs": "c65b8e3af8c6be8a72cafca82357ce6b7e240407",
+ "tests/r25/revision-submission-disposable.mjs": "2ba52c39284196783e88a525019a3ac1241d7af4",
  "supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql": "746bf675b5c274b91529d22b1bd59716fd5811d5",
  "src/features/official-documents/lib/r25PedagogicalModel.ts": "d3ccd05847cf44d3129bfb29dc69a41dfe3f1c09",
- "tests/r25/pedagogical-api-disposable.mjs": "a6fdbb2b48f9cc82a1201f2489a20275b0aec7b7",
+ "tests/r25/pedagogical-api-disposable.mjs": "7bf5120ab47c2c40b2f43e0fc0ddd4b5a7dd9ca3",
  "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
@@ -46,7 +48,7 @@ const pins={
  "tests/r25/operator-command-disposable.mjs": "fdd3849db9b86c18e9d975d6e57f9822fa93803a",
  "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
  "tests/r25/pedagogical-writers-disposable.mjs": "ef4c78ac3803e0287eee51b97fb74489f2390f57",
- "tests/r25/scoped-publication-disposable.mjs": "960b9088671ff6cac65001971f1c9413bf110931",
+ "tests/r25/scoped-publication-disposable.mjs": "4ff8a8e605c9e1d6d4b2f3f6c68108079293c4b8",
  "tests/r25/family-api-disposable.mjs": "0cdf7bf0bbf5a616628c221f2a83cfb47ec0eecf",
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1d21e72b531f8015af0d5cf88058a3cd9b4e217e",
  "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",

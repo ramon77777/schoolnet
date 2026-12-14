@@ -17,6 +17,13 @@ export function testPublication({exec,owner,asRole,claims,q,lit,session,school,c
  const oldNames=["s4g6c2a_publication_authorization","s4g6c2b_publication_final_check","s4g6c3a_specimen_publication","s4g6c3b_family_download","s4g6c3c_publication_api"];
  for(const name of oldNames){const old=read("supabase/proposals/"+name+"_CANDIDATE_ONLY.sql"); const tables=old.match(/^CREATE TABLE [\s\S]*?;(?=\n)/gm)??[];assert.ok(tables.length);exec(tables.join("\n"));for(const t of tables){const table=t.match(/^CREATE TABLE ([a-z0-9_.]+)/)[1];exec("ALTER TABLE "+table+" ENABLE ROW LEVEL SECURITY; REVOKE ALL ON TABLE "+table+" FROM PUBLIC,anon,authenticated,service_role;");}if(name==="s4g6c3a_specimen_publication")exec(fn(old,"schoolnet_private.s4g6c_verify_pdf_bytes"));}
  for(const name of ["r25c1_publication_binding","r25c2a_pending_publication","r25c2b1_final_publication","r25c2b2c_scoped_pdf_publication"])exec(read("supabase/proposals/"+name+"_CANDIDATE_ONLY.sql"));
+ exec(read("supabase/proposals/r25f2c2a_revision_publication_fence_CANDIDATE_ONLY.sql"));
+ assert.equal(exec("SELECT count(*) FROM pg_trigger WHERE tgname='r25_revision_binding_fence' AND NOT tgisinternal"),"1");
+ const configurationId=exec("SELECT configuration_id FROM schoolnet_private.school_bulletin_r25_pedagogical_scopes WHERE id="+lit(registered));
+ // Synthetic owner-only denial fixture; the real R2 approval is tested separately.
+ const r2Fence="BEGIN; SET CONSTRAINTS ALL IMMEDIATE; ALTER TABLE schoolnet_private.school_bulletin_v2_cases DISABLE TRIGGER r25_ped_physical_guard; UPDATE schoolnet_private.school_bulletin_v2_cases SET document_revision=2 WHERE id="+cid+"; ALTER TABLE schoolnet_private.school_bulletin_v2_cases ENABLE TRIGGER r25_ped_physical_guard; "+claims(7)+"SELECT schoolnet_private.r25_scope_for_case("+cid+","+lit(configurationId)+"); ROLLBACK;";
+ exec(r2Fence,/R25_REVISED_PUBLICATION_DISABLED/);
+ assert.equal(exec("SELECT document_revision FROM schoolnet_private.school_bulletin_v2_cases WHERE id="+cid),"1");
  assert.equal(exec("SELECT count(*) FROM pg_proc f JOIN pg_namespace s ON s.oid=f.pronamespace CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE s.nspname='schoolnet_private' AND f.proname LIKE 'r25_%' AND has_function_privilege(r,f.oid,'EXECUTE');"),"0");
  for(const t of [a,v,b,e,w,p,rr,z]){assert.equal(exec("SELECT relrowsecurity FROM pg_class WHERE oid='"+t+"'::regclass;"),"t");assert.equal(exec("SELECT count(*) FROM unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES');"),"0");}
  installPdfWorker(exec);

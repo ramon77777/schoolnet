@@ -9,6 +9,7 @@ spec.appreciation_write={sig:"uuid,uuid,uuid,uuid,text",params:["p_school","p_sc
 spec.revision_read={sig:"uuid,uuid,integer",params:["p_school","p_scope","p_revision"]};
 spec.revision_decide={sig:"uuid,uuid,uuid,integer,text,text,text,text",params:["p_school","p_scope","p_case","p_version","p_digest","p_action","p_key","p_reason"]};
 spec.revision_submit={sig:"uuid,uuid,uuid,integer,text,text,text,boolean",params:["p_school","p_scope","p_case","p_version","p_previous_digest","p_live_digest","p_key","p_ack_unknown"]};
+spec.revision_approve={sig:"uuid,uuid,uuid,integer,integer,text,text",params:["p_school","p_scope","p_case","p_revision","p_version","p_key","p_expected_digest"]};
 const funcs=Object.entries(spec).flatMap(([name,v])=>["public."+prefix+name+"("+v.sig+")",priv+name+"("+v.sig+")"]);
 const grant=funcs.map(f=>"GRANT EXECUTE ON FUNCTION "+f+" TO authenticated;").join(" "),revoke=funcs.map(f=>"REVOKE EXECUTE ON FUNCTION "+f+" FROM authenticated;").join(" ");
 function assertClosed(exec){
@@ -19,6 +20,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
  exec(readFileSync("supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql","utf8"));
  exec(readFileSync("supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql","utf8"));
+ exec(readFileSync("supabase/proposals/r25f2c2a_revision_approval_CANDIDATE_ONLY.sql","utf8"));
  assertClosed(exec);
  assert.equal(exec("SELECT count(*) FROM unnest(ARRAY["+funcs.map(f=>"'"+f+"'").join(",")+"]) f JOIN pg_proc p ON p.oid=to_regprocedure(f) JOIN pg_namespace s ON s.oid=p.pronamespace WHERE (s.nspname='public' AND p.prosecdef) OR (s.nspname='schoolnet_private' AND (NOT p.prosecdef OR NOT 'search_path=pg_catalog'=ANY(p.proconfig)))"),"0");
  const core={p_school:school.slice(1,-1),p_scope:registered},list={p_school:core.p_school,p_after:null,p_limit:50};
@@ -49,6 +51,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
  await reject(6,"read",core);
  await reject(6,"appreciation_read",{...core,p_subject:null,p_before:null});
  await reject(6,"revision_read",{...core,p_revision:null});
+ await reject(7,"revision_approve",{...core,p_case:q(99).slice(1,-1),p_revision:2,p_version:5,p_key:"qa-denied",p_expected_digest:"a".repeat(64)});
  await reject(6,"appreciation_write",{...core,p_subject:null,p_expected:null,p_body:"QA denied"});
  exec("BEGIN; GRANT USAGE ON SCHEMA schoolnet_private TO authenticated; "+grant+(qa?" NOTIFY pgrst,'reload schema';":"")+" COMMIT;");
  try{
@@ -63,6 +66,7 @@ export async function openPedagogicalRecipe({exec,claims,lit,q,school,registered
    await reject(who,"read",core);await reject(who,"list",list);
    await reject(who,"appreciation_read",{...core,p_subject:null,p_before:null});
    await reject(who,"revision_read",{...core,p_revision:null});
+   await reject(who,"revision_approve",{...core,p_case:q(99).slice(1,-1),p_revision:2,p_version:5,p_key:"qa-denied",p_expected_digest:"a".repeat(64)});
    await reject(who,"appreciation_write",{...core,p_subject:null,p_expected:null,p_body:"QA denied"});
   }
   await reject(6,"list",{...list,p_limit:51});
