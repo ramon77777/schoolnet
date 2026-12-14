@@ -206,7 +206,7 @@ export async function readR25AdminSchools(viewer:R25Viewer,signal:AbortSignal){
  const rows=parseAdminSchools(await request(token,"/rest/v1/schoolnet_schools?select=id,code,name,status&status=in.(active,suspended)&order=name.asc&limit=1000",null,signal));
  await verify(viewer,"admin",token,signal);return rows;
 }
-const adminRpc=(token:string,name:R25AdminListKind|"circuit_read"|R25AdminPlan["kind"],body:Record<string,unknown>,signal:AbortSignal)=>rpc(token,"schoolnet_bulletin_r25_admin_"+name,body,signal);
+const adminRpc=(token:string,name:R25AdminListKind|"circuit_read"|"circuit_reopen_read"|R25AdminPlan["kind"],body:Record<string,unknown>,signal:AbortSignal)=>rpc(token,"schoolnet_bulletin_r25_admin_"+name,body,signal);
 async function adminList<K extends R25AdminListKind>(token:string,kind:K,ctx:R25AdminListContext,signal:AbortSignal):Promise<R25AdminLists[K][]>{
  const rows:R25AdminLists[K][]=[];let after:string|null=null;
  // Bound the entire UI collection, not just each RPC. A truncated list
