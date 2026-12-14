@@ -59,6 +59,7 @@ export async function familyBefore(x){
 }
 export async function familyPublished(x,published){
  const {qa,exec,owner,school,lit,pg}=x;
+ assert.ok(qa.bytes instanceof Uint8Array,"First PDF reference required before family download");
  const input={caseId:x.caseId,publicationId:published.eventId};
  const body={p_case:input.caseId,p_publication:input.publicationId};
  await withAPI(x,async()=>{

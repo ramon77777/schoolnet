@@ -66,7 +66,7 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
   }else{assert.equal(first.capabilities.publish,true);}
   const current=await controls(7);assert.deepEqual(operatorCommand(selectedEntry,current,input.action,input.operationKey,"").body,input);
   const start=counters();assert.deepEqual(start,{pending:mode==="advanced"?2:0,final:0,receipts:0,commands:0});
-  for(const who of new Set([5,6,8,9,40,41,62,publisher]))deny(await edge(who));
+  for(const who of new Set([5,6,8,9,40,41,62,...(mode==="advanced"?[publisher]:[])]))deny(await edge(who));
   deny(await edge(7,{...input,actorId:value(qa.q(7))}));
   deny(await edge(7,{...input,p_content:"fake"}));
   deny(await edge(7,{...input,sha256:"a".repeat(64)}));

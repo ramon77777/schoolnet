@@ -29,9 +29,9 @@ export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path,r
   for(const who of [5,6,8,9,40,41,62])deny(await edge(who));
   deny(await edge(7,{...input,caseVersion:caseVersion+1}));deny(await edge(7,{...input,actorId:auth.sub}));deny(await edge(7,{...input,p_content:"fake"}));
   const status=await checked({...input,action:"status"});assert.deepEqual(status,{caseId:input.caseId,caseVersion,artifactId:null,visaId:null,sha256:null,bytes:null,specimenOnly:true});
-  const session=qa.session(7),prior=exec("SELECT coalesce(not_after::text,'NULL') FROM auth.sessions WHERE id="+session);
+  const session=qa.session(7),priorSessionExpiry=exec("SELECT coalesce(not_after::text,'NULL') FROM auth.sessions WHERE id="+session);
   exec("UPDATE auth.sessions SET not_after=clock_timestamp()-interval '1 minute' WHERE id="+session);
-  try{deny(await edge());}finally{exec("UPDATE auth.sessions SET not_after="+(prior==="NULL"?"NULL":lit(prior)+"::timestamptz")+" WHERE id="+session);}
+  try{deny(await edge());}finally{exec("UPDATE auth.sessions SET not_after="+(priorSessionExpiry==="NULL"?"NULL":lit(priorSessionExpiry)+"::timestamptz")+" WHERE id="+session);}
   const score=exec("SELECT score FROM public.assessment_submissions");assert.match(score,/^\d+(\.\d+)?$/);assert.notEqual(Number(score),15);
   exec("UPDATE public.assessment_submissions SET score=15;");
   try{deny(await edge());assert.deepEqual(counts(),empty);}finally{exec("UPDATE public.assessment_submissions SET score="+score+";");}
@@ -63,6 +63,8 @@ export async function prepareThroughEdge({qa,exec,lit,school,cid,rendered,path,r
   assert.equal(exec("SELECT document_revision FROM "+pdfWorkerTable+" WHERE case_id="+cid+" AND document_revision="+revision),String(revision));
   if(revision===2){deny(await edge(7,{...input,caseVersion:3}));deny(await edge(9,preview));}
   if(prior===null)qa.rememberPreparedBytes(rendered.bytes);
+  assert.ok(qa.bytes instanceof Uint8Array,"First PDF reference must remain available");
+  if(prior===null)assert.deepEqual(Buffer.from(qa.bytes),Buffer.from(rendered.bytes));
   console.log("PASS R25 REAL PDF PREPARATION EDGE: actual private upload AFTER reservation, approved render, preview exact bytes, distinct visa, exact replay, denied actors/stale source/public bucket; original file remains revision-bound");
   return {manifest,visa,fp};
  }finally{exec("BEGIN; "+revokePdfWorker+" NOTIFY pgrst,'reload schema'; COMMIT;");assertPdfWorkerClosed(exec);}
