@@ -14,7 +14,7 @@ function acl(exec,open){
  assert.equal(exec("SELECT count(*) FROM (VALUES "+gates.map(({f,role})=>"('"+f+"','"+role+"')").join(",")+") x(f,r) WHERE has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),wanted);
  assert.equal(exec("SELECT count(*) FROM (VALUES "+gates.map(({f,role})=>"('"+f+"','"+role+"')").join(",")+") x(f,wanted) CROSS JOIN unnest(ARRAY['anon','authenticated','service_role']) r WHERE r<>wanted AND has_function_privilege(r,to_regprocedure(f),'EXECUTE')"),"0");
 }
-export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha,revision=1}){
+export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha,revision=1,previous=null,publisher=41}){
  const caseVersion=3*revision;
  const params={p_school:value(school),p_case:value(cid),p_binding:bid};
  const query={p_school:params.p_school,p_after:null,p_limit:50};
@@ -22,7 +22,8 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
  const controls=async who=>{
   const r=await qa.rpc(who,pub+"operator_controls",params);assert.equal(r.status,200,"Operator controls HTTP "+r.status+" "+String(r.data?.code??""));return parseOperatorControls(r.data,selectedEntry);
  };
- const counters=()=>JSON.parse(exec("SELECT jsonb_build_object('pending',(SELECT count(*) FROM "+n+"school_bulletin_publication_pending_events),'final',(SELECT count(*) FROM "+n+"school_bulletin_publication_final_events),'receipts',(SELECT count(*) FROM "+n+"school_bulletin_publication_receipts),'commands',(SELECT count(*) FROM "+n+"school_bulletin_r25_simplified_commands))"));
+ const filter=previous===null?"":" WHERE binding_id="+lit(bid);
+ const counters=()=>JSON.parse(exec("SELECT jsonb_build_object('pending',(SELECT count(*) FROM "+n+"school_bulletin_publication_pending_events"+filter+"),'final',(SELECT count(*) FROM "+n+"school_bulletin_publication_final_events"+filter+"),'receipts',(SELECT count(*) FROM "+n+"school_bulletin_publication_receipts"+filter+"),'commands',(SELECT count(*) FROM "+n+"school_bulletin_r25_simplified_commands"+filter+"))"));
  const input={schoolId:params.p_school,caseId:params.p_case,bindingId:bid,action:mode==="simplified"?"publish":"finalize",configurationVersion:1,caseVersion,expectedEventId:null,sha256:sha,operationKey:randomUUID()};
  const edge=(who=7,body=input,options={})=>qa.callEdge(who,body,{name:"schoolnet-r25-publication-local-qa",...options});
  const proofArgs=()=>({...params,p_action:input.action,p_configuration_version:input.configurationVersion,p_case_version:input.caseVersion,p_expected:input.expectedEventId,p_sha:sha,p_key:input.operationKey});
@@ -41,10 +42,13 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
  try{
   for(let i=0;i<30;i++){
    const res=await qa.rpc(7,pub+"operator_list",query);
-   if(res.status===200){const rows=parseOperatorPage(res.data,params.p_school,null);assert.equal(rows.length,1);selectedEntry=rows[0];assert.equal(res.data[0].bindingId,bid);assert.equal(res.data[0].revision,revision);assert.equal(res.data[0].caseVersion,caseVersion);break;}
+   if(res.status===200){const rows=parseOperatorPage(res.data,params.p_school,null);assert.equal(rows.length,previous===null?1:2);selectedEntry=rows.find(x=>x.bindingId===bid);assert.ok(selectedEntry);assert.equal(selectedEntry.revision,revision);assert.equal(selectedEntry.caseVersion,caseVersion);
+    if(previous!==null){const old=rows.find(x=>x.bindingId===previous.bindingId);assert.ok(old);assert.equal(old.caseId,selectedEntry.caseId);assert.equal(old.revision,revision-1);const resOld=await qa.rpc(7,pub+"operator_controls",{...params,p_binding:old.bindingId});assert.equal(resOld.status,200);const oldControls=parseOperatorControls(resOld.data,old);assert.equal(oldControls.status,"withdrawn");assert.ok(Object.values(oldControls.capabilities).every(v=>v===false));}
+    break;}
    assert.ok(res.data?.code==="PGRST202"||res.status===404,"Unexpected API status "+res.status+" "+String(res.data?.code??""));
    assert.ok(i<29);await new Promise(r=>setTimeout(r,500));
   }
+  if(previous!==null){deny(await edge(7,{...input,bindingId:previous.bindingId,caseVersion:3*(revision-1),sha256:previous.sha256}));if(mode==="advanced")deny(await qa.rpc(41,pub+"operator_controls",params));}
   const first=await controls(7);assert.equal(first.status,"ready");assert.equal(first.mode,mode);assert.equal(first.revision,revision);assert.equal(first.caseVersion,caseVersion);
   deny(await qa.rpc(5,pub+"operator_list",query));deny(await qa.rpc("anon",pub+"operator_controls",params));deny(await qa.rpc("service",pub+"operator_controls",params));
   // A syntactically valid probe must reach the exact bundle project guard.
@@ -56,13 +60,13 @@ export async function publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,
    assert.equal(first.capabilities.publish,false);
    deny(await edge(7,{...input,action:"publish"}));
    const authorized=await transition(40,"authorize",null);assert.equal(authorized.action,"authorize");
-   assert.equal((await controls(41)).capabilities.request,true);
-   const requested=await transition(41,"request",authorized.eventId);assert.equal(requested.action,"request");input.expectedEventId=requested.eventId;
+   assert.equal((await controls(publisher)).capabilities.request,true);
+   const requested=await transition(publisher,"request",authorized.eventId);assert.equal(requested.action,"request");input.expectedEventId=requested.eventId;
    assert.equal((await controls(7)).capabilities.finalize,true);
   }else{assert.equal(first.capabilities.publish,true);}
   const current=await controls(7);assert.deepEqual(operatorCommand(selectedEntry,current,input.action,input.operationKey,"").body,input);
   const start=counters();assert.deepEqual(start,{pending:mode==="advanced"?2:0,final:0,receipts:0,commands:0});
-  for(const who of [5,6,8,9,40,41,62])deny(await edge(who));
+  for(const who of new Set([5,6,8,9,40,41,62,publisher]))deny(await edge(who));
   deny(await edge(7,{...input,actorId:value(qa.q(7))}));
   deny(await edge(7,{...input,p_content:"fake"}));
   deny(await edge(7,{...input,sha256:"a".repeat(64)}));

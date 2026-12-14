@@ -12,7 +12,7 @@ function tool(command,args){
  assert.equal(result.status,0,command+" failed: "+String(result.stderr??"").slice(0,1200));
  return result.stdout;
 }
-export function renderQaBulletin({exec,owner,cid,ready,mode,verify,revision=1}){
+export function renderQaBulletin({exec,owner,cid,ready,mode,verify,revision=1,correctedFrom=null}){
  assert.equal(process.env.CI,"true");
  assert.ok(["simplified","advanced"].includes(mode));
  const source=JSON.parse(exec(owner(7,verify)));
@@ -35,7 +35,7 @@ export function renderQaBulletin({exec,owner,cid,ready,mode,verify,revision=1}){
   [source,expected,frozen+" "],
   [{...source,projection:{...source.projection,studentId:"a1000000-0000-4000-8000-000000000099"}},expected,frozen]
  ])assert.throws(()=>renderR25ProfessionalBulletin(v,e,t),/R25_PDF_/);
- const dir=join(realpathSync(process.env.RUNNER_TEMP),"schoolnet-r25-pdf-preview",mode);
+ const dir=join(realpathSync(process.env.RUNNER_TEMP),"schoolnet-r25-pdf-preview",mode,...(correctedFrom===null?[]:["republication-R"+revision]));
  mkdirSync(dir,{recursive:true});
  const pdf=join(dir,"SCHOOLNET-Specimen-R25-R"+revision+".pdf");
  writeFileSync(pdf,rendered.bytes,{flag:"wx"});
@@ -46,7 +46,8 @@ export function renderQaBulletin({exec,owner,cid,ready,mode,verify,revision=1}){
  const text=tool("pdftotext",["-layout","-enc","UTF-8",pdf,"-"]).replace(/\s+/g," ");
  for(const fragment of ["SPÉCIMEN NON OFFICIEL","QA ELEVE FICTIF","14,00","Visa administratif : consulter SCHOOLNET","Statut de publication : voir SCHOOLNET","NON SIGNÉ","Aucune séance : données indéterminées.","QA-PV"])assert.ok(text.includes(fragment),"Missing PDF text: "+fragment);
  assert.ok(text.includes("Révision "+revision));
- if(revision===2)assert.ok(text.includes("QA nouvelle synthèse révision"));
+ if(correctedFrom!==null){assert.equal(revision,correctedFrom+1);assert.ok(text.includes("QA correction HTTP après publication R"+correctedFrom));}
+ else if(revision===2)assert.ok(text.includes("QA nouvelle synthèse révision"));
  assert.ok(!text.includes("NON PUBLIÉ"));assert.ok(!text.includes("distinct à enregistrer"));
  tool("pdftoppm",["-r","140","-png",pdf,join(dir,"page")]);
  assert.equal(readdirSync(dir).filter(n=>/^page-\d+\.png$/.test(n)).length,rendered.pages);

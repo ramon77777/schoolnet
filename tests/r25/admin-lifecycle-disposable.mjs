@@ -158,8 +158,8 @@ export async function openScopeThroughHttp(x){
  },{name:"scope_list",args:list});
 }
 export async function openCircuitThroughHttp(x){
- const {qa,exec,q,school,cid,registered,mode,revision=1}=x;
- const args={p_school:val(school),p_scope:registered,p_case:val(cid),p_case_version:3*revision,p_configuration_version:1,p_authorizer:val(q(mode==="simplified"?7:40)),p_publisher:val(q(mode==="simplified"?7:41)),p_days:7,p_reason:"QA HTTP roster and window"};
+ const {qa,exec,q,school,cid,registered,mode,revision=1,publisher=41}=x;
+ const args={p_school:val(school),p_scope:registered,p_case:val(cid),p_case_version:3*revision,p_configuration_version:1,p_authorizer:val(q(mode==="simplified"?7:40)),p_publisher:val(q(mode==="simplified"?7:publisher)),p_days:7,p_reason:"QA HTTP roster and window"};
  const read={p_school:args.p_school,p_scope:registered};
  const list={p_school:args.p_school,p_after:null,p_limit:50};
  const scope=await withAdminHttp(qa,exec,"scope",async call=>{const rows=parseAdminPage("scope_list",await call("scope_list",list),{schoolId:args.p_school},null);const selected=rows.find(s=>s.scopeId===registered);assert.ok(selected);assert.equal(adminDocumentRevision(selected),revision);assert.equal(selected.caseState,"approved");return selected;},{name:"scope_list",args:list});

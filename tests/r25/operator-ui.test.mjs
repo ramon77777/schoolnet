@@ -69,7 +69,8 @@ test("revised operator controls and commands require matching approved case vers
   assert.throws(()=>parseOperatorControls(ctl,e));
   assert.throws(()=>parseOperatorControls({...c,caseVersion:3*revision+1},e));
   assert.throws(()=>operatorCommand({...e,caseVersion:3}, {...c,caseVersion:3},"publish",id(7),""));
-  assert.throws(()=>parseOperatorPage([e,{...e,bindingId:id(99),revision:1,caseVersion:3}],e.schoolId,null));
+  assert.deepEqual(parseOperatorPage([e,{...e,bindingId:id(99),revision:1,caseVersion:3}],e.schoolId,null),[e,{...e,bindingId:id(99),revision:1,caseVersion:3}]);
+  assert.throws(()=>parseOperatorPage([e,{...e,bindingId:id(99)}],e.schoolId,null));
   const advanced={...e,mode:"advanced"},ac={...c,mode:"advanced",capabilities:caps("authorize")};
   assert.equal(operatorCommand(advanced,ac,"authorize",id(7),"").body.p_case_version,3*revision);
   const done={...c,status:"published",latestPendingId:id(8),publicationId:id(9),sha256:null,bytes:null,capabilities:caps("withdraw")};

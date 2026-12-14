@@ -14,13 +14,15 @@ const sourceDir="supabase/proposals/r25-family-edge";
 const workerDir="supabase/proposals/r25-publication-edge",workerClosed="schoolnet-r25-publication-closed",workerLocal="schoolnet-r25-publication-local-qa";
 const prepClosed="schoolnet-r25-pdf-preparation-closed",prepLocal="schoolnet-r25-pdf-preparation-local-qa";
 const pins={
+ "supabase/proposals/r25f3a_republication_pdf_fence_CANDIDATE_ONLY.sql": "7a243f7d5775e03df1407902fccd02150a6a0b6a",
+ "tests/r25/real-republication-runtime-checks.mjs": "f44252e9d2396200e6798c69541ed91b85387341",
  "supabase/proposals/r25f2c3c_reopening_api_CANDIDATE_ONLY.sql": "2e7bab45b227427cacc8ffd816230fb67af734e4",
  "tests/r25/real-reopening-runtime-checks.mjs": "51c0e0bcb9362b7db066977adb8a3f5e07ebecfc",
  "supabase/proposals/r25f2c3b_post_approval_resubmit_CANDIDATE_ONLY.sql": "71a705d3f0b18fba80b06fc296a14eaf779c1732",
  "tests/r25/post-approval-resubmit-disposable.mjs": "9fd813795cfc6094471040d9f1c9928aaba1878f",
  "supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql": "e0b434112f8dd0d0332d5b624ecb83ce8f8aed74",
  "tests/r25/post-approval-reopen-disposable.mjs": "09bb6f2316058327842c74d0eab69ba3c4ee32d8",
- "src/features/official-documents/lib/r25PublicationUiModel.ts": "34866918e9e706a3b11f6b338e00676ccdc93491",
+ "src/features/official-documents/lib/r25PublicationUiModel.ts": "4d45d4c999ef7cf149fe3ffbcbe460016727c5eb",
  "supabase/proposals/r25f2c2c3b_revision_operator_controls_CANDIDATE_ONLY.sql": "9df0c934cf97eb5063344f32c5760b4353b4b68d",
  "supabase/proposals/r25f2c2c3b_revision_operator_api_CANDIDATE_ONLY.sql": "6b104a7900ea22ec422d1d93d62c16edc4516d56",
  "supabase/proposals/r25f2c2c3b_revision_admin_circuit_CANDIDATE_ONLY.sql": "9e51660a790cf42a22a45ee6176df1edabfed4e7",
@@ -43,31 +45,31 @@ const pins={
  "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
- "tests/r25/real-family-runtime-checks.mjs": "802f97163df296fbe5101064d14ef709730a23ed",
- "tests/r25/admin-lifecycle-disposable.mjs": "48d141060d5adc7f812f7cc6179e13a2894819dc",
+ "tests/r25/real-family-runtime-checks.mjs": "40a4abb1b839b2a4284a1ff878c963b99a018562",
+ "tests/r25/admin-lifecycle-disposable.mjs": "78355da9b936e3072d29d863e2a52472b0463282",
  "supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql": "de76e12da412eb513f4a48c03a92da077f45fb31",
  "supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql": "97677da2dffc4b29a5680c4f41936a544a6e17fd",
  "supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql": "98fb3ee89432b0814a77384577355a1b349db29c",
  "supabase/proposals/r25-publication-edge/pdfPreparation.mjs": "f4fa51d98bd9d52de33dbccd16089fadf8ee1170",
  "supabase/proposals/r25-publication-edge/pdfPreparationIO.mjs": "2b2c614ed3d30e32d81f24f493feb5a686a709ed",
  "supabase/proposals/r25-publication-edge/pdfPreparationIndex.ts": "54ac430291a4a9b2a197e17380fb8acffb6bbb12",
- "tests/r25/real-pdf-preparation-checks.mjs": "78d9f38b61e92daef95f88587455a4708ff9775b",
+ "tests/r25/real-pdf-preparation-checks.mjs": "b765ef936206891ab486dd063f0f7f0f63e2b02e",
  "tests/r25/real-pdf-worker-checks.mjs": "94c868a45d53db53764df08df95748c87bf436a2",
  "tests/r25/pdf-worker-disposable.mjs": "7f565782b62e4d92a16a8b2cf704bb1a35c4d7a4",
  "supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql": "c448aeb4a39cea70c9528ff8021fd5390555e4e7",
  "tests/r25/family-access-disposable.mjs": "273746d21784263c11df2463f5ba9369bd858912",
- "tests/r25/professional-pdf-qa.mjs": "5510d581639bd59a8fe1c24260332b8d457544b6",
+ "tests/r25/professional-pdf-qa.mjs": "e1de595d53616d8dfddc33b7598712adfc8d118a",
  "supabase/proposals/r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs": "29c1179b5990af95356b2c5abb14b64215492fb7",
  "supabase/proposals/r25-publication-edge/publication.mjs": "9ed45538b4f62c423f7d2b613fb50951f601da36",
  "supabase/proposals/r25-publication-edge/publicationIO.mjs": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
  "supabase/proposals/r25-publication-edge/index.ts": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
- "tests/r25/real-publication-runtime-checks.mjs": "c0a526c50ddfdb5be85061b7b66df5c4bb50c6a8",
+ "tests/r25/real-publication-runtime-checks.mjs": "502d698136e480faf49b1883a1ad3441faca49cf",
  "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
  "tests/r25/operator-api-disposable.mjs": "a1e47a477a137ee90a47557c07b6fef465ac69c8",
  "tests/r25/operator-command-disposable.mjs": "29e1355d8842b8a69371b3fcf19663bdc3b5bf1a",
  "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
  "tests/r25/pedagogical-writers-disposable.mjs": "6236af848a47e002330a3e015b3a900675f2ff4a",
- "tests/r25/scoped-publication-disposable.mjs": "171095e8a01704604053d4eec5e3b13959a3e361",
+ "tests/r25/scoped-publication-disposable.mjs": "60275f74c16c7680a173a6932dae22d5ad9015b7",
  "tests/r25/family-api-disposable.mjs": "bdd978bfe1ce77cc25a7faff85d52c7ee0e11f73",
  "supabase/proposals/r25-family-edge/familyDownload.mjs": "1ed3976f917a08baa27b589842b9fe3098da14aa",
  "supabase/proposals/r25-family-edge/familyIO.mjs": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
@@ -162,7 +164,7 @@ export async function openLocalFixture(){
  const http=(path,opts={})=>fetch(API+path,{...opts,redirect:"error",signal:AbortSignal.timeout(30000)});
  const jsonBody=body=>({body:JSON.stringify(body),"Content-Type":"application/json"});
  const accounts=new Map();
- for(const n of [5,6,7,8,9,40,41,62]){
+ for(const n of [5,6,7,8,9,40,41,42,62]){
   const email="qa-"+randomUUID()+"@example.test",password=randomBytes(24).toString("hex");
   const admin=await http("/auth/v1/admin/users",{method:"POST",headers:{...authHeaders(env.SERVICE_ROLE_KEY,env.SERVICE_ROLE_KEY),"Content-Type":"application/json"},body:JSON.stringify({email,password,email_confirm:true})});
   assert.ok(admin.ok,"Local GoTrue account creation failed: "+admin.status);await admin.json();
@@ -202,6 +204,14 @@ export async function openLocalFixture(){
   const url=raw?direct+"/"+name:API+"/functions/v1/"+name;
   return fetch(url,{method,headers:{Origin:origin,apikey:env.ANON_KEY,...(n===null?{}:{Authorization:"Bearer "+(n==="bad"?"not-a-jwt":user(n).token)}),...(method==="POST"?{"Content-Type":"application/json"}:{})},...(method==="POST"?{body:JSON.stringify(input)}:{}),redirect:"error",signal:AbortSignal.timeout(90000)});
  };
+ // Only the isolated fixture owner may inspect the bytes of both historical
+ // objects. This helper is not bundled with the application or Edge code.
+ async function readFixturePdf(path){
+  assert.equal(process.env.CI,"true");
+  assert.match(path,/^r25\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/[a-f0-9-]+\/revision-([1-9]|[1-4][0-9]|50)-[a-f0-9]{64}-[a-f0-9]{64}\.pdf$/);
+  const res=await http("/storage/v1/object/authenticated/"+BUCKET+"/"+path,{headers:authHeaders(env.SERVICE_ROLE_KEY,env.SERVICE_ROLE_KEY)});
+  assert.equal(res.status,200);return Buffer.from(await res.arrayBuffer());
+ }
  async function assertPrivate(n,path){
   for(const route of ["authenticated","public"]){
    const res=await http("/storage/v1/object/"+route+"/"+BUCKET+"/"+path,{headers:n==="anon"?authHeaders(env.ANON_KEY):authHeaders(user(n).token)});
@@ -241,5 +251,5 @@ export async function openLocalFixture(){
  for(const n of [null,"bad"])assert.equal((await callEdge(n,probe)).status,401);
  console.log("PASS genuine GoTrue accounts, local private Storage and real Edge Runtime; exact hosted bundle fails closed");
  function rememberPreparedBytes(rendered){assert.equal(bytes,null);assert.ok(rendered instanceof Uint8Array&&rendered.length>=500&&rendered.length<=1048576);bytes=new Uint8Array(rendered);}
- return {exec,q,session,claims,user,upload,rememberPreparedBytes,rpc,callEdge,assertPrivate,duringRead,get bytes(){return bytes;}};
+ return {exec,q,session,claims,user,upload,rememberPreparedBytes,rpc,callEdge,assertPrivate,readFixturePdf,duringRead,get bytes(){return bytes;}};
 }

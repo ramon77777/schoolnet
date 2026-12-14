@@ -120,3 +120,22 @@ export async function familyWithdrawn(x){
  deny(await qa.rpc(5,listName));
  console.log("PASS real family HTTP after withdrawal; original history remains, all four APIs closed again");
 }
+
+// Second publication: the earlier PDF remains denied throughout. Even a
+// successfully published new revision is invisible until new grants exist.
+export async function verifyRepublicationFamily(x,{oldInput,newInput,revision,sha256,bytes,path,granted}){
+ const {qa}=x;
+ await withAPI(x,async()=>{
+  for(const who of [5,9]){
+   const docs=await list(x,who),oldBody={p_case:oldInput.caseId,p_publication:oldInput.publicationId};
+   deny(await qa.rpc(who,proofName,oldBody));await pdfDenied(await qa.callEdge(who,oldInput));
+   const newBody={p_case:newInput.caseId,p_publication:newInput.publicationId};
+   if(!granted){assert.deepEqual(docs,[]);deny(await qa.rpc(who,proofName,newBody));await pdfDenied(await qa.callEdge(who,newInput));continue;}
+   assert.equal(docs.length,1);assert.equal(docs[0].caseId,newInput.caseId);assert.equal(docs[0].publicationId,newInput.publicationId);assert.equal(docs[0].revision,revision);
+   const proof=await qa.rpc(who,proofName,newBody);assert.equal(proof.status,200);parseProof(proof.data,docs[0]);assert.equal(proof.data.sha256,sha256);assert.equal(proof.data.bytes,bytes.length);assert.equal(proof.data.revision,revision);
+   const pdf=await qa.callEdge(who,newInput);assert.equal(pdf.status,200);assert.match(pdf.headers.get("content-type")??"",/^application\\/pdf/);assert.match(pdf.headers.get("cache-control")??"",/private, no-store/);assert.match(pdf.headers.get("content-disposition")??"",new RegExp("R"+revision+"\\.pdf"));assert.deepEqual(Buffer.from(await pdf.arrayBuffer()),Buffer.from(bytes));
+   await qa.assertPrivate(who,path);
+  }
+  assert.deepEqual(await list(x,62),[]);await pdfDenied(await qa.callEdge(62,newInput));
+ });
+}

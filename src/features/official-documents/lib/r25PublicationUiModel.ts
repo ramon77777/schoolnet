@@ -102,7 +102,7 @@ const entryKeys="schoolId,caseId,bindingId,mode,configurationVersion,caseVersion
 export function parseOperatorPage(v:unknown,schoolId:string,after:string|null):R25OperatorEntry[]{
  if(!isUuid(schoolId)||(after!==null&&!isUuid(after))||!Array.isArray(v)||v.length>R25_OPERATOR_PAGE_SIZE||!v.every(x=>obj(x)&&keys(x,entryKeys)&&x.schoolId===schoolId&&isUuid(x.caseId)&&isUuid(x.bindingId)&&isMode(x.mode)&&version(x.configurationVersion)&&approvedRevisionVersion(x.revision,x.caseVersion)&&x.specimenOnly===true&&[x.studentName,x.className,x.schoolYearName,x.periodName].every(s=>label(s))))throw Error("OPERATOR_INVALID");
  const rows=v as R25OperatorEntry[];
- if(rows.some((x,i)=>i>0?x.bindingId<=rows[i-1].bindingId:after!==null&&x.bindingId<=after)||new Set(rows.map(x=>x.caseId)).size!==rows.length)throw Error("OPERATOR_INVALID");
+ if(rows.some((x,i)=>i>0?x.bindingId<=rows[i-1].bindingId:after!==null&&x.bindingId<=after)||new Set(rows.map(x=>x.caseId+"|"+x.revision)).size!==rows.length)throw Error("OPERATOR_INVALID");
  return rows;
 }
 export function parseOperatorControls(v:unknown,entry:R25OperatorEntry):R25OperatorControls{

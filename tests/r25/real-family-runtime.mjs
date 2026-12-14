@@ -54,12 +54,16 @@ else if(process.argv[2]==="run"){
  assert.ok(pubStart>=0&&pubEnd>pubStart);
  helper=helper.slice(0,pubStart)+' const {authorized,requested,published}=await publishThroughEdge({qa,exec,owner,lit,school,cid,bid,mode,sha,revision});\n const close="SELECT schoolnet_private.r25_close_ped_scope("+school+","+lit(registered)+",\'QA terminal closure\')";\n'+helper.slice(pubEnd);
  helper=once(helper,' exec(owner(7,finalize()),/R25_RECEIPT_DENIED|R25_FINAL_TERMINAL/);\n','');
- helper=once(helper,'import {reopenProbe} from "./post-approval-reopen-disposable.mjs";','import {reopenProbe} from "./post-approval-reopen-disposable.mjs";\nimport {testReopeningHttp,verifyClosedReopeningHttp,testResubmissionHttp} from "./real-reopening-runtime-checks.mjs";');
+ helper=once(helper,'import {reopenProbe} from "./post-approval-reopen-disposable.mjs";','import {reopenProbe} from "./post-approval-reopen-disposable.mjs";\nimport {testReopeningHttp,verifyClosedReopeningHttp,testResubmissionHttp} from "./real-reopening-runtime-checks.mjs";\nimport {testRepublicationHttp} from "./real-republication-runtime-checks.mjs";');
  helper=once(helper," reopen.withdrawn(bid);"," const opening=await testReopeningHttp({qa,exec,school,cid,registered,ready,revision,bid});");
- helper=once(helper," testPostApprovalResubmit({exec,owner,claims,q,lit,school,cid,registered,ready,revision,bid,published,mode});"," testPostApprovalResubmit({exec,owner,claims,q,lit,school,cid,registered,ready,revision,bid,published,mode});\n await testResubmissionHttp({qa,exec,school,cid,registered,revision,bid,opening});");
+ helper=once(helper," testPostApprovalResubmit({exec,owner,claims,q,lit,school,cid,registered,ready,revision,bid,published,mode});"," testPostApprovalResubmit({exec,owner,claims,q,lit,school,cid,registered,ready,revision,bid,published,mode});\n await testResubmissionHttp({qa,exec,school,cid,registered,revision,bid,opening});\n await testRepublicationHttp({qa,exec,owner,lit,q,school,cid,registered,mode,revision,bid,oldPath:path,oldPdf:rendered,oldManifest:manifest,oldVisa:visa,oldFamily:familyAfter,verify});");
  helper=once(helper," reopen.closed();"," await verifyClosedReopeningHttp({qa,exec,school,registered,opening});");
  helper=once(helper,'AND document_revision=1"),historical);assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)),"2");','AND document_revision=1"),historical);assert.equal(exec("SELECT count(*) FROM schoolnet_private.school_bulletin_v2_snapshots WHERE r25_scope_id="+lit(registered)),"3");');
+ helper=once(helper,'FROM "+e),"published,withdrawn");','FROM "+e),"published,withdrawn,published,withdrawn");');
+ helper=once(helper,'FROM "+rr),"1");','FROM "+rr),"2");');
+ helper=once(helper,'FROM "+b),"1");','FROM "+b),"2");');
  pinned("supabase/proposals/r25f2c3c_reopening_api_CANDIDATE_ONLY.sql");pinned("tests/r25/real-reopening-runtime-checks.mjs");
+ pinned("supabase/proposals/r25f3a_republication_pdf_fence_CANDIDATE_ONLY.sql");pinned("tests/r25/real-republication-runtime-checks.mjs");
  const root=dirname(fileURLToPath(import.meta.url)),r=join(root,".r25-real-writers-generated.mjs"),h=join(root,".r25-real-publication-generated.mjs");
  const written=[];
  try{
