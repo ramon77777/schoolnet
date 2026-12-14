@@ -1,0 +1,9 @@
+# SCHOOLNET V8 — F.3-B — Recette navigateur Super Admin
+
+Base qualifiée F.3-A : ed20ce0f, exécution 49330285470, 13/13. Les quatre journaux réels HTTP confirment R1→R2 et R2→R3, dans les deux modes, avec nouveaux octets privés, droits familiaux distincts, retrait, conservation de 14 ensembles historiques et de l'objet précédent.
+
+F.3-B ajoute un laboratoire de développement strictement loopback reprenant la méthode S4G6C : pages React réelles et modèles/parsers/commandes réels, compte et transport fictifs via alias Vite exclusivement dans tests/r25-visual. La route Gate est exercée avec une garde synthétique : ce n'est pas un test de l'authentification hébergée ni du client RPC réel. Les contrats réels de sécurité et d'accès sont couverts par les recettes F.3-A et précédentes. Le verrou de livraison reste false, aucun changement des fichiers src, SQL, dépendances de l'application, routes ou configuration de déploiement.
+
+Scénarios : ouverture du périmètre et politique, annulation avant confirmation, motif minimum, durée bornée, filtrage et isolation établissement, circuit simplifié, choix distinct des acteurs avancés R2, accès familiaux nominaux, révocation, abandon et clôture explicites, supervision réouverture sans droit pédagogique, établissement suspendu et retrait d'urgence, décision devenue obsolète sans nouvelle écriture, configuration initiale et refus de changement avec périmètre actif, acteur non autorisé, affichage desktop/mobile, zéro requête externe et zéro stockage persistant. Les transitions d'autres rôles sont préchargées ou simulées par le laboratoire (pas une publication réalisée par le Super Admin). Captures fictives uniquement. Workflow dédié sans secrets ni déploiement, navigateur Playwright épinglé, aucune dépendance ajoutée au dépôt. Qualification et inspection des captures restent à réaliser.
+
+Prochain jalon après validation F.3-B : F.3-C administration scolaire. Aucune activation ni fusion en production.
