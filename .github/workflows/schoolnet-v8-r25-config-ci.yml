@@ -227,6 +227,10 @@ jobs:
           pdfinfo -v
           command -v pdftoppm
           command -v pdftotext
+      - name: Syntax-check R25 test modules before starting the local stack
+        run: |
+          set -euo pipefail
+          find tests/r25 -maxdepth 1 -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
       - name: Stage pinned bundles in an isolated local project
         run: node tests/r25/real-family-runtime.mjs stage
       - name: Start dedicated local Supabase stack (Auth, PostgREST, Storage, Edge)

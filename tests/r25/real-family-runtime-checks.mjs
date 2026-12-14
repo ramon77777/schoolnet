@@ -133,7 +133,7 @@ export async function verifyRepublicationFamily(x,{oldInput,newInput,revision,sh
    if(!granted){assert.deepEqual(docs,[]);deny(await qa.rpc(who,proofName,newBody));await pdfDenied(await qa.callEdge(who,newInput));continue;}
    assert.equal(docs.length,1);assert.equal(docs[0].caseId,newInput.caseId);assert.equal(docs[0].publicationId,newInput.publicationId);assert.equal(docs[0].revision,revision);
    const proof=await qa.rpc(who,proofName,newBody);assert.equal(proof.status,200);parseProof(proof.data,docs[0]);assert.equal(proof.data.sha256,sha256);assert.equal(proof.data.bytes,bytes.length);assert.equal(proof.data.revision,revision);
-   const pdf=await qa.callEdge(who,newInput);assert.equal(pdf.status,200);assert.match(pdf.headers.get("content-type")??"",/^application\\/pdf/);assert.match(pdf.headers.get("cache-control")??"",/private, no-store/);assert.match(pdf.headers.get("content-disposition")??"",new RegExp("R"+revision+"\\.pdf"));assert.deepEqual(Buffer.from(await pdf.arrayBuffer()),Buffer.from(bytes));
+   const pdf=await qa.callEdge(who,newInput);assert.equal(pdf.status,200);assert.match(pdf.headers.get("content-type")??"",/^application\/pdf/);assert.match(pdf.headers.get("cache-control")??"",/private, no-store/);assert.match(pdf.headers.get("content-disposition")??"",new RegExp("R"+revision+"\\.pdf"));assert.deepEqual(Buffer.from(await pdf.arrayBuffer()),Buffer.from(bytes));
    await qa.assertPrivate(who,path);
   }
   assert.deepEqual(await list(x,62),[]);await pdfDenied(await qa.callEdge(62,newInput));

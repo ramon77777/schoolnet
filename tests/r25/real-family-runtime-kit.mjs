@@ -45,7 +45,7 @@ const pins={
  "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
  "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
  "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql": "8d1c825628748fce58358597590e0c41dd274c64",
- "tests/r25/real-family-runtime-checks.mjs": "40a4abb1b839b2a4284a1ff878c963b99a018562",
+ "tests/r25/real-family-runtime-checks.mjs": "469cc56193351dc8f58b35fd51afae94787929c3",
  "tests/r25/admin-lifecycle-disposable.mjs": "78355da9b936e3072d29d863e2a52472b0463282",
  "supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql": "de76e12da412eb513f4a48c03a92da077f45fb31",
  "supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql": "97677da2dffc4b29a5680c4f41936a544a6e17fd",
