@@ -1,0 +1,15 @@
+{
+  "format": "SCHOOLNET_R25_G5_ATOMIC_RELEASE_V1",
+  "mode": "DORMANT_HOSTED_CANDIDATE",
+  "projectRef": "anttmbhaphkhmkoqsofd",
+  "sourceCount": 36,
+  "qualifiedG4Sha256": "b475b14f47a6e9ace1da89285294e630b4c7a8e5baaeb2b968db4270e2c0d665",
+  "catalogSha256": "5145ad8a8cc7841f2b59bcbb6e51ce414fa90078d6760bbc038db6156eca0478",
+  "sqlSha256": "71c1d98098bb2c99109a8c7c51b943edafe4b87a86e5386ac1e9c5a4190b59fc",
+  "bytes": 641897,
+  "notBeforeUtc": "2026-12-15 15:15:00+00",
+  "outerStatementCount": 1,
+  "internalCommit": false,
+  "activationIncluded": false,
+  "productionExecuted": false
+}
