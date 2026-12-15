@@ -83,7 +83,20 @@ export async function exercise(ctx){
  assert.equal(guardNames.length,25);sameKeys(d.checks.changed.map(key),guardNames);
  assert.ok(d.checks.changed.every(c=>c.type==="c"&&c.validated&&!c.deferrable&&!c.deferred&&c.definition.startsWith("CHECK ")));
  console.log("R25_RECOVERY_DELTA "+JSON.stringify(Object.fromEntries(Object.entries(d).map(([kind,x])=>[kind,{added:x.added.map(y=>({relation:y.rel,name:y.name,type:y.type??null,definition:kind==="checks"?y.definition:undefined})),changed:x.changed.map(y=>({relation:y.rel,name:y.name,type:y.type??null}))}]))));
- assert.equal(d.checks.added.length,12,JSON.stringify(d.checks.added));
+ // PostgreSQL records CREATE CONSTRAINT TRIGGER in pg_constraint (contype=t)
+ // as well as pg_trigger. The single known deferred trigger must be dropped once.
+ assert.equal(d.checks.added.length,13,JSON.stringify(d.checks.added));
+ const constraintTriggers=d.checks.added.filter(c=>c.type==="t");
+ assert.equal(constraintTriggers.length,1);
+ const ct=constraintTriggers[0];
+ assert.equal(ct.rel,"schoolnet_private.school_bulletin_v2_cases");
+ assert.equal(ct.name,"r25_revision_transition_complete");
+ assert.equal(ct.deferrable,true);assert.equal(ct.deferred,true);
+ assert.ok(d.trigs.added.some(t=>key(t)===key(ct)&&t.definition.startsWith("CREATE CONSTRAINT TRIGGER ")));
+ const addedTableConstraints=d.checks.added.filter(c=>c.type!=="t");
+ assert.equal(addedTableConstraints.length,12);
+ sameKeys(addedTableConstraints.filter(c=>c.type==="f").map(c=>c.rel),d.cols.added.map(c=>c.rel));
+
  assert.equal(d.checks.added.filter(c=>c.type==="f"&&c.definition.startsWith("FOREIGN KEY (r25_scope_id)")).length,10);
  sameKeys(d.checks.added.filter(c=>c.type==="c").map(c=>c.name),["r25_case_no_legacy_authorizer","r25_policy_required_fields"]);
  assert.equal(d.trigs.added.length,18);assert.ok(d.trigs.added.every(t=>t.name.startsWith("r25_")));
@@ -96,7 +109,7 @@ export async function exercise(ctx){
  assert.ok(dormant.startsWith("DO $g4_postflight$"));assert.doesNotMatch(dormant,/^COMMIT;$/m);
  const markers=d.cols.added.map(c=>"IF EXISTS(SELECT 1 FROM "+qual(c.rel)+" WHERE "+ident(c.name)+" IS NOT NULL) THEN RAISE EXCEPTION 'R25_RECOVERY_ACTIVITY'; END IF;").join("\n");
  const triggers=[...d.trigs.added,...newTriggers].map(t=>"DROP TRIGGER "+ident(t.name)+" ON "+qual(t.rel)+" RESTRICT;").join("\n");
- const dropChecks=[...d.checks.added,...d.checks.changed].map(c=>"ALTER TABLE "+qual(c.rel)+" DROP CONSTRAINT "+ident(c.name)+" RESTRICT;").join("\n");
+ const dropChecks=[...addedTableConstraints,...d.checks.changed].map(c=>"ALTER TABLE "+qual(c.rel)+" DROP CONSTRAINT "+ident(c.name)+" RESTRICT;").join("\n");
  const dropIndexes=d.idx.added.map(i=>"DROP INDEX "+ident(i.rel.split(".")[0])+"."+ident(i.name)+" RESTRICT;").join("\n");
  const dropCols=d.cols.added.map(c=>"ALTER TABLE "+qual(c.rel)+" DROP COLUMN "+ident(c.name)+" RESTRICT;").join("\n");
  const restoreChecks=d.checks.changed.map(c=>"ALTER TABLE "+qual(c.rel)+" ADD CONSTRAINT "+ident(c.name)+" "+c.definition+";").join("\n");
@@ -140,6 +153,6 @@ export async function exercise(ctx){
  for(const who of ["anon",5,9])await qa.assertPrivate(who,"qa-legacy/fixture.pdf");
  exec("NOTIFY pgrst, 'reload schema';");
  for(let i=0;i<30;i++){const r=await qa.rpc(6,"get_my_role",{});if(r.status===200){assert.equal(r.data,"teacher");break;}assert.ok(i<29,"Legacy RPC failed");await new Promise(r=>setTimeout(r,500));}
- console.log("R25_POSTCOMMIT_RECOVERY_PASS: 25 restored CHECKs, 10 null markers, 12 added constraints, 18 legacy triggers, 7 legacy indexes, 13 empty new tables, 160 new functions; original catalog and historical rows + private PDF bytes preserved");
+ console.log("R25_POSTCOMMIT_RECOVERY_PASS: 25 restored CHECKs, 10 null markers, 12 added table constraints + 1 constraint-trigger catalog entry, 18 legacy triggers, 7 legacy indexes, 13 empty new tables, 160 new functions; original catalog and historical rows + private PDF bytes preserved");
  console.log("R25_POSTCOMMIT_DENIAL_PASS: missing marker, schema drift, ACL activation, nonempty R25, injected inverse failure (5/5); no hosted SQL");
 }
