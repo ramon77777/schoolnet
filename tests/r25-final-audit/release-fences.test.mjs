@@ -8,7 +8,10 @@ const main="5da98dd5c139f9bf31a7facd2e89b11705b0db65",branch="feature/schoolnet-
 const read=p=>readFileSync(p,"utf8");
 test("candidate remains dormant, no browser override or preview origin",()=>{
  assert.equal(SCHOOLNET_R25_RELEASED,false);
- assert.doesNotMatch(read("src/features/official-documents/lib/r25PublicationRelease.ts"),/import\.meta|window|localStorage|sessionStorage|URLSearchParams/);
+ // Ignore whole-line explanatory comments, but require the complete
+ // executable source to remain a single, literal false declaration.
+ const executable=read("src/features/official-documents/lib/r25PublicationRelease.ts").split(/\r?\n/).filter(line=>!line.trimStart().startsWith("//")).join("\n").trim();
+ assert.equal(executable,"export const SCHOOLNET_R25_RELEASED: boolean = false;");
  for(const origin of ["http://127.0.0.1:5180","https://schoolnet-snowy.vercel.app","https://schoolnet-preview.vercel.app"])
   assert.equal(r25UiEnabled({released:SCHOOLNET_R25_RELEASED,prod:true,dev:false,origin,url:"https://anttmbhaphkhmkoqsofd.supabase.co"}),false);
  const vercel=JSON.parse(read("vercel.json"));assert.equal(vercel.git.deploymentEnabled[branch],false);
