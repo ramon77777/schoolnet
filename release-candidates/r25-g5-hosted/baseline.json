@@ -1,0 +1,43 @@
+{
+  "format": "SCHOOLNET_R25_G51_HOSTED_REVIEW_V1",
+  "status": "PREPARATION_ONLY_NO_HOSTED_EXECUTION",
+  "projectRef": "anttmbhaphkhmkoqsofd",
+  "main": "5da98dd5c139f9bf31a7facd2e89b11705b0db65",
+  "sourceCommit": "119a2e64f46fd681a0ee55d16a2461b9aef8e7e1",
+  "g4InstallSha256": "b475b14f47a6e9ace1da89285294e630b4c7a8e5baaeb2b968db4270e2c0d665",
+  "snapshotQueryBlob": "61732ec5cdd8d3672e5307cea9548019f0fc3cc1",
+  "observedDate": "2026-12-15",
+  "catalog": {
+    "role": "postgres",
+    "entries": 3499,
+    "database": "postgres",
+    "routines": 424,
+    "relations": 125,
+    "version_num": "170006",
+    "pdf_bucket_ok": true,
+    "private_usage": {
+      "anon": false,
+      "service_role": false,
+      "authenticated": true
+    },
+    "catalog_sha256": "5145ad8a8cc7841f2b59bcbb6e51ce414fa90078d6760bbc038db6156eca0478",
+    "r25_routine_collisions": 0,
+    "r25_relation_collisions": 0
+  },
+  "guardChecks": {
+    "sourcePinsMatched": 85,
+    "legacyCheckConstraintsMatched": 25,
+    "legacyCheckConstraintsExpected": 25
+  },
+  "migrationHistory": {
+    "hosted": 82,
+    "git": 74,
+    "common": 72,
+    "hostedOnly": 10,
+    "gitOnly": 2
+  },
+  "dataApiExposedSchemas": "UNCONFIRMED",
+  "recoveryAfterCommit": "NOT_VALIDATED_G3_DEFERRED",
+  "hostedExecutionAuthorized": false,
+  "commitAuthorized": false
+}
