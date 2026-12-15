@@ -82,7 +82,8 @@ export async function exercise(ctx){
  }
  assert.equal(guardNames.length,25);sameKeys(d.checks.changed.map(key),guardNames);
  assert.ok(d.checks.changed.every(c=>c.type==="c"&&c.validated&&!c.deferrable&&!c.deferred&&c.definition.startsWith("CHECK ")));
- assert.equal(d.checks.added.length,12);
+ console.log("R25_RECOVERY_DELTA "+JSON.stringify(Object.fromEntries(Object.entries(d).map(([kind,x])=>[kind,{added:x.added.map(y=>({relation:y.rel,name:y.name,type:y.type??null,definition:kind==="checks"?y.definition:undefined})),changed:x.changed.map(y=>({relation:y.rel,name:y.name,type:y.type??null}))}]))));
+ assert.equal(d.checks.added.length,12,JSON.stringify(d.checks.added));
  assert.equal(d.checks.added.filter(c=>c.type==="f"&&c.definition.startsWith("FOREIGN KEY (r25_scope_id)")).length,10);
  sameKeys(d.checks.added.filter(c=>c.type==="c").map(c=>c.name),["r25_case_no_legacy_authorizer","r25_policy_required_fields"]);
  assert.equal(d.trigs.added.length,18);assert.ok(d.trigs.added.every(t=>t.name.startsWith("r25_")));
