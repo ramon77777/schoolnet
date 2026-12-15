@@ -47,7 +47,7 @@ try{
   let base=a.slice(0,a.indexOf('exec(read("supabase/proposals/r25b_publication_configuration_CANDIDATE_ONLY.sql"));'));
   assert.ok(base.length>5000);
   base=once(base,cut(base,"const id=process.env.SCHOOLNET_R25_PED_CONTAINER;","const school=q(1)"),
-   'import {openLocalFixture} from "./.r25-g43-kit-generated.mjs";\nconst qa=await openLocalFixture();\nconst {exec,q,session,claims}=qa;\nconst read=p=>readFileSync(p,"utf8"),mig=p=>read("supabase/migrations/"+p),lit=s=>"\\'"+String(s).replaceAll("\\'","\\'\\'")+"\\'";\n'.replaceAll("\\'","'"));
+   "import {openLocalFixture} from \"./.r25-g43-kit-generated.mjs\";\nconst qa=await openLocalFixture();\nconst {exec,q,session,claims}=qa;\nconst read=p=>readFileSync(p,\"utf8\"),mig=p=>read(\"supabase/migrations/\"+p),lit=s=>\"'\"+String(s).replaceAll(\"'\",\"''\")+\"'\";\n");
   base=once(base,cut(base,"const session=n=>","const owner="),"");
   base=once(base,cut(base,"exec(\x60CREATE ROLE anon NOLOGIN;","const schema=read("),"");
   let pdf=cut(b,' const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");',' for(const name of ["r25c1_publication_binding"');
@@ -55,7 +55,7 @@ try{
   let seed=cut(a,'exec("INSERT INTO public.schoolnet_schools','const mode=process.env.SCHOOLNET_R25_PED_MODE;');
   const fake='INSERT INTO auth.users(id,email_confirmed_at) VALUES("+q(n)+",now()); INSERT INTO auth.sessions VALUES("+session(n)+","+q(n)+",now()+interval \'1 hour\'); ';
   seed=once(seed,fake,"");
-  const family='const ff=read("tests/s4g6c3/family-download-fixtures.sql");\nexec(ff.replace("ALTER TABLE auth.users ADD COLUMN raw_app_meta_data jsonb NOT NULL DEFAULT \\'{}\\'::jsonb;\\n",""));\n'.replaceAll("\\'","'");
+  const family="const ff=read(\"tests/s4g6c3/family-download-fixtures.sql\");\nexec(ff.replace(\"ALTER TABLE auth.users ADD COLUMN raw_app_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb;\\n\",\"\"));\n";
   const checks=String.raw`
 import {buildPackage} from "../../scripts/schoolnet-v8-r25-g4-sql-package.mjs";
 import {exercise} from "../r25-g4/integrated-checks.mjs";
