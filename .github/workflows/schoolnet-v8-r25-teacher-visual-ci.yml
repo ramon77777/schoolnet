@@ -1,0 +1,50 @@
+name: SCHOOLNET V8 R2.5-F.3-D - Isolated Teacher browser recipe
+on:
+  push:
+    branches: [feature/schoolnet-v8-r25-config-20261209]
+    paths:
+      - 'tests/r25-teacher-visual/**'
+      - 'tests/r25/revision-ui-fixture.mjs'
+      - 'tests/r25/pedagogical-ui-fixture.mjs'
+      - 'src/features/official-documents/**/r25*'
+      - 'src/features/official-documents/**/R25*'
+      - 'src/index.css'
+      - '.github/workflows/schoolnet-v8-r25-teacher-visual-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  teacher-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Check syntax and install isolated pinned browser tooling
+        run: |
+          node --check tests/r25-teacher-visual/browser-teacher.mjs
+          node --check tests/r25-teacher-visual/fixtureTeacherApi.js
+          node --check tests/r25-teacher-visual/teacher-state.mjs
+          node --test tests/r25-teacher-visual/teacher-state.test.mjs
+          npm install --prefix "$RUNNER_TEMP/schoolnet-visual-tools" --no-save --no-package-lock playwright@1.56.1
+      - name: Actual React Teacher pages on synthetic transport
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SCHOOLNET_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$SCHOOLNET_CHROME_PATH"
+          node tests/r25-teacher-visual/browser-teacher.mjs
+      - name: Upload fictional screenshots only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: schoolnet-r25-teacher-visual-synthetic
+          path: ${{ runner.temp }}/schoolnet-r25-teacher-visual/*.png
+          if-no-files-found: ignore
+          retention-days: 7
