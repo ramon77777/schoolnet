@@ -32,7 +32,7 @@ try{
  const writes=async expected=>assert.deepEqual((await audit()).writes.map(w=>w.endpoint),expected);
  const actor=async key=>pick("Acteur de test").selectOption(key),scenario=async key=>pick("Scénario de recette").selectOption(key);
  const list=()=>page.getByRole("region",{name:"Dossiers pédagogiques attribués"});
- const section=name=>page.locator("section").filter({has:page.getByRole("heading",{name,exact:true})});
+ const section=name=>page.locator("section").filter({has:page.getByRole("heading",{name,level:3,exact:true})});
  // Prefer the innermost named content sections; the outer workspace does
  // not nest section headings within another <section>.
  const loaded=()=>visible(page.getByRole("heading",{name:"État du dossier",exact:true}));
@@ -80,8 +80,17 @@ try{
   const area=council();await area.getByLabel("Date du conseil *",{exact:true}).fill("2026-12-09");
   await area.getByLabel("Référence du procès-verbal *",{exact:true}).fill(ref);
   await area.getByRole("textbox",{name:"Appréciation du conseil *",exact:true}).fill("QA conseil de classe");
-  await area.getByLabel("Distinction",{exact:true}).selectOption("honor_encouragement");
+  // The real Choice wraps its select and option text in a label.
+  // Scope to the council form and its exact leading label instead of
+  // assuming the computed accessible name excludes all option text.
+  const distinction=area.locator("form label").filter({hasText:/^Distinction/}).locator("select");
+  await visible(distinction);
+  assert.equal(await distinction.count(),1);
+  assert.equal(await distinction.locator('option[value="honor_encouragement"]').count(),1);
+  await distinction.selectOption("honor_encouragement");
+  assert.equal(await distinction.inputValue(),"honor_encouragement");
   await button("Proposer le conseil de classe").click();await confirm();await councilState("Proposé");
+  assert.equal((await audit()).council.decision.distinction,"honor_encouragement");
   await noAdminActions();
  }
  async function submit(revision=false){
