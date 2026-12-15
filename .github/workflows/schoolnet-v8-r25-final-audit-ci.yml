@@ -96,6 +96,7 @@ jobs:
           test -n "$SCHOOLNET_CHROME_PATH"
           node tests/s4g6c-visual/browser-recipe.mjs
           node tests/s4e1-visual/browser.mjs
+          node tests/r25-final-audit/dependency-browser.mjs
   dependency-inventory:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -125,7 +126,7 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; const s=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/schoolnet-r25-final-audit/audit-summary.json","utf8")); console.log("R25 F3-F RELEASE GATE "+s.decision); if(s.decision!=="NO_NPM_FINDINGS") process.exit(1);'
   remediation-preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -134,8 +135,15 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Resolve compatible dependency proposals outside the checkout
-        run: node tests/r25-final-audit/preview-remediation.mjs
+      - name: Install pinned isolated browser tooling
+        run: npm install --prefix "$RUNNER_TEMP/schoolnet-visual-tools" --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+      - name: Resolve proposals and qualify exact aligned candidate outside checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SCHOOLNET_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -n "$SCHOOLNET_CHROME_PATH"
+          node tests/r25-final-audit/preview-remediation.mjs
       - name: Retain lockfiles, audits and exact version changes for review only
         if: always()
         uses: actions/upload-artifact@v4
