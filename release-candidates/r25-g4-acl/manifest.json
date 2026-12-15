@@ -1,0 +1,279 @@
+{
+  "format": "SCHOOLNET_R25_G43_ACL_PROPOSAL_V1",
+  "status": "CANDIDATE_NO_ACTIVATION_GO",
+  "sqlPackageSha256": "b475b14f47a6e9ace1da89285294e630b4c7a8e5baaeb2b968db4270e2c0d665",
+  "observedHostedBaseline": {
+    "date": "2026-12-15",
+    "postgres": "17.6",
+    "r25PublicFunctions": 0,
+    "r25PrivateFunctions": 0,
+    "privateSchemaUsage": {
+      "anon": false,
+      "authenticated": true,
+      "service_role": false
+    },
+    "serviceRoleHistoricalPrivatePrivileges": {
+      "functions": 0,
+      "relations": 0,
+      "sequences": 0
+    },
+    "dataApiExposedSchemas": "NOT_CONFIRMED_FROM_SQL_CATALOG"
+  },
+  "pairs": [
+    {
+      "public": "public.schoolnet_bulletin_publication_configuration(uuid)",
+      "private": "schoolnet_private.r25_config_get(uuid)",
+      "role": "authenticated",
+      "group": "configuration"
+    },
+    {
+      "public": "public.schoolnet_bulletin_publication_configure(uuid,integer,text,text)",
+      "private": "schoolnet_private.r25_config_set(uuid,integer,text,text)",
+      "role": "authenticated",
+      "group": "configuration"
+    },
+    {
+      "public": "public.schoolnet_bulletin_publication_config_history(uuid,integer,integer)",
+      "private": "schoolnet_private.r25_config_history(uuid,integer,integer)",
+      "role": "authenticated",
+      "group": "configuration"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_open_scope(uuid,uuid,uuid,uuid,uuid,uuid,integer,integer,text)",
+      "private": "schoolnet_private.r25_api_admin_open_scope(uuid,uuid,uuid,uuid,uuid,uuid,integer,integer,text)",
+      "role": "authenticated",
+      "group": "scope"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_scope_list(uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_admin_scope_list(uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "scope"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_context_options(uuid,integer,uuid,integer)",
+      "private": "schoolnet_private.r25_api_admin_context_options(uuid,integer,uuid,integer)",
+      "role": "authenticated",
+      "group": "scope"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_student_options(uuid,integer,uuid,uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_admin_student_options(uuid,integer,uuid,uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "scope"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_staff_options(uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_admin_staff_options(uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "scope"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_list(uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_pedagogical_list(uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_read(uuid,uuid)",
+      "private": "schoolnet_private.r25_api_pedagogical_read(uuid,uuid)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_identity_write(uuid,uuid,uuid,jsonb,text,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_identity_write(uuid,uuid,uuid,jsonb,text,text)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_subject_write(uuid,uuid,uuid,text,text,uuid)",
+      "private": "schoolnet_private.r25_api_pedagogical_subject_write(uuid,uuid,uuid,text,text,uuid)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_council_write(uuid,uuid,text,uuid,text,jsonb,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_council_write(uuid,uuid,text,uuid,text,jsonb,text)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_submit(uuid,uuid,text,text,boolean)",
+      "private": "schoolnet_private.r25_api_pedagogical_submit(uuid,uuid,text,text,boolean)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_approve(uuid,uuid,uuid,integer,text,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_approve(uuid,uuid,uuid,integer,text,text)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_appreciation_read(uuid,uuid,uuid,uuid)",
+      "private": "schoolnet_private.r25_api_pedagogical_appreciation_read(uuid,uuid,uuid,uuid)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_appreciation_write(uuid,uuid,uuid,uuid,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_appreciation_write(uuid,uuid,uuid,uuid,text)",
+      "role": "authenticated",
+      "group": "pedagogy"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_revision_read(uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_pedagogical_revision_read(uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "revision"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_revision_decide(uuid,uuid,uuid,integer,text,text,text,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_revision_decide(uuid,uuid,uuid,integer,text,text,text,text)",
+      "role": "authenticated",
+      "group": "revision"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_revision_submit(uuid,uuid,uuid,integer,text,text,text,boolean)",
+      "private": "schoolnet_private.r25_api_pedagogical_revision_submit(uuid,uuid,uuid,integer,text,text,text,boolean)",
+      "role": "authenticated",
+      "group": "revision"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_revision_approve(uuid,uuid,uuid,integer,integer,text,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_revision_approve(uuid,uuid,uuid,integer,integer,text,text)",
+      "role": "authenticated",
+      "group": "revision"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pdf_worker(uuid,uuid,integer,text,uuid,uuid,bigint,text,integer,text,bytea)",
+      "private": "schoolnet_private.r25_api_pdf_worker(uuid,uuid,integer,text,uuid,uuid,bigint,text,integer,text,bytea)",
+      "role": "service_role",
+      "group": "pdf-worker"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_approval_reopen(uuid,uuid,uuid,integer,text,uuid,uuid,uuid,uuid,text)",
+      "private": "schoolnet_private.r25_api_pedagogical_approval_reopen(uuid,uuid,uuid,integer,text,uuid,uuid,uuid,uuid,text)",
+      "role": "authenticated",
+      "group": "revision"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_pedagogical_revision_reopen_read(uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_pedagogical_revision_reopen_read(uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "revision"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_circuit_reopen_read(uuid,uuid)",
+      "private": "schoolnet_private.r25_api_admin_circuit_reopen_read(uuid,uuid)",
+      "role": "authenticated",
+      "group": "circuit"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_bind_open(uuid,uuid,uuid,integer,integer,uuid,uuid,integer,text)",
+      "private": "schoolnet_private.r25_api_admin_bind_open(uuid,uuid,uuid,integer,integer,uuid,uuid,integer,text)",
+      "role": "authenticated",
+      "group": "circuit"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_circuit_read(uuid,uuid)",
+      "private": "schoolnet_private.r25_api_admin_circuit_read(uuid,uuid)",
+      "role": "authenticated",
+      "group": "circuit"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_abandon(uuid,uuid,uuid,uuid,uuid,text)",
+      "private": "schoolnet_private.r25_api_admin_abandon(uuid,uuid,uuid,uuid,uuid,text)",
+      "role": "authenticated",
+      "group": "circuit"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_close_scope(uuid,uuid,text)",
+      "private": "schoolnet_private.r25_api_admin_close_scope(uuid,uuid,text)",
+      "role": "authenticated",
+      "group": "circuit"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_emergency_withdraw(uuid,uuid,uuid,uuid,uuid,text)",
+      "private": "schoolnet_private.r25_api_admin_emergency_withdraw(uuid,uuid,uuid,uuid,uuid,text)",
+      "role": "authenticated",
+      "group": "circuit"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_family_list()",
+      "private": "schoolnet_private.r25_family_api_list()",
+      "role": "authenticated",
+      "group": "family"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_family_download_proof(uuid,uuid)",
+      "private": "schoolnet_private.r25_family_api_proof(uuid,uuid)",
+      "role": "authenticated",
+      "group": "family"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_family_grant(uuid,uuid,uuid,text,uuid,integer,text)",
+      "private": "schoolnet_private.r25_api_admin_family_grant(uuid,uuid,uuid,text,uuid,integer,text)",
+      "role": "authenticated",
+      "group": "family-admin"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_family_revoke(uuid,uuid,text)",
+      "private": "schoolnet_private.r25_api_admin_family_revoke(uuid,uuid,text)",
+      "role": "authenticated",
+      "group": "family-admin"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_family_list(uuid,uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_admin_family_list(uuid,uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "family-admin"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_admin_recipient_options(uuid,uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_admin_recipient_options(uuid,uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "family-admin"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_operator_list(uuid,uuid,integer)",
+      "private": "schoolnet_private.r25_api_operator_list(uuid,uuid,integer)",
+      "role": "authenticated",
+      "group": "operator"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_operator_controls(uuid,uuid,uuid)",
+      "private": "schoolnet_private.r25_api_operator_controls(uuid,uuid,uuid)",
+      "role": "authenticated",
+      "group": "operator"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_operator_transition(uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,text)",
+      "private": "schoolnet_private.r25_api_operator_transition(uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,text)",
+      "role": "authenticated",
+      "group": "operator"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_operator_file_proof(uuid,uuid,uuid,text,integer,integer,uuid,text,uuid)",
+      "private": "schoolnet_private.r25_api_operator_file_proof(uuid,uuid,uuid,text,integer,integer,uuid,text,uuid)",
+      "role": "authenticated",
+      "group": "operator"
+    },
+    {
+      "public": "public.schoolnet_bulletin_r25_operator_worker_commit(uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,uuid,uuid,bigint,bytea)",
+      "private": "schoolnet_private.r25_api_operator_worker_commit(uuid,uuid,uuid,text,integer,integer,uuid,text,uuid,uuid,uuid,bigint,bytea)",
+      "role": "service_role",
+      "group": "publication-worker"
+    }
+  ],
+  "schemaPrerequisite": {
+    "schema": "schoolnet_private",
+    "authenticated": "PRESERVE_EXISTING_USAGE",
+    "service_role": "SEPARATE_GO_IF_STILL_NO_HISTORICAL_OBJECT_PRIVILEGES",
+    "anon": "KEEP_CLOSED",
+    "dataApi": "MUST_NOT_EXPOSE_PRIVATE_SCHEMA"
+  },
+  "activationAuthorized": false,
+  "grantTableAccess": false
+}
