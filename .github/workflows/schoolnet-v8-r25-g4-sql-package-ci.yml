@@ -1,0 +1,48 @@
+name: SCHOOLNET V8 R2.5 G4.1 - isolated dormant SQL package
+on:
+  push:
+    branches: [feature/schoolnet-v8-r25-config-20261209]
+    paths:
+      - 'scripts/schoolnet-v8-r25-g4-sql-package.mjs'
+      - 'tests/r25-g4/**'
+      - 'tests/r25/r25-g4-dormant-disposable.mjs'
+      - '.github/workflows/schoolnet-v8-r25-g4-sql-package-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/r25-g4/sql-package.test.mjs
+      - run: node --check tests/r25/r25-g4-dormant-disposable.mjs
+  disconnected-atomic-install:
+    needs: static-package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply candidate to fresh disconnected fixture and inject rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
+          SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/r25-g4-dormant-disposable.mjs
