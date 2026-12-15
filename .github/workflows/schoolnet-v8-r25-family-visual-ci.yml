@@ -3,6 +3,9 @@ on:
   push:
     branches: [feature/schoolnet-v8-r25-config-20261209]
     paths:
+      - 'tests/r25-final-audit/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'tests/r25-family-visual/**'
       - 'src/features/official-documents/**/r25*'
       - 'src/features/official-documents/**/R25*'

@@ -3,6 +3,9 @@ on:
   push:
     branches: [feature/schoolnet-v8-r25-config-20261209]
     paths:
+      - 'tests/r25-final-audit/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'supabase/proposals/r25b_publication_configuration_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c1_publication_binding_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/r25c2a_pending_publication_CANDIDATE_ONLY.sql'
