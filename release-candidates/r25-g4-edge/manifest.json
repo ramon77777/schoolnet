@@ -1,0 +1,118 @@
+{
+  "format": "SCHOOLNET_R25_G4_EDGE_CANDIDATE_V1",
+  "status": "CANDIDATE_ONLY_NO_HOSTED_GO",
+  "sourceCommit": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d",
+  "baseMain": "5da98dd5c139f9bf31a7facd2e89b11705b0db65",
+  "sourceManifestBlob": "62642a0eefde8d1eac5f00e808a267f88340225f",
+  "packageRoot": "release-candidates/r25-g4-edge",
+  "productionOrigin": "https://schoolnet-snowy.vercel.app",
+  "expectedProject": "https://anttmbhaphkhmkoqsofd.supabase.co",
+  "bundles": [
+    {
+      "slug": "schoolnet-r25-family-download",
+      "enabledFlag": "SCHOOLNET_R25_FAMILY_ENABLED",
+      "initialFlag": "false",
+      "verifyJwt": true,
+      "files": [
+        {
+          "sourcePath": "supabase/proposals/r25-family-edge/index.ts",
+          "sourceBlob": "f677847ee04e2eabe849b41e79a8160859709495",
+          "packagePath": "supabase/functions/schoolnet-r25-family-download/index.ts",
+          "packageBlob": "f677847ee04e2eabe849b41e79a8160859709495",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-family-edge/familyDownload.mjs",
+          "sourceBlob": "1ed3976f917a08baa27b589842b9fe3098da14aa",
+          "packagePath": "supabase/functions/schoolnet-r25-family-download/familyDownload.mjs",
+          "packageBlob": "1ed3976f917a08baa27b589842b9fe3098da14aa",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-family-edge/familyIO.mjs",
+          "sourceBlob": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
+          "packagePath": "supabase/functions/schoolnet-r25-family-download/familyIO.mjs",
+          "packageBlob": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
+          "relocation": null
+        }
+      ]
+    },
+    {
+      "slug": "schoolnet-r25-publication",
+      "enabledFlag": "SCHOOLNET_R25_PUBLICATION_ENABLED",
+      "initialFlag": "false",
+      "verifyJwt": true,
+      "files": [
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/index.ts",
+          "sourceBlob": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
+          "packagePath": "supabase/functions/schoolnet-r25-publication/index.ts",
+          "packageBlob": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/publication.mjs",
+          "sourceBlob": "9ed45538b4f62c423f7d2b613fb50951f601da36",
+          "packagePath": "supabase/functions/schoolnet-r25-publication/publication.mjs",
+          "packageBlob": "9ed45538b4f62c423f7d2b613fb50951f601da36",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/publicationIO.mjs",
+          "sourceBlob": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
+          "packagePath": "supabase/functions/schoolnet-r25-publication/publicationIO.mjs",
+          "packageBlob": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
+          "relocation": null
+        }
+      ]
+    },
+    {
+      "slug": "schoolnet-r25-pdf-preparation",
+      "enabledFlag": "SCHOOLNET_R25_PDF_PREPARATION_ENABLED",
+      "initialFlag": "false",
+      "verifyJwt": true,
+      "files": [
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/pdfPreparationIndex.ts",
+          "sourceBlob": "54ac430291a4a9b2a197e17380fb8acffb6bbb12",
+          "packagePath": "supabase/functions/schoolnet-r25-pdf-preparation/index.ts",
+          "packageBlob": "38049fe46c7ff60acc97270f162bb037ca5dba8d",
+          "relocation": {
+            "from": "../r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs",
+            "to": "./schoolnetR25ProfessionalPdf.mjs"
+          }
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/publication.mjs",
+          "sourceBlob": "9ed45538b4f62c423f7d2b613fb50951f601da36",
+          "packagePath": "supabase/functions/schoolnet-r25-pdf-preparation/publication.mjs",
+          "packageBlob": "9ed45538b4f62c423f7d2b613fb50951f601da36",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/pdfPreparation.mjs",
+          "sourceBlob": "f4fa51d98bd9d52de33dbccd16089fadf8ee1170",
+          "packagePath": "supabase/functions/schoolnet-r25-pdf-preparation/pdfPreparation.mjs",
+          "packageBlob": "f4fa51d98bd9d52de33dbccd16089fadf8ee1170",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-publication-edge/pdfPreparationIO.mjs",
+          "sourceBlob": "2b2c614ed3d30e32d81f24f493feb5a686a709ed",
+          "packagePath": "supabase/functions/schoolnet-r25-pdf-preparation/pdfPreparationIO.mjs",
+          "packageBlob": "2b2c614ed3d30e32d81f24f493feb5a686a709ed",
+          "relocation": null
+        },
+        {
+          "sourcePath": "supabase/proposals/r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs",
+          "sourceBlob": "29c1179b5990af95356b2c5abb14b64215492fb7",
+          "packagePath": "supabase/functions/schoolnet-r25-pdf-preparation/schoolnetR25ProfessionalPdf.mjs",
+          "packageBlob": "29c1179b5990af95356b2c5abb14b64215492fb7",
+          "relocation": null
+        }
+      ]
+    }
+  ],
+  "activationAuthorized": false,
+  "deployAuthorized": false
+}
