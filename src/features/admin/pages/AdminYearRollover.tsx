@@ -49,7 +49,7 @@ function resolveTargetClass(
 
 function getDecisionClassLabel(
   id: string | null,
-  classes: EnrollmentCatalog["classes"],
+  classes: Register["classes"],
 ): string {
   return classes.find((item) => item.id === id)?.name ?? "Aucune";
 }

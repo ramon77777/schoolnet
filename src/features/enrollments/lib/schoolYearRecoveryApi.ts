@@ -16,8 +16,11 @@ export async function readRolloverRegister(): Promise<Register> {
     }, { count: "exact" })
       .select("enrollment_id,student_id,school_year_id,class_id,status,student_name,enrollment_number,class_name"),
   ]);
+  // Le client générique autorise aussi une réponse scalaire pour les RPC.
+  // Le registre doit impérativement être une collection, même pour un seul élève.
+  const rows = Array.isArray(enrollments.data) ? enrollments.data : null;
   return {
     years: countedRows(years), classes: countedRows(classes),
-    levels: countedRows(levels), enrollments: countedRows(enrollments),
+    levels: countedRows(levels), enrollments: countedRows({ ...enrollments, data: rows }),
   };
 }

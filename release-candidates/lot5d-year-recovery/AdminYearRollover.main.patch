@@ -1,5 +1,5 @@
 diff --git a/src/features/admin/pages/AdminYearRollover.tsx b/src/features/admin/pages/AdminYearRollover.tsx
-index 70cee81..ec086ec 100644
+index 70cee81..a4ba79c 100644
 --- a/src/features/admin/pages/AdminYearRollover.tsx
 +++ b/src/features/admin/pages/AdminYearRollover.tsx
 @@ -2,13 +2,9 @@
@@ -28,7 +28,13 @@ index 70cee81..ec086ec 100644
  const DECISIONS: Record<RolloverDecisionType, string> = {
    pending: "En attente",
    re_enroll: "Réinscription",
-@@ -58,24 +52,53 @@ function getDecisionClassLabel(
+@@ -53,29 +47,58 @@ function resolveTargetClass(
+ 
+ function getDecisionClassLabel(
+   id: string | null,
+-  classes: EnrollmentCatalog["classes"],
++  classes: Register["classes"],
+ ): string {
    return classes.find((item) => item.id === id)?.name ?? "Aucune";
  }
  
