@@ -1,0 +1,48 @@
+name: SCHOOLNET V8 R2.5 G4.3 - integrated dormant release
+on:
+  push:
+    branches: [feature/schoolnet-v8-r25-config-20261209]
+    paths:
+      - 'tests/r25-g4/integrated-*.mjs'
+      - '.github/workflows/schoolnet-v8-r25-g4-integrated-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-dormant-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Check exact package contracts and runner syntax
+        run: |
+          node --check tests/r25-g4/integrated-runtime.mjs
+          node --check tests/r25-g4/integrated-checks.mjs
+          node --experimental-strip-types --test tests/r25-g4/sql-package.test.mjs tests/r25-g4/edge-package.test.mjs
+      - name: Stage exact packages in the previously qualified local stack configuration
+        run: node tests/r25-g4/integrated-runtime.mjs stage
+      - name: Start disposable Supabase stack (no hosted link)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,logflare,vector,supavisor,inbucket
+      - name: Install exact dormant SQL; verify actual Auth, JWT gateway, REST, Storage and preserved fixture
+        run: node tests/r25-g4/integrated-runtime.mjs run
+      - name: Stop only the dedicated disposable stack
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci/supabase/config.toml" ]; then
+            cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
+            supabase stop --no-backup || true
+          fi

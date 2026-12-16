@@ -1,0 +1,669 @@
+{
+  "schemaVersion": 1,
+  "status": "DELIVERY_DOSSIER_ONLY_NO_HOSTED_GO",
+  "date": "2026-12-15",
+  "repository": "ramon77777/schoolnet",
+  "branch": "feature/schoolnet-v8-r25-config-20261209",
+  "qualifiedCommit": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d",
+  "qualifiedTree": "9707d22033543667b2e2869bec3f7dbfcb876057",
+  "baselineMain": "5da98dd5c139f9bf31a7facd2e89b11705b0db65",
+  "qualifiedFileCount": 1218,
+  "evidence": {
+    "ciJobsSuccessful": 21,
+    "ciJobsNote": "20 executed qualification jobs plus successful not-applicable remediation-preview; six workflows on exact qualified commit",
+    "workflowRuns": [
+      {
+        "id": 49502623006,
+        "name": "SCHOOLNET V8 R2.5-B/C.1/C.2 - Publication kernel",
+        "conclusion": "success",
+        "sha": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d"
+      },
+      {
+        "id": 49502623027,
+        "name": "SCHOOLNET V8 R2.5-F.3-C - Isolated School Admin browser recipe",
+        "conclusion": "success",
+        "sha": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d"
+      },
+      {
+        "id": 49502623169,
+        "name": "SCHOOLNET V8 R2.5-F.3-D - Isolated Teacher browser recipe",
+        "conclusion": "success",
+        "sha": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d"
+      },
+      {
+        "id": 49502623017,
+        "name": "SCHOOLNET V8 R2.5-F.3-E - Isolated Family browser recipe",
+        "conclusion": "success",
+        "sha": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d"
+      },
+      {
+        "id": 49502623174,
+        "name": "SCHOOLNET V8 R2.5-F.3-F - Final regression and dependency audit",
+        "conclusion": "success",
+        "sha": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d"
+      },
+      {
+        "id": 49502623087,
+        "name": "SCHOOLNET V8 R2.5-F.3-B - Isolated Super Admin browser recipe",
+        "conclusion": "success",
+        "sha": "b9e528ad9fcf42b3d0df7d4d2c24bf20e47ad99d"
+      }
+    ],
+    "nodeTests": {
+      "historicalFrontend": 238,
+      "r25Frontend": 58,
+      "teacher": 4,
+      "family": 4
+    },
+    "npm": {
+      "all": 0,
+      "production": 0,
+      "lockSha256": "aab6fa068897bcf9b8d6938ae64d2511155c22cce6d135f7017d385c0ecf4631",
+      "manifestSha256": "e5df3a9fb275ab4919fc0bdd68216de7d3f04f9c3135b4380838d92909f505dc",
+      "auditJob": 152396668034
+    },
+    "visualArtifacts": [
+      {
+        "area": "super-admin",
+        "run": 49502623087,
+        "id": 16860687280,
+        "count": 9
+      },
+      {
+        "area": "school-admin",
+        "run": 49502623027,
+        "id": 16859783525,
+        "count": 9
+      },
+      {
+        "area": "teacher",
+        "run": 49502623169,
+        "id": 16861700513,
+        "count": 11
+      },
+      {
+        "area": "family",
+        "run": 49502623017,
+        "id": 16860014601,
+        "count": 7
+      }
+    ],
+    "auditArtifact": 16861775286
+  },
+  "releaseFences": {
+    "uiReleased": false,
+    "automaticCandidateDeployment": false,
+    "hostedSqlAuthorized": false,
+    "hostedReadOnlyAuthorized": false,
+    "hostedBackupsAuthorized": false,
+    "hostedEdgeAuthorized": false,
+    "mergeAuthorized": false,
+    "productionDeploymentAuthorized": false,
+    "activationAuthorized": false,
+    "scope": "G1 documentation only"
+  },
+  "unchangedCorePins": [
+    {
+      "path": "package.json",
+      "gitBlobSha": "f1de0c4d9e045e3bf9940b58749b1c632a4ff6da",
+      "bytes": 5922
+    },
+    {
+      "path": "package-lock.json",
+      "gitBlobSha": "bed108cc0e12576b43f50abe7315ea812cb47d99",
+      "bytes": 199969
+    },
+    {
+      "path": "src/features/official-documents/lib/r25PublicationRelease.ts",
+      "gitBlobSha": "de3dfc874e3006b785b0b1eddcfda410b7a35739",
+      "bytes": 214
+    },
+    {
+      "path": "src/features/official-documents/lib/r25PublicationUiApi.ts",
+      "gitBlobSha": "c4ab942bd15c1766c2c268ac419bff27f7621232",
+      "bytes": 29422
+    },
+    {
+      "path": "src/features/official-documents/lib/r25PublicationUiModel.ts",
+      "gitBlobSha": "4d45d4c999ef7cf149fe3ffbcbe460016727c5eb",
+      "bytes": 38907
+    },
+    {
+      "path": "src/routes/router.tsx",
+      "gitBlobSha": "69327065aa9b2ac36b8dda2262a84bb5ff515412",
+      "bytes": 23072
+    },
+    {
+      "path": "src/layouts/DashboardLayout.tsx",
+      "gitBlobSha": "7c3b8e58177d1b0aa25c84b1c5c77766b66dc4c3",
+      "bytes": 39055
+    },
+    {
+      "path": "vercel.json",
+      "gitBlobSha": "613cd1648318a3b6901b70f6d1e838d503fc16a1",
+      "bytes": 1093
+    },
+    {
+      "path": "supabase/config.toml",
+      "gitBlobSha": "c8c51c603a1420e23c248592996bc9250f30a399",
+      "bytes": 2316
+    }
+  ],
+  "sqlOrderMeaning": "Observed local CI installation trace, NOT an approved production order or executable migration plan. Legacy fixture construction and temporary ACLs excluded; reconcile header prerequisites and full hosted catalog before G4.",
+  "sqlCandidates": [
+    {
+      "ciOrder": 1,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25b_publication_configuration_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "5555d387e031b87319d8e6e2aaf40f89e064ca9c",
+      "bytes": 9331
+    },
+    {
+      "ciOrder": 2,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25c2b2a_pedagogical_source_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "9f31a11dfd3a97257335012b8976c83df5e870da",
+      "bytes": 58223
+    },
+    {
+      "ciOrder": 3,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25c2b2b_pedagogical_writers_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "7ab1300cf000a60fdadf757126145956d239660b",
+      "bytes": 62073
+    },
+    {
+      "ciOrder": 4,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f1a_scope_admin_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "98fb3ee89432b0814a77384577355a1b349db29c",
+      "bytes": 6845
+    },
+    {
+      "ciOrder": 5,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f1b1_scope_discovery_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "8d1c825628748fce58358597590e0c41dd274c64",
+      "bytes": 10941
+    },
+    {
+      "ciOrder": 6,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "dcf7c780ac58f98ece3320e787d51fe9f6ab536d",
+      "bytes": 18208
+    },
+    {
+      "ciOrder": 7,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "746bf675b5c274b91529d22b1bd59716fd5811d5",
+      "bytes": 11847
+    },
+    {
+      "ciOrder": 8,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "1dbb5e41415b09aef4d7b7d44d6e451204c5b16d",
+      "bytes": 35531
+    },
+    {
+      "ciOrder": 9,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f2c2a_revision_approval_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "820c6ca03fd74cbac84bb9c8622075ecb7a61d63",
+      "bytes": 22464
+    },
+    {
+      "ciOrder": 10,
+      "group": "Configuration et pédagogie",
+      "path": "supabase/proposals/r25f2c2b_revision_ui_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "09ac8259660d48d517191a4679cd122e5bf87418",
+      "bytes": 4640
+    },
+    {
+      "ciOrder": 11,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25c1_publication_binding_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "81dc59ebe42649595730a8549b07fb64bf4f5956",
+      "bytes": 14505
+    },
+    {
+      "ciOrder": 12,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25c2a_pending_publication_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "4ddf140e63f05d4ecca42c2e617ab71372c00407",
+      "bytes": 18265
+    },
+    {
+      "ciOrder": 13,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25c2b1_final_publication_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "c3f3f1b3a840a40717e069ded5c126a6a3f89f32",
+      "bytes": 19975
+    },
+    {
+      "ciOrder": 14,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25c2b2c_scoped_pdf_publication_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "432d25a1cab3fb817b27e50dda44b953bcb09547",
+      "bytes": 46611
+    },
+    {
+      "ciOrder": 15,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25f2c2a_revision_publication_fence_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "f60f9c561616ff9e07aa8d73f093594a03b8bfbd",
+      "bytes": 6330
+    },
+    {
+      "ciOrder": 16,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "c448aeb4a39cea70c9528ff8021fd5390555e4e7",
+      "bytes": 12194
+    },
+    {
+      "ciOrder": 17,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25f2c2c1_revision_pdf_foundations_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "e6ea44f2177c164aa0078c644e97dcb40242f15c",
+      "bytes": 13246
+    },
+    {
+      "ciOrder": 18,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25f2c2c2_revision_pdf_service_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "ed7324d985d5fa1c8888364ff77349bbc421c2e5",
+      "bytes": 23153
+    },
+    {
+      "ciOrder": 19,
+      "group": "Circuit de publication et PDF révisés",
+      "path": "supabase/proposals/r25f2c2c3a_revision_publication_kernel_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "a07a1e8656240157f4aaf5323d5da1a044958093",
+      "bytes": 21593
+    },
+    {
+      "ciOrder": 20,
+      "group": "Réouverture et republication",
+      "path": "supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "e0b434112f8dd0d0332d5b624ecb83ce8f8aed74",
+      "bytes": 17961
+    },
+    {
+      "ciOrder": 21,
+      "group": "Réouverture et republication",
+      "path": "supabase/proposals/r25f2c3b_post_approval_resubmit_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "71a705d3f0b18fba80b06fc296a14eaf779c1732",
+      "bytes": 39071
+    },
+    {
+      "ciOrder": 22,
+      "group": "Réouverture et republication",
+      "path": "supabase/proposals/r25f2c3c_reopening_api_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "2e7bab45b227427cacc8ffd816230fb67af734e4",
+      "bytes": 6671
+    },
+    {
+      "ciOrder": 23,
+      "group": "Réouverture et republication",
+      "path": "supabase/proposals/r25f3a_republication_pdf_fence_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "7a243f7d5775e03df1407902fccd02150a6a0b6a",
+      "bytes": 10651
+    },
+    {
+      "ciOrder": 24,
+      "group": "Administration du circuit",
+      "path": "supabase/proposals/r25f1a_circuit_admin_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "97677da2dffc4b29a5680c4f41936a544a6e17fd",
+      "bytes": 9180
+    },
+    {
+      "ciOrder": 25,
+      "group": "Administration du circuit",
+      "path": "supabase/proposals/r25f2c2c3b_revision_admin_circuit_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "9e51660a790cf42a22a45ee6176df1edabfed4e7",
+      "bytes": 2165
+    },
+    {
+      "ciOrder": 26,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "9ba187f980fed78ff31ea441d08c907a0758c221",
+      "bytes": 22231
+    },
+    {
+      "ciOrder": 27,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "26aae9f8bbe8081209a5f136a3408d2c7fd7d9dc",
+      "bytes": 16910
+    },
+    {
+      "ciOrder": 28,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f2c2c3a_revision_publication_controls_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "8383ae923bfb25adecde013e18902e73b4d12d0c",
+      "bytes": 11677
+    },
+    {
+      "ciOrder": 29,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f2c2c3b_revision_operator_controls_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "9df0c934cf97eb5063344f32c5760b4353b4b68d",
+      "bytes": 6235
+    },
+    {
+      "ciOrder": 30,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f2c2c3b_revision_family_access_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "91ed272abd44363a67cb6e45d84521b4a3549fad",
+      "bytes": 10482
+    },
+    {
+      "ciOrder": 31,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25c3b1_family_api_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "feecdba884d3529b8f1f65e528889201cb29e5f3",
+      "bytes": 2314
+    },
+    {
+      "ciOrder": 32,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f1a_family_admin_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "de76e12da412eb513f4a48c03a92da077f45fb31",
+      "bytes": 4849
+    },
+    {
+      "ciOrder": 33,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f1b1_family_discovery_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "27ae8de12a44fb9e7c728f5b0de1d5299a90904f",
+      "bytes": 3262
+    },
+    {
+      "ciOrder": 34,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f2c2c3b_revision_family_discovery_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "e30cdad4c0f0004db854305cfafe9aa1f38fe788",
+      "bytes": 3246
+    },
+    {
+      "ciOrder": 35,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "f51fcd2fc7ae9e8d3208c795f908e3285895f48f",
+      "bytes": 19484
+    },
+    {
+      "ciOrder": 36,
+      "group": "Familles, commandes et découverte",
+      "path": "supabase/proposals/r25f2c2c3b_revision_operator_api_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "6b104a7900ea22ec422d1d93d62c16edc4516d56",
+      "bytes": 3396
+    }
+  ],
+  "edgeBundles": [
+    {
+      "slug": "schoolnet-r25-family-download",
+      "enabledFlag": "SCHOOLNET_R25_FAMILY_ENABLED",
+      "files": [
+        {
+          "path": "supabase/proposals/r25-family-edge/index.ts",
+          "gitBlobSha": "f677847ee04e2eabe849b41e79a8160859709495",
+          "bytes": 501,
+          "packagePath": "index.ts"
+        },
+        {
+          "path": "supabase/proposals/r25-family-edge/familyDownload.mjs",
+          "gitBlobSha": "1ed3976f917a08baa27b589842b9fe3098da14aa",
+          "bytes": 6131,
+          "packagePath": "familyDownload.mjs"
+        },
+        {
+          "path": "supabase/proposals/r25-family-edge/familyIO.mjs",
+          "gitBlobSha": "fe100a41dfa543228dd5b9e535e2ec74238029ef",
+          "bytes": 1993,
+          "packagePath": "familyIO.mjs"
+        }
+      ],
+      "initialFlag": "false",
+      "verifyJwtRequired": true,
+      "status": "CANDIDATE_ONLY_NOT_DEPLOYABLE_YET"
+    },
+    {
+      "slug": "schoolnet-r25-publication",
+      "enabledFlag": "SCHOOLNET_R25_PUBLICATION_ENABLED",
+      "files": [
+        {
+          "path": "supabase/proposals/r25-publication-edge/index.ts",
+          "gitBlobSha": "4e9e64756645be5ec81282ffe7db19410ba24fb3",
+          "bytes": 444,
+          "packagePath": "index.ts"
+        },
+        {
+          "path": "supabase/proposals/r25-publication-edge/publication.mjs",
+          "gitBlobSha": "9ed45538b4f62c423f7d2b613fb50951f601da36",
+          "bytes": 8371,
+          "packagePath": "publication.mjs"
+        },
+        {
+          "path": "supabase/proposals/r25-publication-edge/publicationIO.mjs",
+          "gitBlobSha": "d8648133e33fbe663afb198d0d7f26e39c08b39a",
+          "bytes": 2977,
+          "packagePath": "publicationIO.mjs"
+        }
+      ],
+      "initialFlag": "false",
+      "verifyJwtRequired": true,
+      "status": "CANDIDATE_ONLY_NOT_DEPLOYABLE_YET"
+    },
+    {
+      "slug": "schoolnet-r25-pdf-preparation",
+      "enabledFlag": "SCHOOLNET_R25_PDF_PREPARATION_ENABLED",
+      "files": [
+        {
+          "path": "supabase/proposals/r25-publication-edge/pdfPreparationIndex.ts",
+          "gitBlobSha": "54ac430291a4a9b2a197e17380fb8acffb6bbb12",
+          "bytes": 674,
+          "packagePath": "index.ts"
+        },
+        {
+          "path": "supabase/proposals/r25-publication-edge/publication.mjs",
+          "gitBlobSha": "9ed45538b4f62c423f7d2b613fb50951f601da36",
+          "bytes": 8371,
+          "packagePath": "publication.mjs"
+        },
+        {
+          "path": "supabase/proposals/r25-publication-edge/pdfPreparation.mjs",
+          "gitBlobSha": "f4fa51d98bd9d52de33dbccd16089fadf8ee1170",
+          "bytes": 9613,
+          "packagePath": "pdfPreparation.mjs"
+        },
+        {
+          "path": "supabase/proposals/r25-publication-edge/pdfPreparationIO.mjs",
+          "gitBlobSha": "2b2c614ed3d30e32d81f24f493feb5a686a709ed",
+          "bytes": 3315,
+          "packagePath": "pdfPreparationIO.mjs"
+        },
+        {
+          "path": "supabase/proposals/r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs",
+          "gitBlobSha": "29c1179b5990af95356b2c5abb14b64215492fb7",
+          "bytes": 19924,
+          "packagePath": "schoolnetR25ProfessionalPdf.mjs"
+        }
+      ],
+      "allowedPackagingChange": {
+        "file": "index.ts",
+        "from": "../r25-professional-pdf/schoolnetR25ProfessionalPdf.mjs",
+        "to": "./schoolnetR25ProfessionalPdf.mjs",
+        "note": "Same single import-path relocation as the production-bound closed CI variant. Must generate and qualify the exact deployable bundle later."
+      },
+      "initialFlag": "false",
+      "verifyJwtRequired": true,
+      "status": "CANDIDATE_ONLY_NOT_DEPLOYABLE_YET"
+    }
+  ],
+  "legacyReferenceFilesNotForReplay": [
+    {
+      "path": "supabase/migrations/20261201121434_schoolnet_v8_s4g1_class_principal_mandate.sql",
+      "gitBlobSha": "bd7e2e1358a347bcacadec138a9deecf84ed76a2",
+      "bytes": 12994
+    },
+    {
+      "path": "supabase/migrations/20261201130823_schoolnet_v8_s4g4a_pedagogical_bulletin_drafts.sql",
+      "gitBlobSha": "513d5f26c6102005995e9e379a223eebf2e3ad39",
+      "bytes": 26114
+    },
+    {
+      "path": "supabase/migrations/20261201155247_schoolnet_v8_s4g6a_hosted_pedagogical_pilot.sql",
+      "gitBlobSha": "f53cbec8b3afd8199e08162e665684eb3b3cde2d",
+      "bytes": 50434
+    },
+    {
+      "path": "supabase/migrations/20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql",
+      "gitBlobSha": "6dfe139d9b9df2078e62ed2f7d1dda8212de95a3",
+      "bytes": 17824
+    },
+    {
+      "path": "supabase/migrations/20261204141446_schoolnet_v8_s4g6b21_hosted_ranking_preview.sql",
+      "gitBlobSha": "a8c94ad1219d54ff3da46c64d5ee7f29b1899bf1",
+      "bytes": 8325
+    },
+    {
+      "path": "supabase/migrations/20261204142814_schoolnet_v8_s4g6b22_subject_visa.sql",
+      "gitBlobSha": "9063d66cd6060012445459cd241657988c8aed5a",
+      "bytes": 21872
+    },
+    {
+      "path": "supabase/migrations/20261204143502_schoolnet_v8_s4g6b23_council_decisions.sql",
+      "gitBlobSha": "7db345bdda3af719d1e3fb68cc7dd22df54be502",
+      "bytes": 17034
+    },
+    {
+      "path": "supabase/migrations/20261204154224_schoolnet_v8_s4g6b24_identity_attendance.sql",
+      "gitBlobSha": "7aa0deb07404216c10a4909922fca28f512c21ce",
+      "bytes": 20350
+    },
+    {
+      "path": "supabase/migrations/20261207075505_schoolnet_v8_s4g6b25_professional_pdf.sql",
+      "gitBlobSha": "07038afeb8c31eaf4878fc35c8b5ffab6c54f4fe",
+      "bytes": 53653
+    },
+    {
+      "path": "supabase/migrations/20261207125821_schoolnet_v8_s4g6b26_automation.sql",
+      "gitBlobSha": "c4a9fdfdbe8bd8016677a30ef910bad91477abe5",
+      "bytes": 20131
+    },
+    {
+      "path": "supabase/proposals/s4g6c2a_publication_authorization_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "7ed1f157d48e11ddd37baf02f3c1320f904ebbec",
+      "bytes": 18290
+    },
+    {
+      "path": "supabase/proposals/s4g6c2b_publication_final_check_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "d540ad2a18259a88c91a9f7c525b479a63b52165",
+      "bytes": 18091
+    },
+    {
+      "path": "supabase/proposals/s4g6c3a_specimen_publication_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "808354243428347ae4b663a2e570f0b5b7928133",
+      "bytes": 13935
+    },
+    {
+      "path": "supabase/proposals/s4g6c3b_family_download_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "3a6391b3706b23060b3666d78a39af3db7d54de3",
+      "bytes": 10032
+    },
+    {
+      "path": "supabase/proposals/s4g6c3c_publication_api_CANDIDATE_ONLY.sql",
+      "gitBlobSha": "94ae55dec416e2592eb07f4fbddc2ebf1848d7ea",
+      "bytes": 24880
+    },
+    {
+      "path": "supabase/proposals/s4c3c3_official_curriculum_and_general_average_kernel.sql",
+      "gitBlobSha": "636560c0fd2442eab78cd7c70f28a0c40926f65d",
+      "bytes": 14698
+    },
+    {
+      "path": "supabase/proposals/s4c3c3_school_admin_official_general_averages_rpc.sql",
+      "gitBlobSha": "e52dfa97d85fb9ab25cbc4b54b241a57d5359bef",
+      "bytes": 19712
+    }
+  ],
+  "traceSourceFiles": [
+    {
+      "path": "tests/r25/real-family-runtime-kit.mjs",
+      "gitBlobSha": "002a886b8d0b38b7f3c100c6c114f4ed4194ec04",
+      "bytes": 22631
+    },
+    {
+      "path": "tests/r25/real-family-runtime.mjs",
+      "gitBlobSha": "def4025263e617dd476866ba04351d9c0c7fde96",
+      "bytes": 9660
+    },
+    {
+      "path": "tests/r25/pedagogical-writers-disposable.mjs",
+      "gitBlobSha": "6236af848a47e002330a3e015b3a900675f2ff4a",
+      "bytes": 36857
+    },
+    {
+      "path": "tests/r25/pedagogical-api-disposable.mjs",
+      "gitBlobSha": "6d4e6b140820ec27f2c9ba05ed99d121b0339e30",
+      "bytes": 7996
+    },
+    {
+      "path": "tests/r25/scoped-publication-disposable.mjs",
+      "gitBlobSha": "60275f74c16c7680a173a6932dae22d5ad9015b7",
+      "bytes": 17363
+    },
+    {
+      "path": "tests/r25/pdf-worker-disposable.mjs",
+      "gitBlobSha": "7f565782b62e4d92a16a8b2cf704bb1a35c4d7a4",
+      "bytes": 8931
+    },
+    {
+      "path": "tests/r25/admin-lifecycle-disposable.mjs",
+      "gitBlobSha": "78355da9b936e3072d29d863e2a52472b0463282",
+      "bytes": 20302
+    },
+    {
+      "path": "tests/r25/real-family-runtime-checks.mjs",
+      "gitBlobSha": "d5170349bd9f71b837991db46917ef9255f610e8",
+      "bytes": 11151
+    },
+    {
+      "path": "tests/r25/family-api-disposable.mjs",
+      "gitBlobSha": "bdd978bfe1ce77cc25a7faff85d52c7ee0e11f73",
+      "bytes": 4240
+    },
+    {
+      "path": "tests/r25/operator-command-disposable.mjs",
+      "gitBlobSha": "29e1355d8842b8a69371b3fcf19663bdc3b5bf1a",
+      "bytes": 5410
+    },
+    {
+      "path": "tests/r25/operator-api-disposable.mjs",
+      "gitBlobSha": "a1e47a477a137ee90a47557c07b6fef465ac69c8",
+      "bytes": 10130
+    },
+    {
+      "path": "tests/r25/real-republication-runtime-checks.mjs",
+      "gitBlobSha": "f44252e9d2396200e6798c69541ed91b85387341",
+      "bytes": 8462
+    },
+    {
+      "path": "tests/r25-final-audit/release-fences.test.mjs",
+      "gitBlobSha": "e0d3227a02c173299c2568e9fc1987efbcbb6eab",
+      "bytes": 2427
+    }
+  ],
+  "blockers": [
+    "fresh read-only hosted catalog/ACL/migration-history and deployment metadata comparison",
+    "verified private DB and Storage backups with relevant independent recovery exercise",
+    "reviewed dormant SQL installation package and exact final dependency order; no fixtures or temporary ACLs",
+    "production-bound Edge bundle generation and verification; exact least-privilege grant/revoke package separate",
+    "nominated bounded specimen scope and distinct owner approvals for each write/deploy/activation"
+  ]
+}

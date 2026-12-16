@@ -1,0 +1,17 @@
+# CANDIDATE ONLY. Not linked to any hosted project. No deploy authorization.
+project_id = "schoolnet-r25-edge-release-candidate"
+
+[functions.schoolnet-r25-family-download]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-r25-family-download/index.ts"
+
+[functions.schoolnet-r25-publication]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-r25-publication/index.ts"
+
+[functions.schoolnet-r25-pdf-preparation]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-r25-pdf-preparation/index.ts"

@@ -1,0 +1,40 @@
+// CI only; exact G4 fixture prefixes, no real data, no hosted connection.
+import assert from "node:assert/strict";
+import {readFileSync,writeFileSync,unlinkSync} from "node:fs";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {gitBlob,normalize} from "../../scripts/schoolnet-v8-r25-g4-sql-package.mjs";
+assert.equal(process.env.CI,"true");assert.equal(process.env.GITHUB_ACTIONS,"true");
+const pin=(p,sha)=>{const s=normalize(readFileSync(p,"utf8"));assert.equal(gitBlob(s),sha,p);return s;};
+const a=pin("tests/r25/pedagogical-writers-disposable.mjs","6236af848a47e002330a3e015b3a900675f2ff4a");
+const b=pin("tests/r25/scoped-publication-disposable.mjs","60275f74c16c7680a173a6932dae22d5ad9015b7");
+pin("tests/s4g6c3/family-download-fixtures.sql","a3c191cacadad1da96c68eda621333a503acd6c7");
+const stop=a.indexOf('exec(read("supabase/proposals/r25b_publication_configuration_CANDIDATE_ONLY.sql"));');
+const start=b.indexOf(' const pdf=mig("20261202081748_schoolnet_v8_s4g6b_hosted_private_pdf.sql");');
+const end=b.indexOf(' for(const name of ["r25c1_publication_binding"',start);
+assert.ok(stop>0&&start>0&&end>start);
+const base=a.slice(0,stop)+b.slice(start,end)+'\nexec(read("tests/s4g6c3/family-download-fixtures.sql"));\n';
+const checks=String.raw`
+import {buildReview,snapshotReadOnly,baseline} from "../../scripts/schoolnet-v8-r25-g5-hosted-review.mjs";
+exec("ALTER TABLE storage.buckets ADD COLUMN file_size_limit bigint,ADD COLUMN allowed_mime_types text[]; UPDATE storage.buckets SET file_size_limit=1048576,allowed_mime_types=ARRAY['application/pdf'];");
+const snapshot=()=>JSON.parse(exec(snapshotReadOnly));
+const before=snapshot();
+assert.deepEqual(snapshot(),before);
+assert.notEqual(before.catalog_sha256,baseline.catalog.catalog_sha256);
+const hosted=buildReview(),local=buildReview(before);
+const marker="SET schoolnet.r25_g5_review='isolated-rollback-review';\n";
+exec(marker+hosted.sql,/R25_G51_CATALOG_DRIFT/);
+exec(local.sql,/R25_G51_FIXTURE_ONLY/);
+assert.deepEqual(snapshot(),before);
+assert.equal(exec(marker+local.sql),"R25_G51_REVIEW_BODY_OK");
+assert.deepEqual(snapshot(),before);
+assert.equal(exec("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='schoolnet_private' AND p.proname LIKE 'r25_%'"),"0");
+exec("ALTER TABLE public.schoolnet_schools ADD COLUMN qa_drift text;");
+exec(marker+local.sql,/R25_G51_CATALOG_DRIFT/);
+exec("ALTER TABLE public.schoolnet_schools DROP COLUMN qa_drift;");
+assert.deepEqual(snapshot(),before);
+console.log("R25_G51_ROLLBACK_PASS: 36 exact bodies executed in isolated trial; same catalog after rollback; wrong target, missing marker and schema drift rejected; no hosted execution");
+`;
+const path=resolve("tests/r25/.r25-g51-generated.mjs");
+writeFileSync(path,base+checks+"\n",{flag:"wx"});
+try{await import(pathToFileURL(path).href);}finally{unlinkSync(path);}

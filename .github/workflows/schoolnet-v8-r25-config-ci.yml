@@ -1,0 +1,289 @@
+name: SCHOOLNET V8 R2.5-B/C.1/C.2 - Publication kernel
+on:
+  push:
+    branches: [feature/schoolnet-v8-r25-config-20261209]
+    paths:
+      - 'tests/r25-final-audit/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'supabase/proposals/r25b_publication_configuration_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c1_publication_binding_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2a_pending_publication_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2b1_final_publication_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2b2a_pedagogical_source_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2b2b_pedagogical_writers_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c2b2c_scoped_pdf_publication_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c3a_family_access_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25c3b1_family_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25-family-edge/**'
+      - 'src/features/official-documents/**/r25*'
+      - 'src/features/official-documents/**/R25*'
+      - 'src/routes/router.tsx'
+      - 'src/layouts/DashboardLayout.tsx'
+      - 'supabase/proposals/r25d2a_operator_command_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25d2b1_operator_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25-publication-edge/**'
+      - 'supabase/proposals/r25-professional-pdf/**'
+      - 'supabase/proposals/r25e2a_pdf_worker_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c1_revision_pdf_foundations_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c2_revision_pdf_service_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3a_revision_publication_kernel_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3a_revision_publication_controls_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3b_revision_operator_controls_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3b_revision_operator_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3b_revision_admin_circuit_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3b_revision_family_access_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2c3b_revision_family_discovery_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c3a_post_approval_reopen_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c3b_post_approval_resubmit_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c3c_reopening_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f3a_republication_pdf_fence_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f1a_*_admin_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f1b1_*_discovery_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2a_pedagogical_api_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2b2_appreciations_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c1_revision_submission_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2a_revision_approval_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2a_revision_publication_fence_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/r25f2c2b_revision_ui_CANDIDATE_ONLY.sql'
+      - 'tests/r25/**'
+      - 'docs/releases/SCHOOLNET_V8_R25C3B2_RUNTIME_2026-12-09.md'
+      - 'docs/releases/SCHOOLNET_V8_R25C2B2_PEDAGOGICAL_2026-12-09.md'
+      - '.github/workflows/schoolnet-v8-r25-config-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disconnected-configuration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Execute real SQL in disconnected disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
+          for i in {1..60}; do
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
+          SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/configuration-disposable.mjs
+          SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/binding-disposable.mjs
+          SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/pending-disposable.mjs
+          SCHOOLNET_R25_QA_CONTAINER="$id" node tests/r25/final-disposable.mjs
+  legacy-coexistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test old R2 lifecycle and exact constraints alongside dormant R2.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
+          for i in {1..60}; do
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
+          SCHOOLNET_R25_COMPAT_CONTAINER="$id" node tests/r25/coexistence-disposable.mjs
+  live-pedagogical-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Real pedagogical source on bounded fictional data
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
+          for i in {1..60}; do
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
+          SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-disposable.mjs
+  pedagogical-writers:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [simplified, advanced]
+        revision: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install PDF inspection and raster tools
+        run: |
+          set -euo pipefail
+          installed=0
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update -qq && sudo apt-get -o Acquire::Retries=3 install -y poppler-utils; then
+              installed=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          test "$installed" -eq 1
+          pdfinfo -v
+          command -v pdftoppm
+          command -v pdftotext
+      - name: Real scoped writers on original physical constraints
+        shell: bash
+        env:
+          SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
+          SCHOOLNET_R25_QA_REVISION: '${{ matrix.revision }}'
+          SCHOOLNET_R25_FULL_CIRCUIT: 'true'
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          # The initdb temporary server can accept Unix-socket connections
+          # before shutting down. Wait for the final server on container loopback.
+          for i in {1..60}; do
+            if docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1" >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec -e PGPASSWORD=fixture-only "$id" psql -h 127.0.0.1 -U postgres -d postgres -Atqc "SELECT 1"
+          SCHOOLNET_R25_PED_CONTAINER="$id" node tests/r25/pedagogical-writers-disposable.mjs
+      - name: Retain fictional PDF and raster previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r25-professional-sql-${{ matrix.mode }}-r${{ matrix.revision }}
+          path: ${{ runner.temp }}/schoolnet-r25-pdf-preview/
+          if-no-files-found: ignore
+          retention-days: 7
+  family-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test preparation, publication and family HTTP handlers
+        run: node --test tests/r25/family-transport.test.mjs tests/r25/publication-transport.test.mjs tests/r25/pdf-preparation-transport.test.mjs
+  real-family-runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [simplified, advanced]
+        revision: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Install PDF inspection and raster tools
+        run: |
+          set -euo pipefail
+          installed=0
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update -qq && sudo apt-get -o Acquire::Retries=3 install -y poppler-utils; then
+              installed=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          test "$installed" -eq 1
+          pdfinfo -v
+          command -v pdftoppm
+          command -v pdftotext
+      - name: Syntax-check R25 test modules before starting the local stack
+        run: |
+          set -euo pipefail
+          find tests/r25 -maxdepth 1 -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: Stage pinned bundles in an isolated local project
+        run: node tests/r25/real-family-runtime.mjs stage
+      - name: Start dedicated local Supabase stack (Auth, PostgREST, Storage, Edge)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,logflare,vector,supavisor,inbucket
+      - name: Real PDF preparation, publication and family download on scoped source
+        env:
+          SCHOOLNET_R25_PED_MODE: ${{ matrix.mode }}
+          SCHOOLNET_R25_QA_REVISION: '${{ matrix.revision }}'
+          SCHOOLNET_R25_FULL_CIRCUIT: 'true'
+        run: node tests/r25/real-family-runtime.mjs run
+      - name: Retain fictional PDF and raster previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r25-professional-http-${{ matrix.mode }}-r${{ matrix.revision }}
+          path: ${{ runner.temp }}/schoolnet-r25-pdf-preview/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop only the dedicated local test stack
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci/supabase/config.toml" ]; then
+            cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
+            supabase stop --no-backup || true
+          fi
+  r25-frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VITE_SUPABASE_URL: 'http://127.0.0.1:54321'
+      VITE_SUPABASE_ANON_KEY: 'fixture-only-no-hosted-key'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: R25 contracts and old R2 UI regression
+        run: node --experimental-strip-types --test tests/r25/ui-model.test.mjs tests/r25/operator-ui.test.mjs tests/r25/pdf-preparation-ui.test.mjs tests/r25/admin-ui.test.mjs tests/r25/pedagogical-ui.test.mjs tests/r25/appreciation-ui.test.mjs tests/r25/revision-ui.test.mjs tests/r25/reopening-ui.test.mjs scripts/test-schoolnet-v8-s4g6c4-publication-ui.mjs scripts/test-schoolnet-session-continuity.mjs
+      - name: Render candidate React view components without a live account
+        run: node tests/r25/ui-render.mjs
+      - name: Lint candidate UI and integration
+        run: npx --no-install eslint src/features/official-documents/lib/r25PublicationUiModel.ts src/features/official-documents/lib/r25PublicationUiApi.ts src/features/official-documents/lib/r25PublicationRelease.ts src/features/official-documents/components/R25PublicationViews.tsx src/features/official-documents/pages/R25PublicationConfiguration.tsx src/features/official-documents/pages/R25FamilyBulletins.tsx src/features/official-documents/pages/R25PublicationGate.tsx src/features/official-documents/pages/R25OperatorPublication.tsx src/features/official-documents/components/R25OperatorPanel.tsx src/features/official-documents/components/R25PdfPreparationPanel.tsx src/features/official-documents/lib/r25AdminPresentation.ts src/features/official-documents/components/R25AdminPublicationViews.tsx src/features/official-documents/pages/R25AdminPublication.tsx src/features/official-documents/lib/r25PedagogicalModel.ts src/features/official-documents/components/R25PedagogicalViews.tsx src/features/official-documents/components/R25AppreciationEditor.tsx src/features/official-documents/pages/R25PedagogicalWorkspace.tsx src/routes/router.tsx src/layouts/DashboardLayout.tsx
+      - run: npm run build

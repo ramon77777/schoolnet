@@ -1,0 +1,37 @@
+name: SCHOOLNET V8 R2.5 G4.2 - exact closed Edge bundles
+on:
+  push:
+    branches: [feature/schoolnet-v8-r25-config-20261209]
+    paths:
+      - 'release-candidates/r25-g4-edge/**'
+      - 'tests/r25-g4/edge-package.test.mjs'
+      - 'tests/r25-g4/edge-transport-reuse.mjs'
+      - '.github/workflows/schoolnet-v8-r25-g4-edge-package-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact-package-and-closed-entrypoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify pinned bundle bytes, config and entrypoints with synthetic environment and network blocked
+        run: node --experimental-strip-types --test tests/r25-g4/edge-package.test.mjs
+  packaged-transport-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Reuse original three transport suites against exact staged files
+        run: node tests/r25-g4/edge-transport-reuse.mjs

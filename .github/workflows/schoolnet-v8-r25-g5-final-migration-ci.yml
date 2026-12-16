@@ -1,0 +1,115 @@
+name: SCHOOLNET V8 R2.5 G5 - final atomic SQL candidate
+on:
+  push:
+    branches: [feature/schoolnet-v8-r25-config-20261209]
+    paths:
+      - 'scripts/schoolnet-v8-r25-g5-final-migration.mjs'
+      - 'tests/r25-g5/final-migration-*.mjs'
+      - '.github/workflows/schoolnet-v8-r25-g5-final-migration-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Verify source contracts and stage exact local stack
+        run: |
+          node --check scripts/schoolnet-v8-r25-g5-final-migration.mjs
+          node --check tests/r25-g5/final-migration-runtime.mjs
+          node --check tests/r25-g5/final-migration-checks.mjs
+          node --experimental-strip-types --test tests/r25-g4/sql-package.test.mjs tests/r25-g4/edge-package.test.mjs tests/r25-g5/hosted-review.test.mjs
+          node tests/r25-g5/final-migration-runtime.mjs stage
+      - name: Start dedicated disposable Supabase stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
+          supabase start --help
+          supabase start -x realtime,postgres-meta,studio,logflare,vector,supavisor,inbucket
+      - name: Qualify one-statement install and committed recovery
+        run: node tests/r25-g5/final-migration-runtime.mjs run
+      - name: Generate exact candidate file using pinned CLI naming
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/r25-final-candidate"
+          mkdir -p "$work" "$RUNNER_TEMP/r25-final-artifact"
+          cd "$work"
+          supabase --version
+          supabase init --help
+          supabase init
+          supabase migration new --help
+          supabase migration new r25_dormant_release
+          mapfile -t files < <(find supabase/migrations -maxdepth 1 -type f -name '*_r25_dormant_release.sql')
+          test "${#files[@]}" -eq 1
+          cd "$GITHUB_WORKSPACE"
+          node scripts/schoolnet-v8-r25-g5-final-migration.mjs sql > "$work/${files[0]}"
+          node scripts/schoolnet-v8-r25-g5-final-migration.mjs plan > "$RUNNER_TEMP/r25-final-artifact/manifest.json"
+          cp "$work/${files[0]}" "$RUNNER_TEMP/r25-final-artifact/r25_dormant_release.sql"
+          basename "${files[0]}" > "$RUNNER_TEMP/r25-final-artifact/cli-filename.txt"
+          sha256sum "$RUNNER_TEMP/r25-final-artifact/r25_dormant_release.sql"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r25-g5-final-candidate
+          path: ${{ runner.temp }}/r25-final-artifact/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Stop only dedicated local stack
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci/supabase/config.toml" ]; then
+            cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
+            supabase stop --no-backup || true
+          fi
+  record-qualified-bytes:
+    needs: qualify-and-package
+    if: github.ref == 'refs/heads/feature/schoolnet-v8-r25-config-20261209'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: r25-g5-final-candidate
+          path: ${{ runner.temp }}/r25-final-artifact
+      - name: Record only the qualified bytes on the existing candidate branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=feature/schoolnet-v8-r25-config-20261209
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          dest=release-candidates/r25-g5-hosted/final
+          test ! -e "$dest"
+          mkdir -p "$dest"
+          source="$RUNNER_TEMP/r25-final-artifact"
+          node scripts/schoolnet-v8-r25-g5-final-migration.mjs sql | cmp - "$source/r25_dormant_release.sql"
+          node scripts/schoolnet-v8-r25-g5-final-migration.mjs plan | cmp - "$source/manifest.json"
+          grep -Eq '^[0-9]{14}_r25_dormant_release\.sql$' "$source/cli-filename.txt"
+          cp "$source/r25_dormant_release.sql" "$source/manifest.json" "$source/cli-filename.txt" "$dest/"
+          git add -- "$dest"
+          test "$(git diff --cached --name-only | wc -l)" -eq 3
+          git diff --cached --name-only | grep -v "^$dest/" && exit 1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Record qualified exact R25 G5 dormant SQL bytes (no hosted execution)"
+          git push origin "HEAD:refs/heads/$branch"
+          git rev-parse HEAD

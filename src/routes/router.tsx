@@ -31,6 +31,7 @@ import LocalSchoolOfficialReportSpecimen from "@/features/schools/pages/LocalSch
 import LocalSchoolBulletinApprovalLab from "@/features/schools/pages/LocalSchoolBulletinApprovalLab";
 import SchoolnetV2FamilyLabGate from "@/features/official-documents/pages/SchoolnetV2FamilyLabGate";
 import HostedPublicationPilotGate from "@/features/official-documents/pages/HostedPublicationPilotGate";
+import R25PublicationGate from "@/features/official-documents/pages/R25PublicationGate";
 import LocalSchoolAssessmentSupervision from "@/features/schools/pages/LocalSchoolAssessmentSupervision";
 import LocalSchoolGradeConfiguration from "@/features/schools/pages/LocalSchoolGradeConfiguration";
 import LocalSchoolOfficialGeneralAverages from "@/features/schools/pages/LocalSchoolOfficialGeneralAverages";
@@ -177,6 +178,7 @@ export const router = createBrowserRouter([
               { path: "student/enrollments", element: <EnrollmentRecordsPage /> },
               { path: "student/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="student" /> },
               { path: "student/published-bulletins", element: <HostedPublicationPilotGate viewerRole="student" /> },
+              { path: "student/r25-bulletins", element: <R25PublicationGate role="student" /> },
 
               {
                 path: "student/courses",
@@ -310,6 +312,7 @@ export const router = createBrowserRouter([
               { path: "parent/children", element: <ParentChildren /> },
               { path: "parent/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="parent" /> },
               { path: "parent/published-bulletins", element: <HostedPublicationPilotGate viewerRole="parent" /> },
+              { path: "parent/r25-bulletins", element: <R25PublicationGate role="parent" /> },
               { path: "parent/enrollments", element: <EnrollmentRecordsPage /> },
               { path: "parent/live", element: <ParentLiveSessionsPage /> },
               { path: "parent/deadlines", element: <ParentDeadlines /> },
@@ -406,6 +409,7 @@ export const router = createBrowserRouter([
                 element: <TeacherReportCards />,
               },
               { path: "teacher/bulletin-preparation", element: <TeacherBulletinPreparation /> },
+              { path: "teacher/r25-pedagogical", element: <R25PublicationGate role="teacher" pedagogical /> },
               {
                 path: "teacher/messages",
                 element: <MessagingPage />,
@@ -439,6 +443,9 @@ export const router = createBrowserRouter([
                { path: "school/assessments", element: <LocalSchoolAssessmentSupervision /> },
               { path: "school/academic-subjects", element: <LocalSchoolAcademicSubjects /> },
               { path: "school/grading-settings", element: <LocalSchoolGradeConfiguration /> },
+              { path: "school/r25-publication-settings", element: <R25PublicationGate role="school_admin" /> },
+              { path: "school/r25-publication", element: <R25PublicationGate role="school_admin" operator /> },
+              { path: "school/r25-pedagogical", element: <R25PublicationGate role="school_admin" pedagogical /> },
                { path: "school/official-general-averages", element: <LocalSchoolOfficialGeneralAverages /> },
             ],
           },
@@ -450,6 +457,8 @@ export const router = createBrowserRouter([
               { path: "admin/dashboard", element: <AdminDashboard /> },
               { path: "admin/users", element: <AdminUsers /> },
               { path: "admin/schools", element: <AdminSchools /> },
+              { path: "admin/r25-publication-settings", element: <R25PublicationGate role="admin" /> },
+              { path: "admin/r25-publication-access", element: <R25PublicationGate role="admin" administration /> },
               { path: "admin/school-invitations", element: <AdminSchoolInvitations /> },
               { path: "admin/classes", element: <AdminClasses /> },
               { path: "admin/live", element: <LiveSessionsPage />,},

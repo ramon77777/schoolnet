@@ -1,0 +1,22 @@
+# SCHOOLNET V8 — R2.5-C.2-B.2 — Raccordement pédagogique : état des lieux et qualification de coexistence
+Date : 09/12/2026. Base d9e771bd4201b4c725f41eb874dc3b615b16f146. Candidat fermé ; aucune migration ni permission hébergée.
+## Constat vérifié sur le catalogue de production (lecture seule)
+Graphe transitif par appels qualifiés SQL détectés dans les définitions des fonctions : 26 fonctions depuis schoolnet_private.s4g6b25_approved_source. Cinq contiennent des UUID constants, à examiner individuellement (la détection lexicale n'est pas une analyse exhaustive de tous les appels dynamiques).
+| Fonction | Empreinte MD5 de la définition inspectée | Rôle du raccordement |
+|---|---|---|
+| s4g6a_scope | 30ffb57cc34223a3b162cbe0ce3b3f4c | périmètre école/année/classe/période/élève |
+| s4g4b_has_grant | d76ef27df9f7b5f39a349a686b43eb6c | mandat pédagogique et affiliation exacte |
+| s4g6b22_source | 14fcd9c5122ad5f83d4a30a2c66303b2 | données et visa de matière |
+| s4g6b24_read | 272a25f41672bac8d6e9f35e78e7b6d7 | identité administrative et assiduité |
+| s4g6b25_approved_source | 9d300412a6205140f853aa2efca6a7e0 | contrôle de la source finale et approbateur |
+Les autres fonctions traversées incluent projection élève, calcul officiel des moyennes, curriculum/évaluations, preuve d'assiduité, rang, coordination, conseil, identité, mandat principal, snapshot et digest. Aucune modification de calcul ne doit être déduite de la simplification des rôles. La chaîne comporte aussi des contrôles indirects par appel à ces gardes.
+Les CHECK de R2 sur dossier, snapshot, politique, mandats et événements restent en vigueur. Les producteurs (soumission, décision, génération PDF, visa et inscriptions) ont eux aussi des gardes fixes. Une simple substitution d'UUID ou la suppression de ces CHECK ne constitue pas un raccordement sûr. Le dossier R3 retiré reste hors du nouveau parcours.
+## Travail réalisé dans ce commit
+Un test de coexistence séparé utilise le pilote R2 déjà qualifié (script source Git épinglé, définition des tables/contraintes de R2 extraite des migrations et sept journaux du package original). Il compare les empreintes des anciennes données et définitions avant/après installation du candidat dormant, puis relance l'ancienne recette R2 complète en ajoutant uniquement un crochet d'installation en base jetable. Contrôle des ACL, RLS, sept barrières réciproques, impossibilité de reclassifier le dossier historique et maintien des contraintes physiques. Aucune modification des tests R2 d'origine. Cette base reproduit le DDL R2 concerné mais utilise les fixtures et certains auxiliaires simulés de la recette R2 ; ce n'est ni un clone intégral de production ni un test de recalcul pédagogique réel.
+## Plan de raccordement réel (reste à implémenter et qualifier)
+1. Préparer un périmètre de spécimen R2.5 distinct, explicitement borné et approuvé, avec classe/année/période/apprenant, préparateur et approbateur habilités, identités et affiliations vérifiées. En CI, données fictives uniquement. Avant tout hébergement, GO distinct ; aucune réutilisation du dossier retiré.
+2. Préserver le chemin R2 intact. Créer un chemin privé R2.5 avec garde de périmètre et mandats explicites, y compris les producteurs de snapshot/visa. Les dépendances de calcul sans hypothèse fixe restent communes si l'audit des entrées/ACL le permet ; les fonctions liées au pilote nécessitent une adaptation ciblée et les contraintes du nouveau périmètre doivent être explicites. Pas de remplacement global de constantes, ni simulation de la source en production.
+3. Exécuter la vraie recomputation sous verrou et comparer digest et contenu de la projection avec le snapshot approuvé, y compris changement de notes, coefficient, appréciation, visa matière, conseil, identité, présence, classement et mandat principal. Vérifier les deux modes et les accès croisés. Refuser tout dossier sans configuration liée et sans mandat pédagogique.
+4. Qualifier le transport réel Edge/Auth/Storage avec reçu à usage unique et la protection de retrait. Le kernel C.2-B.1 continue de refuser les nouveaux périmètres tant que ce contrôle n'est pas raccordé. C.3 famille ensuite. Aucun nouveau RPC d'accès publié à ce stade.
+5. Recette sur DDL complet et authentification réelle, qualification de récupération/restauration avant généralisation.
+Documentation officielle Supabase Data API et PostgreSQL 17 verrous consultée; changelog.md inaccessible. 
