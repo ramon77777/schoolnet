@@ -2,13 +2,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import {
-  enrollmentErrorMessage,
-  getAdminEnrollmentCatalog,
-  getAdminEnrollments,
-  type AdminEnrollment,
-  type EnrollmentCatalog,
-} from "@/features/enrollments/lib/adminEnrollmentsApi";
+import YearRecoveryPanel from "@/features/enrollments/components/YearRecoveryPanel";
+import { readRolloverRegister } from "@/features/enrollments/lib/schoolYearRecoveryApi";
+import { reviewYears, type Register, type Review } from "@/features/enrollments/lib/schoolYearRecovery";
 import {
   finalizeSchoolYearRollover,
   getRolloverRecords,
@@ -20,8 +16,6 @@ import {
 } from "@/features/enrollments/lib/schoolYearRolloverApi";
 import { areSchoolYearRolloverWritesBlocked } from "@/features/enrollments/lib/schoolYearRolloverWritePolicy";
 import { inspectSchoolYearRolloverSnapshot } from "@/features/enrollments/lib/schoolYearRolloverPreflight";
-
-const INITIAL_CATALOG: EnrollmentCatalog = { years: [], classes: [], students: [] };
 
 const DECISIONS: Record<RolloverDecisionType, string> = {
   pending: "En attente",
@@ -60,25 +54,54 @@ function getDecisionClassLabel(
   return classes.find((item) => item.id === id)?.name ?? "Aucune";
 }
 
+type View = { kind: "forward"; register: Register } | Exclude<Review, { kind: "forward" }>;
+
 export default function AdminYearRollover() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading } = useAuth();
+  const [revision, setRevision] = useState(0);
+  if (loading) return <p role="status">Vérification des droits…</p>;
+  if (!user?.id || user.role !== "admin" || user.isDemo) {
+    return <p role="alert">La consultation du registre est réservée à l’administration centrale.</p>;
+  }
+  return <RegisterView key={user.id + "|" + revision} refresh={() => setRevision(n => n + 1)} />;
+}
+
+function RegisterView({ refresh }: { refresh: () => void }) {
+  const [view, setView] = useState<View | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readRolloverRegister().then(register => {
+      if (!live) return;
+      const review = reviewYears(register, new Date().toISOString().slice(0, 10));
+      setView(review.kind === "forward" ? { kind: "forward", register } : review);
+    }).catch(() => {
+      if (live) setView({ kind: "blocked", reason: "Lecture du registre incomplète. Actualiser les données." });
+    });
+    return () => { live = false; };
+  }, []);
+  if (!view) return <p role="status">Contrôle des années et des inscriptions…</p>;
+  if (view.kind !== "forward") return <YearRecoveryPanel review={view} refresh={refresh} />;
+  return <ForwardYearRollover catalog={view.register} refresh={refresh} />;
+}
+
+// La reprise et le passage normal ne sont jamais montés en même temps.
+function ForwardYearRollover({ catalog, refresh }: { catalog: Register; refresh: () => void }) {
+  const { user } = useAuth();
   const isDemo = Boolean(user?.isDemo);
   const readOnlyRuntime = areSchoolYearRolloverWritesBlocked();
-  const [catalog, setCatalog] = useState<EnrollmentCatalog>(INITIAL_CATALOG);
-  const [enrollments, setEnrollments] = useState<AdminEnrollment[]>([]);
-  const [targetYearId, setTargetYearId] = useState("");
+  const { enrollments } = catalog;
   const [decisions, setDecisions] = useState<RolloverDecision[]>([]);
   const [run, setRun] = useState<RolloverRun | null>(null);
   const [drafts, setDrafts] = useState<Record<string, DecisionDraft>>({});
   const [migrationPending, setMigrationPending] = useState(false);
-  const [loadingBase, setLoadingBase] = useState(true);
-  const [loadingPlan, setLoadingPlan] = useState(false);
+  const [loadedTarget, setLoadedTarget] = useState("");
+  const [loadingPlan, setLoadingPlan] = useState(true);
   const [savingStudentId, setSavingStudentId] = useState<string | null>(null);
   const [finalizing, setFinalizing] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState("");
-  const [revision, setRevision] = useState(0);
   const [planRevision, setPlanRevision] = useState(0);
 
   const currentYear = useMemo(
@@ -92,6 +115,7 @@ export default function AdminYearRollover() {
       .sort((a, b) => a.starts_on.localeCompare(b.starts_on)),
     [catalog.years, currentYear],
   );
+  const [targetYearId, setTargetYearId] = useState(futureYears[0]?.id ?? "");
   const targetYear = futureYears.find((year) => year.id === targetYearId) ?? null;
   const targetClasses = useMemo(
     () => catalog.classes.filter((item) => targetYear &&
@@ -115,48 +139,14 @@ export default function AdminYearRollover() {
   );
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!user?.id || isDemo) {
-      setLoadingBase(false);
-      setCatalog(INITIAL_CATALOG);
-      setEnrollments([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingBase(true);
-    setError(null);
-    void (async () => {
-      try {
-        const [nextCatalog, nextRows] = await Promise.all([
-          getAdminEnrollmentCatalog(),
-          getAdminEnrollments(),
-        ]);
-        if (cancelled) return;
-        setCatalog(nextCatalog);
-        setEnrollments(nextRows);
-        const source = nextCatalog.years.find((item) => item.is_current);
-        const possible = nextCatalog.years
-          .filter((item) => source && !item.is_current &&
-            item.starts_on > source.starts_on)
-          .sort((a, b) => a.starts_on.localeCompare(b.starts_on));
-        setTargetYearId((previous) =>
-          possible.some((item) => item.id === previous) ? previous : possible[0]?.id ?? "");
-      } catch (cause) {
-        if (!cancelled) setError(enrollmentErrorMessage(cause));
-      } finally {
-        if (!cancelled) setLoadingBase(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [user?.id, authLoading, isDemo, revision]);
-
-  useEffect(() => {
     setConfirmName("");
     setSuccess(null);
   }, [targetYearId]);
 
   useEffect(() => {
-    if (!currentYear?.id || !targetYearId || isDemo || loadingBase) {
+    if (!currentYear?.id || !targetYearId || isDemo) {
+      setLoadedTarget("");
+      setLoadingPlan(false);
       setDecisions([]);
       setDrafts({});
       setRun(null);
@@ -165,6 +155,10 @@ export default function AdminYearRollover() {
     }
     let cancelled = false;
     setLoadingPlan(true);
+    setLoadedTarget("");
+    setDecisions([]);
+    setRun(null);
+    setDrafts({});
     setError(null);
     void (async () => {
       try {
@@ -180,6 +174,7 @@ export default function AdminYearRollover() {
           );
         }
         setDrafts(nextDrafts);
+        if (!result.migrationPending) setLoadedTarget(targetYearId);
       } catch (cause) {
         if (!cancelled) setError(rolloverErrorMessage(cause));
       } finally {
@@ -187,7 +182,7 @@ export default function AdminYearRollover() {
       }
     })();
     return () => { cancelled = true; };
-  }, [currentYear?.id, targetYearId, activeSource, isDemo, loadingBase, planRevision]);
+  }, [currentYear?.id, targetYearId, activeSource, isDemo, planRevision]);
 
   const planned = activeSource.filter((row) => {
     const decision = decisionsByStudent.get(row.student_id);
@@ -234,8 +229,9 @@ export default function AdminYearRollover() {
     ...(hasPending ? ["Toutes les décisions doivent être enregistrées avant la clôture."] : []),
     ...(!targetYear ? ["Sélectionnez une année cible valide."] : []),
   ];
-  const busy = loadingBase || loadingPlan || Boolean(savingStudentId) || finalizing;
-  const canFinalize = !busy && !isDemo && !readOnlyRuntime && !migrationPending && !run &&
+  const busy = loadingPlan || Boolean(savingStudentId) || finalizing;
+  const loaded = !!targetYear && loadedTarget === targetYear.id;
+  const canFinalize = loaded && !busy && !isDemo && !readOnlyRuntime && !migrationPending && !run &&
     Boolean(currentYear && targetYear) && preflight.issues.length === 0 && warnings.length === 0 &&
     confirmName.trim() === targetYear?.name;
 
@@ -251,7 +247,7 @@ export default function AdminYearRollover() {
   }
 
   async function submitDecision(studentId: string) {
-    if (!currentYear || !targetYear || isDemo || readOnlyRuntime || migrationPending || busy || run) return;
+    if (!loaded || !currentYear || !targetYear || isDemo || readOnlyRuntime || migrationPending || busy || run) return;
     const draft = drafts[studentId] ?? rowDraft();
     if ((draft.decision === "re_enroll" || draft.decision === "repeat") &&
         !targetClasses.some((item) => item.id === draft.targetClassId)) {
@@ -297,13 +293,20 @@ export default function AdminYearRollover() {
         ? "Ce passage d'année avait déjà été finalisé, sans aucune nouvelle écriture."
         : "Passage d'année confirmé : " + String(result.re_enrolled + result.repeated) +
           " réinscription(s), " + String(result.departed) + " départ(s).");
-      setRevision((value) => value + 1);
+      setFinished(true);
     } catch (cause) {
       setError(rolloverErrorMessage(cause));
     } finally {
       setFinalizing(false);
     }
   }
+
+  if (finished) return (
+    <main className="sn-card space-y-4 p-6">
+      <p role="status">{success}</p>
+      <button type="button" className="sn-btn-ghost" onClick={refresh}>Actualiser le registre</button>
+    </main>
+  );
 
   return (
     <main className="space-y-6 pb-10">
@@ -330,7 +333,7 @@ export default function AdminYearRollover() {
             <Link to="/app/admin/enrollments" className="sn-btn-ghost">← Inscriptions</Link>
             <Link to="/app/admin/school-years" className="sn-btn-ghost">Années scolaires</Link>
             <button type="button" className="sn-btn-ghost" disabled={busy || isDemo}
-              onClick={() => setRevision((value) => value + 1)}>↻ Actualiser</button>
+              onClick={refresh}>↻ Actualiser</button>
           </div>
         </div>
       </header>
@@ -365,7 +368,7 @@ export default function AdminYearRollover() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Année courante</p>
             <p className="mt-2 rounded-xl bg-slate-50 px-4 py-3 font-semibold text-slate-800">
-              {currentYear?.name ?? (loadingBase ? "Chargement…" : "Aucune année courante")}
+              {currentYear?.name ?? "Aucune année courante"}
             </p>
           </div>
           <label className="block">
@@ -380,7 +383,7 @@ export default function AdminYearRollover() {
             </select>
           </label>
         </div>
-        {!loadingBase && futureYears.length === 0 && !isDemo && (
+        {futureYears.length === 0 && !isDemo && (
           <p className="mt-3 text-sm text-amber-800">
             Créez d'abord une année postérieure dans « Années scolaires ».
           </p>
@@ -443,7 +446,7 @@ export default function AdminYearRollover() {
             Un départ ne crée pas de dossier dans l'année suivante.
           </p>
         </div>
-        {loadingBase || loadingPlan ? (
+        {loadingPlan ? (
           <p className="p-6 text-sm text-slate-500">Chargement des dossiers et décisions…</p>
         ) : activeSource.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">Aucun apprenant actif dans l'année source.</p>
@@ -454,7 +457,7 @@ export default function AdminYearRollover() {
               const saved = decisionsByStudent.get(row.student_id);
               const plannedClass = targetClasses.find((item) => item.id === draft.targetClassId);
               const targetRecord = existingTarget.find((item) => item.student_id === row.student_id);
-              const studentBusy = busy || isDemo || readOnlyRuntime || migrationPending || Boolean(run);
+              const studentBusy = !loaded || busy || isDemo || readOnlyRuntime || migrationPending || Boolean(run);
               return (
                 <article key={row.enrollment_id} className="space-y-4 p-5 md:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -552,7 +555,7 @@ export default function AdminYearRollover() {
             Saisissez exactement « {targetYear?.name || "année cible"} » pour confirmer
           </span>
           <input className="sn-input w-full" value={confirmName} autoComplete="off"
-            disabled={busy || isDemo || readOnlyRuntime || migrationPending || Boolean(run) || !targetYear}
+            disabled={!loaded || busy || isDemo || readOnlyRuntime || migrationPending || Boolean(run) || !targetYear}
             onChange={(event) => setConfirmName(event.target.value)}
             placeholder={targetYear?.name || "Nom de l'année scolaire"} />
         </label>
