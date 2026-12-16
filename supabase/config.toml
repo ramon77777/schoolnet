@@ -57,3 +57,19 @@ entrypoint = "./functions/schoolnet-student-login-release/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/schoolnet-student-no-email-admin/index.ts"
+
+# R2.5 G7 - exact hosted Edge registration; business activation remains disabled.
+[functions.schoolnet-r25-family-download]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-r25-family-download/index.ts"
+
+[functions.schoolnet-r25-publication]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-r25-publication/index.ts"
+
+[functions.schoolnet-r25-pdf-preparation]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-r25-pdf-preparation/index.ts"

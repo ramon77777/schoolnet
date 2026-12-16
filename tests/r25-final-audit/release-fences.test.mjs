@@ -16,9 +16,11 @@ test("candidate remains dormant, no browser override or preview origin",()=>{
   assert.equal(r25UiEnabled({released:SCHOOLNET_R25_RELEASED,prod:true,dev:false,origin,url:"https://anttmbhaphkhmkoqsofd.supabase.co"}),false);
  const vercel=JSON.parse(read("vercel.json"));assert.equal(vercel.git.deploymentEnabled[branch],false);
 });
-test("official migrations unchanged from verified baseline, no tracked dotenv file",()=>{
- const migrations=execFileSync("git",["diff","--name-only",main,"HEAD","--","supabase/migrations"],{encoding:"utf8"}).trim();
- assert.equal(migrations,"");
+test("only exact installed G5 migration added to verified baseline, no tracked dotenv file",()=>{
+ const migrations=execFileSync("git",["diff","--name-status",main,"HEAD","--","supabase/migrations"],{encoding:"utf8"}).trim();
+ const installed="supabase/migrations/20261215152240_r25_dormant_release.sql";
+ assert.equal(migrations,"A\t"+installed);
+ assert.equal(execFileSync("git",["rev-parse","HEAD:"+installed],{encoding:"utf8"}).trim(),"b27ae6908afe24a57c4cf5df91b5848039e65e70");
  const paths=execFileSync("git",["ls-tree","-r","--name-only","HEAD"],{encoding:"utf8"}).trim().split("\n");
  assert.deepEqual(paths.filter(p=>/(^|\/)\.env(?:\.|$)/.test(p)),[]);
 });

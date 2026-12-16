@@ -8,6 +8,7 @@ import {createHash} from "node:crypto";
 import {gitBlob,normalize,manifestPath,manifestBlob} from "../../scripts/schoolnet-v8-r25-g4-sql-package.mjs";
 
 const root="release-candidates/r25-g4-edge";
+const officialRoot="supabase/functions";
 const read=p=>normalize(readFileSync(p,"utf8"));
 const pack=JSON.parse(read(root+"/manifest.json"));
 const source=JSON.parse(read(manifestPath));
@@ -41,6 +42,7 @@ test("three exact bundles, 11 packaged files, one approved relocation, locked co
     expectedBody=original.replace(f.relocation.from,f.relocation.to);relocations++;
    }else{assert.equal(f.relocation,null);assert.equal(f.packageBlob,f.sourceBlob);}
    assert.equal(actual,expectedBody,f.packagePath);
+   assert.equal(pin(f.packagePath,f.packageBlob),actual,"G7 official drift "+f.packagePath);
    assert.doesNotMatch(actual,/LOCAL_QA_ONLY|local-qa|enabled:\s*["']true["']/);
    expected.push(root+"/"+f.packagePath);
    hashes.push({path:f.packagePath,sha256:createHash("sha256").update(actual).digest("hex")});
@@ -55,7 +57,15 @@ test("three exact bundles, 11 packaged files, one approved relocation, locked co
  const config='# CANDIDATE ONLY. Not linked to any hosted project. No deploy authorization.\nproject_id = "schoolnet-r25-edge-release-candidate"\n\n'+pack.bundles.map(b=>'[functions.'+b.slug+']\nenabled = true\nverify_jwt = true\nentrypoint = "./functions/'+b.slug+'/index.ts"\n').join("\n");
  assert.equal(read(root+"/supabase/config.toml"),config);
  const core=source.unchangedCorePins;
- for(const p of core)pin(p.path,p.gitBlobSha);
+ const g7Suffix='\n# R2.5 G7 - exact hosted Edge registration; business activation remains disabled.\n'+pack.bundles.map(b=>'[functions.'+b.slug+']\nenabled = true\nverify_jwt = true\nentrypoint = "./functions/'+b.slug+'/index.ts"\n').join("\n");
+ for(const p of core){
+  if(p.path!=="supabase/config.toml"){pin(p.path,p.gitBlobSha);continue;}
+  const current=read(p.path);
+  assert.ok(current.endsWith(g7Suffix),"G7 config suffix");
+  assert.equal(gitBlob(current.slice(0,-g7Suffix.length)),p.gitBlobSha,"G7 legacy config drift");
+ }
+ const official=walk(officialRoot).filter(p=>p.startsWith(officialRoot+"/schoolnet-r25-")).sort();
+ assert.deepEqual(official,expected.map(p=>p.slice(root.length+1)).sort());
  assert.equal(JSON.parse(read("vercel.json")).git.deploymentEnabled[source.branch],false);
  assert.match(read("src/features/official-documents/lib/r25PublicationRelease.ts"),/SCHOOLNET_R25_RELEASED:\s*boolean\s*=\s*false/);
  console.log("R25_G42_PACKAGE_PASS: 3 services, 11 exact files, 10 unique sources, 1 relocation, 3 verify_jwt=true");
@@ -76,7 +86,7 @@ async function withEntry(i,overrides,exercise){
  try{
   globalThis.Deno={env:{get:k=>env[k]},serve:h=>{assert.equal(handler,null);handler=h;}};
   globalThis.fetch=async(url,options)=>{calls.push({url,options});throw Error("FIXTURE_NETWORK_BLOCKED");};
-  const entry=pathToFileURL(resolve(root,"supabase/functions",b.slug,"index.ts"));
+  const entry=pathToFileURL(resolve(officialRoot,b.slug,"index.ts"));
   entry.searchParams.set("fixture",String(++serial));
   await import(entry.href);
   assert.equal(typeof handler,"function");
