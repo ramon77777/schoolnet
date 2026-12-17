@@ -68,6 +68,7 @@ const initial=snapshot(), protectedInitial=unchanged();
 assert.equal(sql("SELECT has_table_privilege('lot5d_browser_gateway','public.student_enrollments','SELECT') OR has_table_privilege('lot5d_browser_gateway','public.student_enrollments','UPDATE') OR has_table_privilege('lot5d_browser_gateway','schoolnet_private.lot5d_recovery_receipts','SELECT')"),"f");
 const results=[];
 function pass(name){results.push(name);console.log("PASS "+name);}
+assert.equal(sql("SELECT has_table_privilege('authenticated','public.student_enrollments','SELECT')"),"f");
 pass("Schema relationnel reel, compte Auth cree par trigger, passerelle sans acces tables");
 const secret=process.env.BROWSER_JWT_SECRET;
 assert.ok(secret?.length>=32);
@@ -187,6 +188,7 @@ try{
  // Real legacy RPC in an explicitly rolled back transaction: prove the bypass, do not persist it.
  const legacy=sql(`BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${admin.uid}',true);
  SELECT public.admin_set_student_enrollment_status('${source}','cancelled',NULL);
+ RESET ROLE; -- observation by fixture administrator only, never by the web client
  SELECT status::text||':'||(SELECT count(*) FROM public.class_students WHERE student_id='${student.uid}' AND class_id='${originClass}') FROM public.student_enrollments WHERE id='${source}'; ROLLBACK;`);
  assert.match(legacy,/cancelled:0/);
  assert.equal(snapshot(),after);

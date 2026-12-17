@@ -13,3 +13,6 @@
 GitHub Actions : job recovery-browser, PostgreSQL 17, Supabase GoTrue, PostgREST, vraie application Vite, Chromium headless et passerelle HTTP limitée à une fonction privée. Les élèves et comptes sont synthétiques, dans le même type de périmètres que les dossiers réels. La date est relative à l'exécution, et seule la décision utilisateur en recette est confirmée. Les deux anciens jobs restent indépendants.
  
 Le rapport d'exécution et la capture sont générés par le job ; la réussite n'est pas acquise avant consultation effective du résultat CI. R2.5 et le déploiement production restent inchangés.
+
+### Premier résultat CI (run 50016216966)
+La reconstruction du catalogue, les droits limités, le démarrage GoTrue/PostgREST et les sept contrôles navigateur ont réussi, y compris HTTP 200 et préservation des données. Le dernier contrôle SQL de la RPC legacy a renvoyé cancelled mais sa lecture de preuve sous le rôle authenticated a été refusée (42501) : ce rôle n'a effectivement pas d'accès direct à student_enrollments. La transaction de test n'a pas été validée. Correction : observation de l'état à l'intérieur de la même transaction par le propriétaire de la base jetable après RESET ROLE, puis ROLLBACK. Aucune évolution des droits API.
