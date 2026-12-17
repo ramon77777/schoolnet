@@ -57,6 +57,8 @@ const snapshot=()=>sql(`SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(e) O
 (SELECT jsonb_agg(to_jsonb(c) ORDER BY student_id,class_id) FROM public.class_students c),
 (SELECT jsonb_agg(to_jsonb(e) ORDER BY id) FROM public.student_enrollment_events e),
 (SELECT jsonb_agg(to_jsonb(y) ORDER BY id) FROM public.school_years y),
+(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM public.classes c),
+(SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM public.profiles p),
 (SELECT jsonb_agg(to_jsonb(d) ORDER BY id) FROM public.student_enrollment_documents d),
 (SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM public.schoolnet_school_student_class_assignments a),
 (SELECT jsonb_agg(to_jsonb(r) ORDER BY operation_id) FROM schoolnet_private.lot5d_recovery_receipts r))`);
@@ -95,7 +97,7 @@ async function waitHttp(url){
  for(let i=0;i<150;i++){try{if((await fetch(url,{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}await sleep(500);}
  throw Error("Service local indisponible "+url);
 }
-let ws;
+let ws, stale;
 try{
  const vite=launch(process.execPath,["node_modules/vite/bin/vite.js","--config","release-candidates/lot5d-year-recovery/vite.recovery.config.ts","--mode","lot5d-recovery"],{...process.env,VITE_SUPABASE_URL:rest,VITE_SUPABASE_ANON_KEY:anon,VITE_SCHOOLNET_LOT5D_RECOVERY_TEST:"isolated-ci"});
  await waitHttp(origin);
@@ -166,6 +168,20 @@ try{
  pass("5e A seule proposée ; date seule ne permet pas la mutation");
  await click("document.querySelector('article input[type=checkbox]')");
  await until("!"+confirmButton+".disabled","explicit confirmation enabled");
+ // A second SQL transaction pins a snapshot from before confirmation.
+ // The guard must reject loss of history even under REPEATABLE READ.
+ stale=spawn("psql",["-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose"],{stdio:["pipe","pipe","pipe"]});
+ children.push(stale);
+ let staleOut="",staleErr="";
+ stale.stdout.setEncoding("utf8");stale.stderr.setEncoding("utf8");
+ const staleDone=new Promise(r=>stale.on("close",code=>r(code)));
+ const staleReady=new Promise((r,j)=>{
+  stale.stdout.on("data",chunk=>{staleOut+=chunk;if(staleOut.includes("SNAPSHOT_READY"))r();});
+  stale.stderr.on("data",chunk=>staleErr+=chunk);
+  stale.on("error",j);stale.on("close",code=>j(Error("Stale transaction exited before test "+code)));
+ });
+ stale.stdin.write("BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT count(*) FROM public.student_enrollments; SELECT 'SNAPSHOT_READY';\n");
+ await Promise.race([staleReady,sleep(10000).then(()=>{throw Error("Snapshot readiness timeout")})]);
  await click(confirmButton);
  await until("document.body.innerText.includes('Reprise confirmée par le serveur')","confirmation HTTP");
  assert.equal(transactions,1);assert.deepEqual(statuses,[200]);
@@ -185,16 +201,52 @@ try{
  assert.equal(transactions,1);
  pass("Actualisation : absence de nouvelle reprise, une seule demande réseau");
  const after=snapshot();
- // Real legacy RPC in an explicitly rolled back transaction: prove the bypass, do not persist it.
- const legacy=sql(`BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${admin.uid}',true);
- SELECT public.admin_set_student_enrollment_status('${source}','cancelled',NULL);
- RESET ROLE; -- observation by fixture administrator only, never by the web client
- SELECT status::text||':'||(SELECT count(*) FROM public.class_students WHERE student_id='${student.uid}' AND class_id='${originClass}') FROM public.student_enrollments WHERE id='${source}'; ROLLBACK;`);
- assert.match(legacy,/cancelled:0/);
+ // Read-only browser token is used inside the browser; never print it.
+ // Real RPC through PostgREST + GoTrue, not a superuser SQL impersonation.
+ const guardedRpc=async(name,payload)=>{
+  const response=await evaluate(`(async()=>{const session=Object.keys(localStorage).map(k=>{try{return JSON.parse(localStorage[k])}catch{return null}}).find(v=>v?.access_token);if(!session)throw Error("real Auth session absent");const r=await fetch("${rest}/rest/v1/rpc/${name}",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:${JSON.stringify(anon)},"Content-Type":"application/json"},body:JSON.stringify(${JSON.stringify(payload)})});return {status:r.status,body:await r.json()}})()`);
+  assert.equal(response.status,403,name);
+  assert.equal(response.body.code,"42501",name);
+  assert.match(response.body.message,/LOT5D_HISTORY_LOCK/,name);
+  assert.equal(snapshot(),after);
+  pass("RPC navigateur "+name+" : refus explicite 403, historique intact");
+ };
+ await guardedRpc("admin_set_student_enrollment_status",{p_enrollment_id:source,p_status:"cancelled",p_note:"fixture annulée"});
+ await guardedRpc("admin_upsert_student_enrollment",{p_student_id:student.uid,p_class_id:originClass,p_enrolled_on:baseDate,p_admission_type:"continuing",p_previous_school:null,p_notes:"fixture réécrite"});
+ await guardedRpc("admin_upsert_student_enrollment_with_gender",{p_student_id:student.uid,p_class_id:originClass,p_enrolled_on:baseDate,p_admission_type:"continuing",p_previous_school:null,p_notes:null,p_gender:"female"});
+ await guardedRpc("admin_set_current_school_year",{p_school_year_id:old});
+ function expectGuard(label,q){
+  let denied=false;
+  try{execFileSync("psql",["-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-c","BEGIN; "+q+"; ROLLBACK;"],{encoding:"utf8",timeout:15000,stdio:["ignore","pipe","pipe"]});}
+  catch(e){assert.match(String(e.stderr),/42501: LOT5D_HISTORY_LOCK/,label);denied=true;}
+  assert.ok(denied,label);assert.equal(snapshot(),after);pass(label);
+ }
+ expectGuard("Suppression directe du lien historique refusée, même par le propriétaire du banc de test",`DELETE FROM public.class_students WHERE class_id='${originClass}' AND student_id='${student.uid}'`);
+ expectGuard("Modification directe du dossier historique refusée",`UPDATE public.student_enrollments SET notes='fixture' WHERE id='${source}'`);
+ expectGuard("Suppression du dossier historique refusée",`DELETE FROM public.student_enrollments WHERE id='${source}'`);
+ expectGuard("Suppression du journal historique refusée",`DELETE FROM public.student_enrollment_events WHERE enrollment_id='${source}'`);
+ expectGuard("Suppression de la métadonnée de pièce refusée",`DELETE FROM public.student_enrollment_documents WHERE enrollment_id='${source}'`);
+ expectGuard("Réécriture de l'identité de la classe historique refusée",`UPDATE public.classes SET name='6e Z' WHERE id='${originClass}'`);
+ expectGuard("Réécriture du calendrier historique refusée",`UPDATE public.school_years SET starts_on=starts_on-1 WHERE id='${old}'`);
+ expectGuard("Suppression du reçu historique refusée",`DELETE FROM schoolnet_private.lot5d_recovery_receipts`);
+ expectGuard("Purge de la table des reçus refusée",`TRUNCATE schoolnet_private.lot5d_recovery_receipts`);
+ // Stale transaction has not seen the receipt. FOR SHARE on the changed
+ // enrollment must cause 40001 (or the guard itself to refuse). No commit.
+ stale.stdin.end(`DELETE FROM public.class_students WHERE class_id='${originClass}' AND student_id='${student.uid}'; COMMIT;\n`);
+ assert.notEqual(await staleDone,0);
+ assert.match(staleErr,/40001|42501: LOT5D_HISTORY_LOCK/);
  assert.equal(snapshot(),after);
- pass("RESERVE BLOQUANTE : RPC legacy peut supprimer le lien historique, reproduction avec ROLLBACK");
- writeFileSync(dir+"/results.json",JSON.stringify({results,transactions,statuses,scope:"19 tables de catalogue, aucune donnée réelle",legacyBypass:true},null,2));
- console.log("BROWSER QUALIFICATION: "+results.length+" contrôles, réserve legacy bloquante.");
+ pass("Transaction REPEATABLE READ antérieure à la confirmation : suppression bloquée");
+ // Real previously authorized current-year RPC remains usable. Rollback proof SQL.
+ const stillWorks=sql(`BEGIN; SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${admin.uid}',true);
+ SELECT public.admin_upsert_student_enrollment('${other.uid}','${otherClass}',current_date,'continuing',NULL,'fixture correction courante');
+ RESET ROLE; SELECT notes FROM public.student_enrollments WHERE id='${preserved}'; ROLLBACK;`);
+ assert.match(stillWorks,/fixture correction courante/);assert.equal(snapshot(),after);
+ pass("Modification normale d'un autre dossier courant toujours possible, preuve sous ROLLBACK");
+ assert.equal(sql("SELECT has_function_privilege('authenticated','schoolnet_private.lot5d_history_assert_source(uuid)','EXECUTE') OR has_function_privilege('service_role','schoolnet_private.lot5d_history_guard_row()','EXECUTE')"),"f");
+ pass("Fonctions de protection privées : aucun EXECUTE des rôles API");
+ writeFileSync(dir+"/results.json",JSON.stringify({results,transactions,statuses,scope:"19 tables de catalogue, aucune donnée réelle; Storage binaire hors périmètre",legacyBypass:false},null,2));
+ console.log("BROWSER QUALIFICATION: "+results.length+" contrôles, contournement legacy bloqué.");
 }finally{
  ws?.close();for(const p of children)p.kill();gateway.close();proxy.close();
 }

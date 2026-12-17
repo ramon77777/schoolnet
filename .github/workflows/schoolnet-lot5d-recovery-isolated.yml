@@ -49,6 +49,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_recovery_postgresql17.sql
           bash scripts/lot5d/recovery_concurrency_postgresql17.sh
       - uses: actions/setup-node@v4
@@ -106,6 +107,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
       - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
         shell: bash
         run: |
@@ -217,6 +219,7 @@ jobs:
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_catalog.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_permissions.sql
       - name: Demarrer PostgREST local
