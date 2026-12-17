@@ -110,6 +110,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE schoolnet_lot5d_recovery_ci SET search_path TO auth, public"
           secret=$(openssl rand -hex 32)
           echo "::add-mask::$secret"
           docker run --detach --name schoolnet-recovery-auth --network host \
@@ -117,7 +120,7 @@ jobs:
             -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
             -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
             -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
-            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci?search_path=auth,public \
             -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
             -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
             -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
@@ -128,9 +131,13 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:9999/health > /dev/null
+          test "$(psql -X -qAt -c "SELECT to_regclass('auth.identities') IS NOT NULL AND to_regclass('auth.sessions') IS NOT NULL AND to_regclass('identities') IS NOT NULL")" = t
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
       - name: Tester Auth HTTP GoTrue, transport interface et transaction
         run: node --test scripts/test-schoolnet-lot5d-recovery-auth.mjs
+      - name: Diagnostic Auth local en cas d echec
+        if: failure()
+        run: docker logs --tail 60 schoolnet-recovery-auth 2>&1 || true
       - name: Arreter le conteneur Auth jetable
         if: always()
         run: docker rm -f schoolnet-recovery-auth || true
