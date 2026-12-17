@@ -2,7 +2,6 @@
 DO $$ BEGIN
  IF current_database()<>'schoolnet_lot5d_recovery_ci' OR current_user<>'postgres' THEN RAISE EXCEPTION 'Fixture only'; END IF;
 END $$;
-CREATE ROLE lot5d_ci_platform LOGIN SUPERUSER PASSWORD 'platform_fixture_only';
 CREATE ROLE supabase_auth_admin NOLOGIN NOINHERIT;
 CREATE ROLE supabase_storage_admin NOLOGIN NOINHERIT;
 ALTER SCHEMA auth OWNER TO supabase_auth_admin;

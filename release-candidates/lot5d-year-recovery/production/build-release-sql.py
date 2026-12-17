@@ -84,16 +84,29 @@ END $$;
 REVOKE ALL ON FUNCTION schoolnet_private.lot5d_assert_live_session(uuid,uuid,bigint) FROM PUBLIC,anon,authenticated,service_role;
 """
 # Freeze protects document references as well as binary uploads.
-history=demand(history, " ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME IN ('student_enrollment_documents','student_enrollment_events') THEN\n", """ ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME IN ('student_enrollment_documents','student_enrollment_events') THEN
-  IF TG_TABLE_NAME='student_enrollment_documents' THEN
-   IF TG_OP<>'INSERT' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=OLD.enrollment_id) THEN
-    RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
-   END IF;
-   IF TG_OP<>'DELETE' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=NEW.enrollment_id) THEN
+history=demand(history, """ ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME IN ('student_enrollment_documents','student_enrollment_events') THEN
+  IF TG_OP<>'INSERT' THEN
+   PERFORM schoolnet_private.lot5d_history_assert_source(OLD.enrollment_id);
+  END IF;
+  IF TG_OP<>'DELETE' THEN
+   PERFORM schoolnet_private.lot5d_history_assert_source(NEW.enrollment_id);
+  END IF;""", """ ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME IN ('student_enrollment_documents','student_enrollment_events') THEN
+  IF TG_TABLE_NAME='student_enrollment_documents' AND current_setting('transaction_isolation') NOT IN ('read committed','read uncommitted') THEN
+   RAISE EXCEPTION 'Lot 5.D: lecture fraîche requise pour les pièces' USING ERRCODE='42501';
+  END IF;
+  IF TG_OP<>'INSERT' THEN
+   PERFORM schoolnet_private.lot5d_history_assert_source(OLD.enrollment_id);
+   IF TG_TABLE_NAME='student_enrollment_documents' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=OLD.enrollment_id) THEN
     RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
    END IF;
   END IF;
-""")
+  IF TG_OP<>'DELETE' THEN
+   PERFORM schoolnet_private.lot5d_history_assert_source(NEW.enrollment_id);
+   IF TG_TABLE_NAME='student_enrollment_documents' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=NEW.enrollment_id) THEN
+    RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
+   END IF;
+  END IF;""")
+helper=demand(helper," IF p_write THEN\n", " IF p_write THEN\n  IF current_setting('transaction_isolation') NOT IN ('read committed','read uncommitted') THEN RETURN false; END IF;\n")
 # No direct access to auth.sessions for either custom role.
 # Checks for all six installed policies and private bucket; exact expressions
 # are verified independently by deployment preflight and isolated tests.

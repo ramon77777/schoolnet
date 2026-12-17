@@ -232,19 +232,20 @@ BEGIN
    PERFORM schoolnet_private.lot5d_history_assert_membership(NEW.class_id,NEW.student_id);
   END IF;
  ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME IN ('student_enrollment_documents','student_enrollment_events') THEN
-  IF TG_TABLE_NAME='student_enrollment_documents' THEN
-   IF TG_OP<>'INSERT' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=OLD.enrollment_id) THEN
-    RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
-   END IF;
-   IF TG_OP<>'DELETE' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=NEW.enrollment_id) THEN
-    RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
-   END IF;
+  IF TG_TABLE_NAME='student_enrollment_documents' AND current_setting('transaction_isolation') NOT IN ('read committed','read uncommitted') THEN
+   RAISE EXCEPTION 'Lot 5.D: lecture fraîche requise pour les pièces' USING ERRCODE='42501';
   END IF;
   IF TG_OP<>'INSERT' THEN
    PERFORM schoolnet_private.lot5d_history_assert_source(OLD.enrollment_id);
+   IF TG_TABLE_NAME='student_enrollment_documents' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=OLD.enrollment_id) THEN
+    RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
+   END IF;
   END IF;
   IF TG_OP<>'DELETE' THEN
    PERFORM schoolnet_private.lot5d_history_assert_source(NEW.enrollment_id);
+   IF TG_TABLE_NAME='student_enrollment_documents' AND EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=NEW.enrollment_id) THEN
+    RAISE EXCEPTION 'Lot 5.D: pièce gelée' USING ERRCODE='42501';
+   END IF;
   END IF;
  ELSIF TG_TABLE_SCHEMA='public' AND TG_TABLE_NAME IN ('classes','school_years') THEN
   IF TG_OP='DELETE' OR
@@ -442,6 +443,7 @@ BEGIN
  IF NOT public.is_admin() OR auth.uid() IS NULL OR p_name IS NULL OR p_name !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$' THEN RETURN false; END IF;
  v_source:=split_part(p_name,'/',1)::uuid;
  IF p_write THEN
+  IF current_setting('transaction_isolation') NOT IN ('read committed','read uncommitted') THEN RETURN false; END IF;
   PERFORM 1 FROM public.student_enrollments WHERE id=v_source FOR SHARE;
   IF NOT FOUND THEN RETURN false; END IF;
   RETURN NOT EXISTS(SELECT 1 FROM schoolnet_private.lot5d_recovery_receipts WHERE source_enrollment_id=v_source)

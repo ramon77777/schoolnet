@@ -364,6 +364,30 @@ jobs:
           set -euo pipefail
           export BROWSER_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           node scripts/lot5d/recovery_browser.mjs
+      - name: Qualifier entree Vercel et verrou npm sur main exact
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$(git rev-parse HEAD)" = c2b5bb20f0cf7846277adda61ce1a75b5006fb99
+          d=.lot5d-candidate/release-candidates/lot5d-year-recovery/production
+          mkdir -p api/lot5d server/lot5d
+          cp "$d"/handler.mjs "$d"/connection.mjs "$d"/vercel.mjs "$d"/connection.test.mjs server/lot5d/
+          printf '%s\n' 'export {default} from "../../server/lot5d/vercel.mjs";' > api/lot5d/recovery.mjs
+          npm install --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund pg@8.16.3
+          git diff -- package.json package-lock.json > "$RUNNER_TEMP/lot5d-production-dependencies.patch"
+          echo LOT5D_LOCK_BEGIN
+          cat "$RUNNER_TEMP/lot5d-production-dependencies.patch"
+          echo LOT5D_LOCK_END
+          npm ci --no-audit --no-fund
+          npm run build
+          node --test server/lot5d/connection.test.mjs
+          node --input-type=module -e 'import entry from "./api/lot5d/recovery.mjs"; process.env.VERCEL_ENV="preview"; if((await entry.fetch(new Request("https://schoolnet-snowy.vercel.app/api/lot5d/recovery"))).status!==404)process.exit(1)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schoolnet-lot5d-production-dependency-patch
+          path: ${{ runner.temp }}/lot5d-production-dependencies.patch
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -502,12 +526,12 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_DB: schoolnet_lot5d_recovery_ci
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: schoolnet_fixture_only
+          POSTGRES_USER: lot5d_ci_platform
+          POSTGRES_PASSWORD: platform_fixture_only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-cmd "pg_isready -U lot5d_ci_platform -d schoolnet_lot5d_recovery_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -536,6 +560,7 @@ jobs:
             test -z "$(printenv "$k" || true)"
           done
           command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          PGUSER=lot5d_ci_platform PGPASSWORD=platform_fixture_only psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE postgres LOGIN SUPERUSER PASSWORD 'schoolnet_fixture_only'; ALTER DATABASE schoolnet_lot5d_recovery_ci OWNER TO postgres;"
           psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'fixture_rest_only'; GRANT anon,authenticated TO authenticator; CREATE SCHEMA auth;"
           npm install --prefix release-candidates/lot5d-year-recovery/production --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pg@8.16.3
       - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
@@ -602,7 +627,7 @@ jobs:
           if PGOPTIONS="-c schoolnet.lot5d_storage_authorization=reviewed-storage-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/02-storage-policies-OWNER-ONLY.sql"; then echo "Managed owner check failed"; exit 1; fi
           # Only the disposable superuser may switch to the managed owner for CI.
           PGUSER=lot5d_ci_platform PGPASSWORD=platform_fixture_only PGOPTIONS="-c role=supabase_storage_admin -c schoolnet.lot5d_storage_authorization=reviewed-storage-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/02-storage-policies-OWNER-ONLY.sql"
-          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE schoolnet_private.lot5d_ci_before_acl AS SELECT oid,rolname FROM pg_roles WHERE rolname NOT LIKE 'pg_%' AND rolname<>'lot5d_recovery_gateway' AND has_schema_privilege(oid,'public','USAGE');" 
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE schoolnet_private.lot5d_ci_before_acl AS SELECT oid,rolname FROM pg_roles WHERE rolname NOT LIKE 'pg_%' AND rolname<>'lot5d_recovery_gateway' AND has_schema_privilege(oid,'public','USAGE');"
           PGOPTIONS="-c schoolnet.lot5d_acl_authorization=reviewed-acl-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/03-gateway-isolation-REVIEW-SEPARATELY.sql"
           test "$(psql -X -qAt -c "SELECT NOT has_schema_privilege('lot5d_recovery_gateway','public','USAGE') AND has_schema_privilege('authenticated','public','USAGE') AND has_schema_privilege('anon','public','USAGE') AND has_schema_privilege('service_role','public','USAGE') AND NOT EXISTS (SELECT 1 FROM schoolnet_private.lot5d_ci_before_acl WHERE NOT has_schema_privilege(oid,'public','USAGE'))")" = t
           # Password exists only on disposable CI; production installation keeps NOLOGIN.
