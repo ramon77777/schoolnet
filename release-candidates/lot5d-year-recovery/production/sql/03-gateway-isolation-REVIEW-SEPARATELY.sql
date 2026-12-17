@@ -23,6 +23,9 @@ BEGIN
  OR EXISTS(SELECT 1 FROM pg_namespace WHERE nspname NOT IN ('pg_catalog','information_schema','schoolnet_private') AND nspname NOT LIKE 'pg_%' AND has_schema_privilege('lot5d_recovery_gateway',oid,'USAGE'))
  OR EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='schoolnet_private'
   AND p.proname<>'recover_lot5d_release' AND has_function_privilege('lot5d_recovery_gateway',p.oid,'EXECUTE'))
- THEN RAISE EXCEPTION 'Passerelle encore trop privilégiée'; END IF;
+ THEN RAISE EXCEPTION 'Passerelle encore trop privilégiée : schémas % ; fonctions privées %',
+ (SELECT string_agg(nspname,',') FROM pg_namespace WHERE nspname NOT IN ('pg_catalog','information_schema','schoolnet_private') AND nspname NOT LIKE 'pg_%' AND has_schema_privilege('lot5d_recovery_gateway',oid,'USAGE')),
+ (SELECT string_agg(p.proname,',') FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='schoolnet_private' AND p.proname<>'recover_lot5d_release' AND has_function_privilege('lot5d_recovery_gateway',p.oid,'EXECUTE'));
+ END IF;
 END $isolate$;
 COMMIT;
