@@ -3,6 +3,8 @@ BEGIN;
 DO $$ BEGIN IF current_database()<>'schoolnet_lot5d_recovery_ci' OR to_regclass('storage.objects') IS NULL THEN RAISE EXCEPTION 'Stockage jetable uniquement'; END IF; END $$;
 -- This helper exposes no list of enrollments. Only central admin with a valid
 -- JWT can check a path; taking a source lock serializes uploads and recovery.
+-- Creating a mandate, even disabled, stops new uploads and signed URL issuance.
+-- An operator must verify expiry and drain of previously signed uploads before activation.
 CREATE FUNCTION schoolnet_private.lot5d_storage_access(p_name text,p_write boolean)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER VOLATILE SET search_path=pg_catalog AS $$
 DECLARE v_source uuid;
@@ -12,7 +14,8 @@ BEGIN
  IF p_write THEN
   PERFORM 1 FROM public.student_enrollments WHERE id=v_source FOR SHARE;
   IF NOT FOUND THEN RETURN false; END IF;
-  RETURN NOT EXISTS(SELECT 1 FROM schoolnet_private.lot5d_recovery_receipts WHERE source_enrollment_id=v_source);
+  RETURN NOT EXISTS(SELECT 1 FROM schoolnet_private.lot5d_recovery_receipts WHERE source_enrollment_id=v_source)
+    AND NOT EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=v_source);
  END IF;
  RETURN EXISTS(SELECT 1 FROM public.student_enrollments WHERE id=v_source);
 END $$;

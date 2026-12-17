@@ -480,8 +480,8 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:5000/status > /dev/null
-          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_storage_SANDBOX_ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_release_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_storage_SANDBOX_ONLY.sql
       - name: Recette HTTP du fichier binaire et de la passerelle pg
         run: node release-candidates/lot5d-year-recovery/production/recipe.mjs
       - name: Diagnostic local

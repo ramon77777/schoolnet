@@ -7,7 +7,9 @@ CREATE TABLE schoolnet_private.lot5d_release_mandate(
  source_year uuid NOT NULL, source_class uuid NOT NULL, target_year uuid NOT NULL,
  decision text NOT NULL CHECK(decision IN ('re_enroll','repeat','leave')),
  target_class uuid, effective_on date,
- enabled boolean NOT NULL DEFAULT false, expires_at timestamptz NOT NULL
+ enabled boolean NOT NULL DEFAULT false, expires_at timestamptz NOT NULL,
+ frozen_at timestamptz NOT NULL DEFAULT clock_timestamp(), drained_at timestamptz,
+ CHECK(drained_at IS NULL OR drained_at>=frozen_at+interval '2 hours')
 );
 ALTER TABLE schoolnet_private.lot5d_release_mandate ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON schoolnet_private.lot5d_release_mandate FROM PUBLIC,anon,authenticated,service_role;
@@ -27,7 +29,8 @@ BEGIN
  PERFORM 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=p_source AND actor=p_actor
    AND student=p_student AND source_year=p_previous AND source_class=p_origin
    AND target_year=p_year AND decision=p_decision AND target_class IS NOT DISTINCT FROM p_class
-   AND effective_on IS NOT DISTINCT FROM p_date AND enabled AND expires_at>clock_timestamp() FOR SHARE;
+   AND effective_on IS NOT DISTINCT FROM p_date AND enabled AND expires_at>clock_timestamp()
+   AND drained_at>=frozen_at+interval '2 hours' AND drained_at<=clock_timestamp() FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Mandat absent ou hors périmètre' USING ERRCODE='42501'; END IF;
  v_result:=schoolnet_private.recover_lot5d_from_session(p_actor,p_session,p_exp,p_operation,p_source,p_student,p_previous,p_origin,p_year,p_decision,p_class,p_date);
  IF NOT EXISTS(SELECT 1 FROM schoolnet_private.lot5d_release_mandate WHERE source=p_source AND expires_at>clock_timestamp())

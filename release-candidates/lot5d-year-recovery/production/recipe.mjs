@@ -97,6 +97,14 @@ try{
  sql(`INSERT INTO schoolnet_private.lot5d_release_mandate(source,actor,student,source_year,source_class,target_year,decision,target_class,effective_on,enabled,expires_at) VALUES ('${source}','${admin.uid}','${student.uid}','${old}','${originClass}','${cur}','re_enroll','${targetClass}','${baseDate}',false,now()+interval '1 hour')`);
  assert.equal((await handler(req())).status,403);
  sql("UPDATE schoolnet_private.lot5d_release_mandate SET enabled=true");
+ assert.equal((await handler(req())).status,403);
+ r=await upload(at,source+"/frozen.pdf");assert.ok(!r.ok,"frozen upload "+r.status);
+ r=await call(at,"POST","/object/upload/sign/"+bucket+"/"+source+"/signed.pdf");assert.ok(!r.ok,"signed URL issued after freeze "+r.status);
+ await same(path);
+ pass("Gel avant confirmation : nouveau dépôt et nouvelle URL de dépôt signée refusés, mandat non drainé bloqué");
+ // Only in the disposable fixture, model the operator's previously completed
+ // drain; this does not simulate the actual duration nor assert a hosted drain.
+ sql("UPDATE schoolnet_private.lot5d_release_mandate SET frozen_at=now()-interval '3 hours',drained_at=now()");
  for(const t of [st,lt])assert.equal((await handler(req(t))).status,403);
  assert.equal((await handler(req("bogus"))).status,401);
  assert.equal((await handler(req(at,requestBody,"https://other.example"))).status,403);
@@ -117,6 +125,8 @@ try{
  r=await call(at,"PUT","/object/"+bucket+"/"+path,altered,{"content-type":"application/pdf"});assert.ok(!r.ok,"archived PUT "+r.status);
  await same(path);pass("Remplacement et upsert refusés ; octets historiques inchangés");
  for(const t of [at,st,lt,anon]){
+   r=await call(t,"DELETE","/object/"+bucket+"/"+path);
+   await same(path);
    r=await call(t,"DELETE","/object/"+bucket,JSON.stringify({prefixes:[path]}),{"content-type":"application/json"});
    // The API may return [] with HTTP 200 for RLS-filtered deletions.
    if(r.ok){const deleted=await r.json();assert.ok(Array.isArray(deleted)&&deleted.length===0,"delete response listed a removed object");}
@@ -126,9 +136,10 @@ try{
  r=await call(at,"POST","/object/move",JSON.stringify({bucketId:bucket,sourceKey:path,destinationKey:preserved+"/moved.pdf"}),{"content-type":"application/json"});
  assert.ok(!r.ok,"move "+r.status);
  await same(path);pass("Déplacement d'un fichier historique refusé");
+ r=await call(at,"POST","/object/upload/sign/"+bucket+"/"+preserved+"/signed.pdf");assert.ok(r.ok,"open signed URL "+r.status+" "+await r.text());
  r=await upload(at,otherPath);assert.ok(r.ok,"open upload "+r.status+" "+await r.text());await same(otherPath);
  r=await upload(at,otherPath,altered,true);assert.ok(!r.ok,"open upsert "+r.status);
- await same(otherPath);pass("Autre dossier ouvert : nouveau dépôt et lecture autorisés, écrasement refusé");
+ await same(otherPath);pass("Autre dossier ouvert : URL signée, nouveau dépôt et lecture autorisés, écrasement refusé");
  assert.equal(sql("SELECT to_jsonb(d) FROM public.student_enrollment_documents d WHERE enrollment_id='"+source+"'"),meta);
  assert.equal(sql("SELECT count(*) FROM storage.objects WHERE bucket_id='"+bucket+"'"),"2");
  assert.equal(sql("SELECT count(*) FROM schoolnet_private.lot5d_recovery_receipts"),"1");
