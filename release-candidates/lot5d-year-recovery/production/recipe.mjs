@@ -88,7 +88,15 @@ const handler=createHandler(args), closed=createHandler({...args,enabled:false})
 const requestBody={operation:id(),source,student:student.uid,sourceYear:old,sourceClass:originClass,targetYear:cur,decision:"re_enroll",targetClass,effectiveOn:baseDate};
 const req=(t=at,b=requestBody,o=origin)=>new Request(origin+"/api/lot5d/recovery",{method:"POST",headers:{origin:o,authorization:"Bearer "+t,"content-type":"application/json"},body:JSON.stringify(b)});
 const before=sql("SELECT count(*) FROM schoolnet_private.lot5d_recovery_receipts");
+const managed=process.env.SCHOOLNET_MANAGED_RECIPE==="managed-ci";
 try{
+ if(managed){
+   assert.equal(sql("SELECT schoolnet_private.lot5d_storage_guard_ready()"),"t");
+   assert.equal(sql("SELECT NOT rolsuper AND rolbypassrls AND rolcreaterole FROM pg_roles WHERE rolname=current_user"),"t");
+   assert.equal(sql("SELECT NOT has_schema_privilege('lot5d_recovery_gateway','public','USAGE') AND NOT has_schema_privilege('lot5d_recovery_owner','auth','USAGE') AND NOT has_table_privilege('lot5d_recovery_owner','auth.sessions','SELECT')"),"t");
+   await assert.rejects(pool.query("SELECT public.is_admin()"),e=>e.code==="42501");
+   pass("Rôles gérés distincts, aucun accès public du login et aucun accès direct Auth du propriétaire");
+ }
  assert.equal((await closed(req())).status,404);
  assert.equal((await handler(req())).status,403);
  assert.equal(sql("SELECT count(*) FROM schoolnet_private.lot5d_recovery_receipts"),before);
@@ -101,6 +109,10 @@ try{
  r=await upload(at,source+"/frozen.pdf");assert.ok(!r.ok,"frozen upload "+r.status);
  r=await call(at,"POST","/object/upload/sign/"+bucket+"/"+source+"/signed.pdf");assert.ok(!r.ok,"signed URL issued after freeze "+r.status);
  await same(path);
+ if(managed){
+   assert.throws(()=>sql("DELETE FROM public.student_enrollment_documents WHERE enrollment_id='"+source+"'"));
+   pass("Le gel préalable protège aussi la référence documentaire en base");
+ }
  pass("Gel avant confirmation : nouveau dépôt et nouvelle URL de dépôt signée refusés, mandat non drainé bloqué");
  // Only in the disposable fixture, model the operator's previously completed
  // drain; this does not simulate the actual duration nor assert a hosted drain.
