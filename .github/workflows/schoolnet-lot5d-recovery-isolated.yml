@@ -1,0 +1,54 @@
+name: SCHOOLNET - Recette isolee de reprise 5.D
+on:
+  push:
+    branches:
+      - feature/schoolnet-lot5d-a-securisation-20261118
+    paths:
+      - '.github/workflows/schoolnet-lot5d-recovery-isolated.yml'
+      - 'scripts/lot5d/*recovery*'
+      - 'supabase/proposals/*recovery_SANDBOX_ONLY.sql'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recette PostgreSQL privee et ephemere
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_recovery_postgresql17.sql
+          bash scripts/lot5d/recovery_concurrency_postgresql17.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Recette de simulation et contrats existants
+        run: node --test scripts/test-schoolnet-lot5d-year-recovery.mjs
