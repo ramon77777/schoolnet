@@ -73,7 +73,7 @@ async function commit(id,body){
  try{
   const {stdout}=await execute("psql",["-X","-qAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-c",q],
    {timeout:12000,maxBuffer:16384,env:{PGHOST:"127.0.0.1",PGPORT:"5432",PGDATABASE:"schoolnet_lot5d_recovery_ci",
-    PGUSER:"postgres",PGPASSWORD:"schoolnet_fixture_only",PGCONNECT_TIMEOUT:"3",PGOPTIONS:"-c statement_timeout=8000",PATH:process.env.PATH}});
+    PGUSER:process.env.SCHOOLNET_RECOVERY_BROWSER==="catalog-ci"?"lot5d_browser_gateway":"postgres",PGPASSWORD:process.env.SCHOOLNET_RECOVERY_BROWSER==="catalog-ci"?"browser_fixture_only":"schoolnet_fixture_only",PGCONNECT_TIMEOUT:"3",PGOPTIONS:"-c statement_timeout=8000",PATH:process.env.PATH}});
   return {status:200,result:JSON.parse(stdout.trim())};
  }catch(e){
   const sqlstate=String(e.stderr??"").match(/ERROR:\s+([\dA-Z]{5}):/)?.[1];
