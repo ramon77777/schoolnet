@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { localRecoverySubmit } from "@/features/enrollments/lib/schoolYearRecoveryLocal";
 import YearRecoveryPanel from "@/features/enrollments/components/YearRecoveryPanel";
 import { readRolloverRegister } from "@/features/enrollments/lib/schoolYearRecoveryApi";
 import { reviewYears, type Register, type Review } from "@/features/enrollments/lib/schoolYearRecovery";
@@ -80,7 +81,7 @@ function RegisterView({ refresh }: { refresh: () => void }) {
     return () => { live = false; };
   }, []);
   if (!view) return <p role="status">Contrôle des années et des inscriptions…</p>;
-  if (view.kind !== "forward") return <YearRecoveryPanel review={view} refresh={refresh} />;
+  if (view.kind !== "forward") return <YearRecoveryPanel review={view} refresh={refresh} submit={localRecoverySubmit()} />;
   return <ForwardYearRollover catalog={view.register} refresh={refresh} />;
 }
 

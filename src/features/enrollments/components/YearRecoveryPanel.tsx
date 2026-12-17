@@ -2,12 +2,17 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { simulateRecovery, type Choice, type Review } from "../lib/schoolYearRecovery";
 
-type Props = { review: Exclude<Review, { kind: "forward" }>; refresh: () => void };
+import YearRecoveryConfirmation from "./YearRecoveryConfirmation";
+import type { RecoverySubmit } from "../lib/schoolYearRecoveryTransport";
+
+type Props = { submit?: RecoverySubmit; review: Exclude<Review, { kind: "forward" }>; refresh: () => void };
 const empty: Choice = { decision: "pending", classId: "" };
 
-export default function YearRecoveryPanel({ review, refresh }: Props) {
+export default function YearRecoveryPanel({ review, refresh, submit }: Props) {
   const [choices, setChoices] = useState<Map<string, Choice>>(() => new Map());
+  const [locked, setLocked] = useState(false);
   function change(id: string, value: Choice) {
+    if (locked) return;
     setChoices(previous => new Map(previous).set(id, value));
   }
   const nav = (
@@ -29,13 +34,13 @@ export default function YearRecoveryPanel({ review, refresh }: Props) {
     <main className="space-y-5 pb-10">
       <header className="sn-card space-y-3 bg-gradient-to-r from-white to-blue-50 p-5 md:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-700">Administration · Simulation en lecture seule</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-blue-700">{submit ? "Administration · Recette locale" : "Administration · Simulation en lecture seule"}</p>
           {nav}
         </div>
         <h1 className="text-2xl font-extrabold text-slate-950">Inscriptions de {review.previous.name} à vérifier</h1>
         <p className="max-w-3xl text-sm text-slate-700">
-          L’année {review.current.name} reste active. Les choix ci-dessous ne sont pas enregistrés.
-          Actualiser le registre ou quitter la page efface la simulation.
+          L’année {review.current.name} reste active. {submit ? "Les choix sont simulés avant confirmation." : "Les choix ci-dessous ne sont pas enregistrés."}
+          Actualiser le registre ou quitter la page efface les choix locaux.
         </p>
       </header>
       <section aria-label="Bilan de la reprise" className="grid gap-3 sm:grid-cols-3">
@@ -62,7 +67,7 @@ export default function YearRecoveryPanel({ review, refresh }: Props) {
             <div className="grid gap-4 md:grid-cols-2">
               <label className="block space-y-1 text-sm font-semibold">
                 <span>Décision à simuler</span>
-                <select className="sn-input w-full" value={choice.decision}
+                <select className="sn-input w-full" value={choice.decision} disabled={locked}
                   onChange={e => change(id, {decision: e.target.value as Choice["decision"], classId: ""})}>
                   <option value="pending">En attente</option>
                   <option value="re_enroll">Réinscription en classe supérieure</option>
@@ -72,7 +77,7 @@ export default function YearRecoveryPanel({ review, refresh }: Props) {
               </label>
               {level && <label className="block space-y-1 text-sm font-semibold">
                 <span>Classe d’accueil · {level} · {review.current.name}</span>
-                <select className="sn-input w-full" value={choice.classId} disabled={!options.length}
+                <select className="sn-input w-full" value={choice.classId} disabled={locked || !options.length}
                   onChange={e => change(id, {...choice, classId: e.target.value})}>
                   <option value="">{options.length ? "Choisir la classe" : "Aucune classe compatible"}</option>
                   {options.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -82,6 +87,10 @@ export default function YearRecoveryPanel({ review, refresh }: Props) {
             <p role="status" className={status === "projected"
               ? "rounded-xl bg-blue-50 p-3 text-sm text-blue-950"
               : "rounded-xl bg-amber-50 p-3 text-sm text-amber-950"}>{message}</p>
+            {submit && result.complete && status === "projected" && review.sources.length === 1 &&
+              <YearRecoveryConfirmation key={id + "|" + choice.decision + "|" + choice.classId}
+                review={review} row={row} choice={choice} submit={submit}
+                lockChoices={() => setLocked(true)} />}
           </article>
         );
       })}
@@ -89,10 +98,10 @@ export default function YearRecoveryPanel({ review, refresh }: Props) {
         <p role="status" className="max-w-3xl text-sm text-slate-700">
           {result.projection
             ? "Simulation complète. Nouvelles inscriptions prévues · " + result.projection.newRegistrations +
-              ". Départs · " + result.projection.departures + ". Aucun changement enregistré."
+              ". Départs · " + result.projection.departures + ". Les choix seuls ne modifient aucun dossier."
             : "Simulation incomplète. La clôture et la création d’inscriptions restent bloquées."}
         </p>
-        <button className="sn-btn-ghost" type="button" disabled={!choices.size}
+        <button className="sn-btn-ghost" type="button" disabled={locked || !choices.size}
           onClick={() => setChoices(new Map())}>Effacer les choix simulés</button>
       </footer>
     </main>

@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/schoolnet-lot5d-recovery-isolated.yml'
       - 'scripts/lot5d/*recovery*'
+      - 'scripts/test-schoolnet-lot5d-recovery-*.mjs'
+      - 'src/features/enrollments/**/*Recovery*'
+      - 'src/features/admin/pages/AdminYearRollover.tsx'
+      - 'release-candidates/lot5d-year-recovery/**'
       - 'supabase/proposals/*recovery_SANDBOX_ONLY.sql'
 permissions:
   contents: read
@@ -52,3 +56,81 @@ jobs:
           node-version: '24'
       - name: Recette de simulation et contrats existants
         run: node --test scripts/test-schoolnet-lot5d-year-recovery.mjs
+
+  recovery-auth:
+    name: Recuperation - vraie session Auth et HTTP isoles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+      SCHOOLNET_RECOVERY_GATEWAY: disposable-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Tests et compilation du candidat interface
+        run: |
+          npm ci --no-audit --no-fund
+          node --test scripts/test-schoolnet-lot5d-recovery-transport.mjs
+          npm run build
+      - name: Preparer uniquement la base jetable
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            test -z "$(printenv "$k" || true)"
+          done
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+      - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
+        shell: bash
+        run: |
+          set -euo pipefail
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          docker run --detach --name schoolnet-recovery-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci \
+            -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=false \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:9999/health > /dev/null
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
+      - name: Tester Auth HTTP GoTrue, transport interface et transaction
+        run: node --test scripts/test-schoolnet-lot5d-recovery-auth.mjs
+      - name: Arreter le conteneur Auth jetable
+        if: always()
+        run: docker rm -f schoolnet-recovery-auth || true
