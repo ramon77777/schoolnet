@@ -41,7 +41,7 @@ function notificationCategory(eventKey: string | null) {
   if (eventKey?.startsWith("schoolnet_live:")) return "Cours en direct";
   if (eventKey?.startsWith("report_card_published:")) return "Bulletins";
   if (eventKey?.startsWith("public_enrollment_request:")) return "Inscriptions";
-  if (eventKey?.startsWith("attendance:closed:")) return "Présences et retards";
+  if (eventKey?.startsWith("attendance:")) return "Présences et retards";
   if (eventKey === "assessment_published" || eventKey === "assessment_withdrawn") return "Devoirs et évaluations";
   if (eventKey === "correction_published") return "Résultats et corrections";
   if (eventKey?.startsWith("submission:")) return "Travaux remis";
@@ -147,7 +147,7 @@ export default function NotificationsPage() {
       if (category === "live") query = query.like("event_key", "schoolnet_live:%");
       if (category === "report_cards") query = query.like("event_key", "report_card_published:%");
       if (category === "enrollments") query = query.like("event_key", "public_enrollment_request:%");
-      if (category === "attendance") query = query.like("event_key", "attendance:closed:%");
+      if (category === "attendance") query = query.like("event_key", "attendance:%");
       // Les déclencheurs historiques utilisent des clés exactes sans préfixe.
       if (category === "assessments") query = query.in("event_key", ["assessment_published", "assessment_withdrawn"]);
       if (category === "results") query = query.eq("event_key", "correction_published");

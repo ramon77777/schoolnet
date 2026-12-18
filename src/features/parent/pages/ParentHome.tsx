@@ -7,6 +7,9 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import { linkedStudentIds } from "@/features/parent/lib/parentChildViews";
+import { readFamilyAttendanceLabels } from "@/features/attendance/lib/attendanceApi";
 
 type AssessmentType = "Quiz" | "Devoir" | "Examen";
 
@@ -243,6 +246,11 @@ function isCurrentMonth(iso?: string) {
 }
 
 export default function ParentHome() {
+  const { user } = useAuth();
+  return <FamilyDashboard key={user?.id} />;
+}
+
+function FamilyDashboard() {
   const navigate = useNavigate();
 
   const [children, setChildren] = useState<Child[]>([]);
@@ -301,7 +309,7 @@ export default function ParentHome() {
           error: parentError,
         } = await supabase
           .from("profiles")
-          .select("child_ids")
+          .select("id")
           .eq("id", user.id)
           .eq("role", "parent")
           .maybeSingle();
@@ -310,11 +318,13 @@ export default function ParentHome() {
           throw parentError;
         }
 
-        const childIds = Array.isArray(
-          parentProfile?.child_ids,
-        )
-          ? parentProfile.child_ids
-          : [];
+        if (!parentProfile) throw new Error("Profil parent introuvable.");
+        const { data: links, error: linksError } = await supabase
+          .from("parent_links")
+          .select("student_id")
+          .eq("parent_id", user.id);
+        if (linksError) throw linksError;
+        const childIds = linkedStudentIds(links ?? []);
 
         if (childIds.length === 0) {
           setChildren([]);
@@ -326,6 +336,7 @@ export default function ParentHome() {
         const [
           childProfilesResult,
           childClassAssignmentsResult,
+          labels,
         ] = await Promise.all([
           supabase
             .from("profiles")
@@ -349,6 +360,7 @@ export default function ParentHome() {
               `,
             )
             .in("student_id", childIds),
+          readFamilyAttendanceLabels(),
         ]);
 
         if (childProfilesResult.error) {
@@ -445,6 +457,7 @@ export default function ParentHome() {
                 child.full_name?.trim() ||
                 "Élève",
               className:
+                labels.classes.get(child.id) ||
                 resolvedClassName ||
                 "Classe non renseignée",
             };

@@ -8,7 +8,9 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/auth/AuthProvider";
 
-import { getAttendanceErrorMessage } from "@/features/attendance/lib/attendanceApi";
+import { getAttendanceErrorMessage, readFamilyAttendanceLabels } from "@/features/attendance/lib/attendanceApi";
+import { attendanceRowLabel } from "@/features/attendance/lib/familyAttendanceLabels";
+import { linkedStudentIds } from "@/features/parent/lib/parentChildViews";
 
 type AttendanceStatus =
   | "present"
@@ -19,11 +21,6 @@ type JustificationStatus =
   | "pending"
   | "approved"
   | "rejected";
-
-type ParentProfileRow = {
-  id: string;
-  child_ids: string[] | null;
-};
 
 type ChildProfileRow = {
   id: string;
@@ -219,6 +216,11 @@ function justificationBadgeClass(
 }
 
 export default function ParentAttendance() {
+  const { user } = useAuth();
+  return <FamilyAttendance key={user?.id} />;
+}
+
+function FamilyAttendance() {
   const {
     user,
     loading: authLoading,
@@ -287,7 +289,7 @@ export default function ParentAttendance() {
           error: parentError,
         } = await supabase
           .from("profiles")
-          .select("id, child_ids")
+          .select("id")
           .eq("id", user.id)
           .eq("role", "parent")
           .maybeSingle();
@@ -296,10 +298,7 @@ export default function ParentAttendance() {
           throw parentError;
         }
 
-        const parent =
-          parentData as ParentProfileRow | null;
-
-        if (!parent) {
+        if (!parentData) {
           setChildren([]);
           setHistory([]);
           setSelectedChildId("");
@@ -311,9 +310,12 @@ export default function ParentAttendance() {
           return;
         }
 
-        const childIds = uniqueStrings(
-          parent.child_ids ?? [],
-        );
+        const { data: links, error: linksError } = await supabase
+          .from("parent_links")
+          .select("student_id")
+          .eq("parent_id", user.id);
+        if (linksError) throw linksError;
+        const childIds = linkedStudentIds(links ?? []);
 
         if (childIds.length === 0) {
           setChildren([]);
@@ -440,22 +442,6 @@ export default function ParentAttendance() {
             };
           });
 
-        setChildren(finalChildren);
-
-        setSelectedChildId((current) => {
-          const currentStillExists =
-            finalChildren.some(
-              (child) =>
-                child.id === current,
-            );
-
-          if (currentStillExists) {
-            return current;
-          }
-
-          return finalChildren[0]?.id ?? "";
-        });
-
         /*
          * ==================================================
          * 4. APPELS DES ENFANTS
@@ -494,6 +480,26 @@ export default function ParentAttendance() {
         const records =
           (recordsData ??
             []) as AttendanceRecordRow[];
+
+        const labels = await readFamilyAttendanceLabels(records.map((record) => record.id));
+        setChildren(finalChildren.map((child) => ({
+          ...child,
+          classLabel: labels.classes.get(child.id) ?? child.classLabel,
+        })));
+
+        setSelectedChildId((current) => {
+          const currentStillExists =
+            finalChildren.some(
+              (child) =>
+                child.id === current,
+            );
+
+          if (currentStillExists) {
+            return current;
+          }
+
+          return finalChildren[0]?.id ?? "";
+        });
 
         if (records.length === 0) {
           setHistory([]);
@@ -751,6 +757,7 @@ export default function ParentAttendance() {
                     )
                   : undefined;
 
+              const label = attendanceRowLabel(labels, record.id, classRow?.name, courseRow?.title);
               return {
                 recordId: record.id,
 
@@ -786,16 +793,12 @@ export default function ParentAttendance() {
                 classId:
                   session.class_id,
 
-                className:
-                  classRow?.name?.trim() ||
-                  "Classe",
+                className: label.className,
 
                 courseId:
                   session.course_id,
 
-                courseTitle:
-                  courseRow?.title?.trim() ||
-                  "Cours",
+                courseTitle: label.courseTitle ?? "Cours",
 
                 justification:
                   justificationByRecordId.get(

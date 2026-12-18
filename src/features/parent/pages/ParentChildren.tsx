@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {supabase} from '@/lib/supabaseClient';
+import {readFamilyAttendanceLabels} from '@/features/attendance/lib/attendanceApi';
 import {useAuth} from '@/lib/auth/AuthProvider';
 import {
  buildParentChildCards,linkedStudentIds,
@@ -64,9 +65,11 @@ export default function ParentChildren(){
    let classStudents:ParentClassStudent[]=[];
    let classes:ParentClass[]=[];
    let unavailable=false;
-   const studentsResponse=await supabase.from('class_students')
-    .select('student_id,class_id,created_at').in('student_id',studentIds)
-    .order('created_at',{ascending:false});
+   const [studentsResponse,official]=await Promise.all([
+    supabase.from('class_students').select('student_id,class_id,created_at')
+     .in('student_id',studentIds).order('created_at',{ascending:false}),
+    readFamilyAttendanceLabels(),
+   ]);
    if(studentsResponse.error){
     unavailable=true;
    }else{
@@ -82,10 +85,12 @@ export default function ParentChildren(){
    const result=buildParentChildCards({
     links,parentChildIds:parent.child_ids,profiles:studentProfiles,
     classStudents,classes,classLookupUnavailable:unavailable,
+    officialClasses:official.classes,officialLookupUnavailable:official.unavailable,
    });
    if(current()){
     setChildren(result.children);
-    setClassLookupUnavailable(unavailable);
+    setClassLookupUnavailable((unavailable||official.unavailable)&&
+     result.children.some(child=>child.classState==='unavailable'));
     setFamilyNeedsReview(
      result.linksMissingFromParentProfile>0||result.linkedProfilesNotVisible>0,
     );
