@@ -30,6 +30,8 @@ export function buildParentChildCards(input:{
  classStudents:readonly ParentClassStudent[];
  classes:readonly ParentClass[];
  classLookupUnavailable:boolean;
+ officialClasses?:ReadonlyMap<string,string>;
+ officialLookupUnavailable?:boolean;
 }):ParentChildResult{
  const ids=linkedStudentIds(input.links);
  const linked=new Set(ids);
@@ -51,10 +53,12 @@ export function buildParentChildCards(input:{
   const student=profiles.get(id);
   if(!student)return [];
   const assignment=lastAssignment.get(id);
-  const title=assignment?classes.get(assignment.class_id)?.name?.trim():null;
-  const classState:ParentChildClassState=input.classLookupUnavailable
-   ? 'unavailable'
-   : !assignment?'unassigned':title?'assigned':'unavailable';
+  const official=input.officialClasses?.get(id);
+  const title=official||(assignment?classes.get(assignment.class_id)?.name?.trim():null);
+  const classState:ParentChildClassState=official?'assigned'
+   : input.classLookupUnavailable?'unavailable'
+   : title?'assigned'
+   : assignment||input.officialLookupUnavailable?'unavailable':'unassigned';
   const classLabel=classState==='assigned'&&title
    ? title
    : classState==='unassigned'?'Affectation scolaire à venir'

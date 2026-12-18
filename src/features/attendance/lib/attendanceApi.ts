@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabaseClient";
+import { attendanceRowLabel, loadFamilyLabels } from "./familyAttendanceLabels";
 
 import type {
   AttendanceCourse,
@@ -14,6 +15,12 @@ import type {
   TeacherAttendanceClass,
   TeacherAttendanceJustificationItem,
 } from "../types/attendance.types";
+
+export function readFamilyAttendanceLabels(recordIds: readonly string[] = []) {
+  return loadFamilyLabels(recordIds, (ids) =>
+    supabase.rpc("schoolnet_family_attendance_labels", { p_record_ids: ids })
+  );
+}
 
 type DbClass = {
   id: string;
@@ -1257,6 +1264,7 @@ export async function getStudentAttendanceHistory(
   // 6. Construction de l'historique final
   // ----------------------------------------------------------
 
+  const labels = await readFamilyAttendanceLabels(recordIds);
   return records
     .map((record) => {
       const session =
@@ -1273,17 +1281,16 @@ export async function getStudentAttendanceHistory(
         ? courseById.get(session.course_id)
         : null;
 
+      const label = attendanceRowLabel(labels, record.id, classRow?.name, courseRow?.title);
       return {
         recordId: record.id,
         sessionId: session.id,
 
         classId: session.class_id,
-        className:
-          classRow?.name ?? "Classe",
+        className: label.className,
 
         courseId: session.course_id,
-        courseTitle:
-          courseRow?.title ?? null,
+        courseTitle: label.courseTitle,
 
         sessionDate: session.session_date,
         startsAt: session.starts_at,
