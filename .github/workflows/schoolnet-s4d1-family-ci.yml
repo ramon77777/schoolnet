@@ -1,0 +1,79 @@
+name: SCHOOLNET S4-D.1 family labels and justification alerts
+on:
+  push:
+    branches: [feature/schoolnet-v8-s4d1-attendance-overview-20261130]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/features/attendance/**'
+      - 'src/features/parent/pages/ParentAttendance.tsx'
+      - 'src/features/parent/pages/ParentHome.tsx'
+      - 'src/features/parent/pages/ParentChildren.tsx'
+      - 'src/features/parent/lib/parentChildViews.ts'
+      - 'supabase/proposals/s4d1_family_labels_notifications.sql'
+      - 'supabase/migrations/*_schoolnet_s4d1_family_labels_notifications.sql'
+      - 'tests/v8-s4d1/family/**'
+      - '.github/workflows/schoolnet-s4d1-family-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: schoolnet-s4d1-family-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgres:
+    name: S4D1 PostgreSQL 17 isolated family and alerts
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: s4d1_family_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d s4d1_family_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGDATABASE: s4d1_family_ci
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install shipped S4-D.1 guards in a disposable database
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d1/family/fixture.sql
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Prepare a local migration and verify the exact SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=schoolnet_s4d1_family_labels_notifications
+          shopt -s nullglob
+          files=(supabase/migrations/*_${name}.sql)
+          candidate="supabase/proposals/s4d1_family_labels_notifications.sql"
+          if [[ ${#files[@]} == 1 ]]; then
+            source_file="${files[0]}"
+            if [[ -f "$candidate" ]]; then cmp "$source_file" "$candidate"; fi
+          else
+            test ${#files[@]} -eq 0
+            source_file="$candidate"
+          fi
+          cp "$source_file" "$RUNNER_TEMP/verified-s4d1.sql"
+          cd "$(mktemp -d)"
+          supabase --version
+          supabase migration new --help
+          mkdir -p supabase/migrations
+          supabase migration new "$name"
+          output=(supabase/migrations/*_${name}.sql)
+          test ${#output[@]} -eq 1
+          cp "$RUNNER_TEMP/verified-s4d1.sql" "${output[0]}"
+          sha256sum "${output[0]}"
+          psql -X -1 -v ON_ERROR_STOP=1 -f "${output[0]}"
+      - name: Verify recipient isolation, revocations, idempotency and rollback
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/v8-s4d1/family/assert.sql
