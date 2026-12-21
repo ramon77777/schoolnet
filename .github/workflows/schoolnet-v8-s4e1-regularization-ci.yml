@@ -89,7 +89,7 @@ jobs:
           sql < supabase/migrations/20261109114749_notify_timetable_changes.sql
           sql < tests/s4e1-readers/seed.sql
           sha256sum supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql
-          sql -1 < supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql
+          sql -1 -f - < supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql
           # Ensure the package itself, rather than sequential commits, is qualified.
           sql < tests/s4e1-regularization/regularization.sql | tee "$RUNNER_TEMP/s4e1-atomic-result.txt"
           grep -Fq 'S4E1_REGULARIZATION_PASS' "$RUNNER_TEMP/s4e1-atomic-result.txt"
