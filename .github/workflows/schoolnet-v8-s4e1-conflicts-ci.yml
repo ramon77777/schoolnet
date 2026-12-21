@@ -3,6 +3,7 @@ on:
   push:
     branches: [feature/schoolnet-v8-s4e1-timetable-20261208]
     paths:
+      - 'supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4e1_rooms_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4e1_slots_CANDIDATE_ONLY.sql'
       - 'tests/s4e1-rooms/**'
@@ -11,6 +12,10 @@ on:
       - 'supabase/proposals/s4e1_conflicts_CANDIDATE_ONLY.sql'
       - 'src/features/timetable/lib/adminTimetableApi.ts'
       - '.github/workflows/schoolnet-v8-s4e1-conflicts-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql'
   workflow_dispatch:
 permissions:
   contents: read

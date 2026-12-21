@@ -3,6 +3,7 @@ on:
   push:
     branches: [feature/schoolnet-v8-s4e1-timetable-20261208]
     paths:
+      - 'supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql'
       - 'src/features/timetable/**'
       - 'src/features/teacher/pages/TeacherTimetable.tsx'
       - 'src/features/student/pages/StudentTimetable.tsx'
@@ -11,6 +12,10 @@ on:
       - 'src/layouts/DashboardLayout.tsx'
       - 'tests/s4e1-visual/**'
       - '.github/workflows/schoolnet-v8-s4e1-visual-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/proposals/s4e1_atomic_release_CANDIDATE_ONLY.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,6 +44,9 @@ jobs:
           export SCHOOLNET_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
           test -n "$SCHOOLNET_CHROME_PATH"
           node tests/s4e1-visual/browser.mjs
+      - name: Audit every production source referencing the legacy calendar
+        run: |
+          git grep -n -E 'timetable_slots|schoolnet_legacy_slot_write' -- src supabase/functions
       - name: Synthetic screenshots only
         if: always()
         uses: actions/upload-artifact@v4
