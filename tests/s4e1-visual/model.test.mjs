@@ -7,8 +7,8 @@ const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const schoolId=id(1),yearId=id(2);
 const room={id:id(3),schoolId,code:"SAL-000001",name:"Salle 01",capacity:45,notes:null,isActive:true,version:1,updatedAt:"2026-12-08T10:00:00Z"};
 const slot={id:id(4),schoolId,yearId,classId:id(5),className:"6e A",courseId:id(6),courseTitle:"Mathématiques",teacherId:id(7),teacherName:"Enseignant A",assignmentId:id(8),linkId:id(9),roomId:room.id,roomName:room.name,day:1,startsAt:"08:00:00",endsAt:"10:00:00",notes:null,isActive:true,version:1,updatedAt:room.updatedAt,sourceAvailable:true};
-test("default closed release and no fixture in real adapter",()=>{
- assert.equal(SCHOOL_TIMETABLE_RELEASED,false);
+test("coordinated open release and no fixture in real adapter",()=>{
+ assert.equal(SCHOOL_TIMETABLE_RELEASED,true);
  const api=readFileSync("src/features/timetable/lib/schoolTimetableApi.ts","utf8");
  assert.match(api,/!SCHOOL_TIMETABLE_RELEASED\|\|areSchoolAssignmentsReadOnly\(\)/);
  assert.doesNotMatch(api,/fixture|\.from\(/);

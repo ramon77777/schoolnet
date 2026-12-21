@@ -7,9 +7,9 @@ const read=p=>readFileSync(p,"utf8");
 const main="e2824230e12dcc044f8db6aae3ce2feb2f7a59d6";
 const path="src/features/timetable/lib/adminTimetableApi.ts";
 const names=["createAdminTimetableSlot","updateAdminTimetableSlot","setAdminTimetableSlotActive","deleteAdminTimetableSlot"];
-test("R1: both timetable switches closed and no environment switch",()=>{
- assert.equal(SCHOOL_TIMETABLE_LEGACY_RPC_READY,false);
- assert.equal(SCHOOL_TIMETABLE_RELEASED,false);
+test("E.1.7: both timetable switches open only for the coordinated SQL release",()=>{
+ assert.equal(SCHOOL_TIMETABLE_LEGACY_RPC_READY,true);
+ assert.equal(SCHOOL_TIMETABLE_RELEASED,true);
  assert.doesNotMatch(read("src/features/timetable/lib/schoolTimetableRelease.ts"),/import\.meta|window|localStorage/);
 });
 test("R1: pre-cutover V1 operations exactly preserved, no error fallback",()=>{
@@ -38,7 +38,9 @@ test("both branch route and navigation sets present, laboratory gates unchanged"
  const cfg=JSON.parse(read("vercel.json"));
  assert.equal(cfg.git.deploymentEnabled["release/schoolnet-v8-consolidation-20261208"],false);
 });
-test("no additional official migrations from timetable/publication candidates",()=>{
+test("only the qualified atomic timetable migration may join existing official migrations",()=>{
  const names=execFileSync("git",["ls-tree","-r","--name-only","HEAD","supabase/migrations"],{encoding:"utf8"}).trim().split("\n");
- assert.ok(!names.some(n=>/s4e1_|s4g6c[23]/i.test(n)));
+ const timetable=names.filter(n=>/s4e1_/i.test(n));
+ assert.ok(timetable.length<=1 && timetable.every(n=>/\/\d{14}_s4e1_atomic_release\.sql$/.test(n)));
+ assert.ok(!names.some(n=>/s4g6c[23]/i.test(n)));
 });

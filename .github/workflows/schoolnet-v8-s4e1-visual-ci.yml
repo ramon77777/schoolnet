@@ -44,6 +44,9 @@ jobs:
           export SCHOOLNET_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
           test -n "$SCHOOLNET_CHROME_PATH"
           node tests/s4e1-visual/browser.mjs
+      - name: Audit every production source referencing the legacy calendar
+        run: |
+          git grep -n -E 'timetable_slots|schoolnet_legacy_slot_write' -- src supabase/functions
       - name: Synthetic screenshots only
         if: always()
         uses: actions/upload-artifact@v4
