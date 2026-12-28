@@ -1,6 +1,8 @@
 \set ON_ERROR_STOP on
 -- Run after the S4-E.2-A isolated suite, which intentionally revoked this fixture.
 UPDATE public.schoolnet_school_student_class_assignments SET status='active',revoked_at=NULL WHERE student_id=public.qa_id(5);
+SELECT public.qa_assert((SELECT count(*)=1 FROM schoolnet_private.s4e2_live_sessions WHERE title='Cours A' AND cancelled_at IS NOT NULL),'inherited cancelled fixture exists');
+SELECT set_config('qa.e2a',(SELECT id::text FROM schoolnet_private.s4e2_live_sessions WHERE title='Cours A' AND cancelled_at IS NOT NULL),false);
 SELECT public.qa_assert(NOT has_function_privilege('anon','public.schoolnet_school_live_authorize(uuid,boolean)','EXECUTE') AND NOT has_function_privilege('service_role','public.schoolnet_school_live_authorize(uuid,boolean)','EXECUTE'),'authorization RPC caller only');
 SELECT public.qa_claim(4);
 SET ROLE authenticated;

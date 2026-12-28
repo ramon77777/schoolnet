@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 jobs:
-  official-live:
+  sql-qualification:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -52,6 +52,13 @@ jobs:
           sql < supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql
           sql < tests/s4e2-live/integration.sql | tee "$RUNNER_TEMP/s4e2-integration-result.txt"
           grep -Fq 'S4E2_LIVE_INTEGRATION_PASS' "$RUNNER_TEMP/s4e2-integration-result.txt"
+  app-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Install pinned application dependencies
         run: npm ci
       - name: Test video provider and browser client with disconnected mocks
