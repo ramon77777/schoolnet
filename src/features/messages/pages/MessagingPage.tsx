@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import type { FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -32,6 +33,7 @@ type ConversationRow = {
 
 type ContactRow = {
   id: string;
+  scope_key?: string;
   full_name: string | null;
   role: string | null;
   class_name: string | null;
@@ -166,6 +168,9 @@ function roleLabel(role: string | null) {
     case "parent":
       return "Parent / Tuteur";
 
+    case "school_admin":
+      return "Responsable d’établissement";
+
     case "admin":
       return "Administration";
 
@@ -185,6 +190,7 @@ function roleBadgeClass(role: string | null) {
     case "parent":
       return "bg-amber-50 text-amber-700";
 
+    case "school_admin":
     case "admin":
       return "bg-emerald-50 text-emerald-700";
 
@@ -273,16 +279,58 @@ const EMOJI_GROUPS = [
 
 export default function MessagingPage() {
   const { user, loading: authLoading } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const official = user?.role === "school_admin" || params.get("context") === "school";
+  const requestedConversation = params.get("conversation");
+  const messageRequest = useRef(0);
+  const contactRequest = useRef(0);
+  const conversationRequest = useRef(0);
+  const sendAttempt = useRef<{ conversationId: string; body: string; id: string } | null>(null);
+  const [nextContactCursor, setNextContactCursor] = useState<string | null>(null);
 
-  const [conversations, setConversations] = useState<
-    ConversationRow[]
-  >([]);
+  const [allConversations, setConversations] = useState<ConversationRow[]>([]);
+  const conversations = useMemo(
+    () => allConversations.filter(row => (row.conversation_type === "school") === official),
+    [allConversations, official],
+  );
 
   const [contacts, setContacts] = useState<ContactRow[]>([]);
-  const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [allMessages, setMessages] = useState<MessageRow[]>([]);
 
   const [selectedConversationId, setSelectedConversationId] =
     useState<string | null>(null);
+
+  const messages = useMemo(
+    () => selectedConversationId && conversations.some(row => row.conversation_id === selectedConversationId)
+      ? allMessages.filter(row => row.conversation_id === selectedConversationId) : [],
+    [allMessages, conversations, selectedConversationId],
+  );
+
+  function chooseConversation(id: string | null) {
+    ++messageRequest.current;
+    setMessages([]);
+    setDraft("");
+    setSelectedConversationId(id);
+    const next = new URLSearchParams();
+    next.set("context", official ? "school" : "legacy");
+    if (id) next.set("conversation", id);
+    setParams(next, { replace: true });
+  }
+
+  function switchContext(nextOfficial: boolean) {
+    ++messageRequest.current;
+    ++contactRequest.current;
+    ++conversationRequest.current;
+    setMessages([]);
+    setContacts([]);
+    setNextContactCursor(null);
+    setSelectedConversationId(null);
+    setDraft("");
+    setError(null);
+    setContactSearch("");
+    setNewMessageOpen(false);
+    setParams({ context: nextOfficial ? "school" : "legacy" }, { replace: true });
+  }
 
   const [conversationSearch, setConversationSearch] =
     useState("");
@@ -393,6 +441,7 @@ export default function MessagingPage() {
   }, [conversationSearch, conversations]);
 
   const filteredContacts = useMemo(() => {
+    if (official) return contacts;
     const query = contactSearch
       .trim()
       .toLocaleLowerCase("fr");
@@ -413,7 +462,7 @@ export default function MessagingPage() {
 
       return searchable.includes(query);
     });
-  }, [contactSearch, contacts]);
+  }, [contactSearch, contacts, official]);
 
   const loadConversations = useCallback(
     async (silent = false) => {
@@ -423,6 +472,7 @@ export default function MessagingPage() {
         return;
       }
 
+      const request = ++conversationRequest.current;
       try {
         if (!silent) {
           setLoadingConversations(true);
@@ -447,12 +497,18 @@ export default function MessagingPage() {
                 (row) => !row.archived_at,
             );
 
+        if (request !== conversationRequest.current) return;
         setConversations(visibleRows);
+        const scopedRows = visibleRows.filter(row => (row.conversation_type === "school") === official);
 
         setSelectedConversationId((current) => {
+            if (requestedConversation) {
+                return scopedRows.some(row => row.conversation_id === requestedConversation)
+                    ? requestedConversation : null;
+            }
             if (
                 current &&
-                visibleRows.some(
+                scopedRows.some(
                 (row) =>
                     row.conversation_id === current,
                 )
@@ -461,11 +517,15 @@ export default function MessagingPage() {
             }
 
             return (
-                visibleRows[0]?.conversation_id ??
+                scopedRows[0]?.conversation_id ??
                 null
             );
         });
       } catch (err) {
+        if (request !== conversationRequest.current) return;
+        setConversations([]);
+        setSelectedConversationId(null);
+        setMessages([]);
         console.error(
           "[MessagingPage] loadConversations:",
           err,
@@ -475,12 +535,10 @@ export default function MessagingPage() {
           "Impossible de charger vos conversations.",
         );
       } finally {
-        if (!silent) {
-          setLoadingConversations(false);
-        }
+        if (request === conversationRequest.current) setLoadingConversations(false);
       }
     },
-    [user],
+    [user, official, requestedConversation],
   );
 
   const loadMessages = useCallback(
@@ -493,6 +551,7 @@ export default function MessagingPage() {
         return;
       }
 
+      const request = ++messageRequest.current;
       try {
         if (!silent) {
           setLoadingMessages(true);
@@ -515,7 +574,26 @@ export default function MessagingPage() {
         const rows =
           (data ?? []) as unknown as MessageRow[];
 
+        if (request !== messageRequest.current) return;
         setMessages(rows);
+
+        if (official) {
+          const newest = rows[rows.length - 1];
+          if (newest) {
+            const { data: marked, error: markError } = await supabase.rpc("schoolnet_school_chat_mark_read", {
+              p_conversation: conversationId,
+              p_through_message: newest.id,
+            });
+            if (request !== messageRequest.current) return;
+            if (markError || marked !== true) {
+              setMessages([]);
+              void loadConversations(true);
+              return;
+            }
+          }
+          void loadConversations(true);
+          return;
+        }
 
         const { error: readError } =
           await supabase
@@ -539,6 +617,8 @@ export default function MessagingPage() {
 
         void loadConversations(true);
       } catch (err) {
+        if (request !== messageRequest.current) return;
+        setMessages([]);
         console.error(
           "[MessagingPage] loadMessages:",
           err,
@@ -548,50 +628,42 @@ export default function MessagingPage() {
           "Impossible de charger les messages de cette conversation.",
         );
       } finally {
-        if (!silent) {
-          setLoadingMessages(false);
-        }
+        if (request === messageRequest.current) setLoadingMessages(false);
       }
     },
-    [loadConversations, user],
+    [loadConversations, user, official],
   );
 
-  const loadContacts = useCallback(async () => {
+  const officialSearch = official ? contactSearch.trim().slice(0, 100) : "";
+  const loadContacts = useCallback(async (after: string | null = null) => {
     if (!user || user.isDemo) {
       setContacts([]);
       return;
     }
-
+    const request = ++contactRequest.current;
     try {
       setLoadingContacts(true);
       setContactError(null);
-
-      const { data, error: contactsError } =
-        await supabase.rpc(
-          "chat_available_contacts",
-        );
-
-      if (contactsError) {
-        throw contactsError;
-      }
-
-      const rows =
-        (data ?? []) as unknown as ContactRow[];
-
-      setContacts(rows);
+      const result = official
+        ? await supabase.rpc("schoolnet_school_chat_contacts", {
+            p_after: after, p_search: officialSearch || null, p_limit: 100,
+          })
+        : await supabase.rpc("chat_available_contacts");
+      if (request !== contactRequest.current) return;
+      if (result.error) throw result.error;
+      const rows = (result.data ?? []) as unknown as ContactRow[];
+      setContacts(current => after ? [...current, ...rows] : rows);
+      setNextContactCursor(official && rows.length === 100 ? rows[rows.length - 1]?.scope_key ?? null : null);
     } catch (err) {
-      console.error(
-        "[MessagingPage] loadContacts:",
-        err,
-      );
-
-      setContactError(
-        "Impossible de charger les utilisateurs disponibles.",
-      );
+      if (request !== contactRequest.current) return;
+      setContacts([]);
+      setNextContactCursor(null);
+      console.error("[MessagingPage] loadContacts:", err);
+      setContactError("Impossible de charger les utilisateurs disponibles.");
     } finally {
-      setLoadingContacts(false);
+      if (request === contactRequest.current) setLoadingContacts(false);
     }
-  }, [user]);
+  }, [user, official, officialSearch]);
 
   useEffect(() => {
     if (authLoading) {
@@ -599,6 +671,7 @@ export default function MessagingPage() {
     }
 
     void loadConversations();
+    return () => { ++conversationRequest.current; };
   }, [authLoading, loadConversations]);
 
   useEffect(() => {
@@ -608,6 +681,7 @@ export default function MessagingPage() {
     }
 
     void loadMessages(selectedConversationId);
+    return () => { ++messageRequest.current; };
   }, [
     loadMessages,
     selectedConversationId,
@@ -618,8 +692,14 @@ export default function MessagingPage() {
       return;
     }
 
-    void loadContacts();
-  }, [loadContacts, newMessageOpen]);
+    setContacts([]);
+    setNextContactCursor(null);
+    const timer = window.setTimeout(() => { void loadContacts(); }, official ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      ++contactRequest.current;
+    };
+  }, [loadContacts, newMessageOpen, official]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -723,11 +803,31 @@ export default function MessagingPage() {
     };
   }, [loadConversations, user]);
 
+  // Official messages are retrieved via a checked RPC, never raw Realtime payloads.
+  // Notifications are a signal only; polling covers a disconnected/revoked subscription.
+  useEffect(() => {
+    if (!official || !selectedConversationId || !user || user.isDemo) return;
+    const id = selectedConversationId;
+    const refresh = () => { void loadMessages(id, true); };
+    const channel = supabase.channel(`schoolnet-school-chat-notice-${id}-${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+        payload => { if (payload.new.related_id === id && String(payload.new.event_key).startsWith("schoolnet_v2_chat:")) refresh(); })
+      .subscribe();
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      void supabase.removeChannel(channel);
+    };
+  }, [official, selectedConversationId, user, loadMessages]);
+
   /*
-   * Realtime sur la conversation actuellement ouverte.
+   * Realtime sur la conversation historique actuellement ouverte.
    */
   useEffect(() => {
     if (
+      official ||
       !selectedConversationId ||
       !user ||
       user.isDemo
@@ -763,18 +863,7 @@ export default function MessagingPage() {
                 table: "chat_messages",
                 filter: `conversation_id=eq.${selectedConversationId}`,
             },
-            (payload) => {
-                const updatedMessage =
-                payload.new as MessageRow;
-
-                setMessages((current) =>
-                current.map((message) =>
-                    message.id === updatedMessage.id
-                    ? updatedMessage
-                    : message,
-                ),
-                );
-            },
+            () => { void loadMessages(selectedConversationId, true); },
         )
       .subscribe();
 
@@ -785,6 +874,7 @@ export default function MessagingPage() {
     loadMessages,
     selectedConversationId,
     user,
+    official,
   ]);
 
   async function openConversationWith(
@@ -801,12 +891,9 @@ export default function MessagingPage() {
       const {
         data,
         error: conversationError,
-      } = await supabase.rpc(
-        "chat_get_or_create_direct_conversation",
-        {
-          p_target_user_id: contact.id,
-        },
-      );
+      } = official
+        ? await supabase.rpc("schoolnet_school_chat_open", { p_scope_key: contact.scope_key, p_peer: contact.id })
+        : await supabase.rpc("chat_get_or_create_direct_conversation", { p_target_user_id: contact.id });
 
       if (conversationError) {
         throw conversationError;
@@ -833,7 +920,7 @@ export default function MessagingPage() {
 
       await loadConversations(true);
 
-      setSelectedConversationId(data);
+      chooseConversation(data);
       setNewMessageOpen(false);
       setContactSearch("");
     } catch (err) {
@@ -987,7 +1074,7 @@ async function archiveConversationForMe() {
       ),
     );
 
-    setSelectedConversationId(null);
+    chooseConversation(null);
     setMessages([]);
 
     setArchiveConversationOpen(false);
@@ -1010,6 +1097,7 @@ async function archiveConversationForMe() {
 
     async function confirmDeleteMessage() {
         if (
+            official ||
             !deleteTarget ||
             !user ||
             user.isDemo
@@ -1108,20 +1196,29 @@ async function archiveConversationForMe() {
       setSending(true);
       setError(null);
 
-      const { error: sendError } =
-        await supabase
-          .from("chat_messages")
-          .insert({
-            conversation_id:
-              selectedConversationId,
-            sender_id: user.id,
-            body,
-          });
+      let sendError;
+      if (official) {
+        const previous = sendAttempt.current;
+        const id = previous?.conversationId === selectedConversationId && previous.body === body
+          ? previous.id : crypto.randomUUID();
+        sendAttempt.current = { conversationId: selectedConversationId, body, id };
+        const result = await supabase.rpc("schoolnet_school_chat_send", {
+          p_conversation: selectedConversationId, p_message: id, p_body: body,
+        });
+        sendError = result.error;
+        if (!sendError && result.data !== id) throw new Error("Réponse d’envoi invalide.");
+      } else {
+        const result = await supabase.from("chat_messages").insert({
+          conversation_id: selectedConversationId, sender_id: user.id, body,
+        });
+        sendError = result.error;
+      }
 
       if (sendError) {
         throw sendError;
       }
 
+      sendAttempt.current = null;
       setDraft("");
 
       setEmojiOpen(false);
@@ -1230,6 +1327,21 @@ async function archiveConversationForMe() {
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
+      )}
+
+      {user?.role !== "school_admin" && (
+        <nav aria-label="Type de messagerie" className="flex gap-2 flex-wrap">
+          <button type="button" aria-pressed={!official} onClick={() => switchContext(false)}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold ${!official ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"}`}>Messagerie historique</button>
+          {user?.role !== "admin" && (
+            <button type="button" aria-pressed={official} onClick={() => switchContext(true)}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold ${official ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"}`}>Messagerie scolaire officielle</button>
+          )}
+        </nav>
+      )}
+      {official && <p className="text-sm text-gray-600">Contacts autorisés selon l’établissement, l’année, la classe et les liens familiaux actifs. Les échanges officiels sont conservés ; vous pouvez les masquer ou les archiver.</p>}
+      {requestedConversation && !loadingConversations && !selectedConversation && (
+        <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Cette conversation n’est plus accessible.</p>
       )}
 
       {/* Interface principale */}
@@ -1349,7 +1461,7 @@ async function archiveConversationForMe() {
                           }
                           type="button"
                           onClick={() =>
-                            setSelectedConversationId(
+                            chooseConversation(
                               conversation.conversation_id,
                             )
                           }
@@ -1761,7 +1873,7 @@ async function archiveConversationForMe() {
                                     </span>
                                     </button>
 
-                                    {isMine && !isDeleted && (
+                                    {isMine && !isDeleted && !official && (
                                     <>
                                         <div className="my-1 h-px bg-gray-100" />
 
@@ -2213,7 +2325,7 @@ async function archiveConversationForMe() {
                     {filteredContacts.map(
                       (contact) => (
                         <button
-                          key={contact.id}
+                          key={contact.scope_key ?? contact.id}
                           type="button"
                           disabled={
                             creatingConversation
@@ -2268,12 +2380,18 @@ async function archiveConversationForMe() {
                   </div>
                 )}
               </div>
+              {official && nextContactCursor && (
+                <button type="button" disabled={loadingContacts} onClick={() => void loadContacts(nextContactCursor)}
+                  className="mt-3 w-full rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-blue-700">
+                  Charger plus de contacts
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
       {/* Confirmation de suppression */}
-      {deleteTarget && (
+      {!official && deleteTarget && (
         <div
           className="
             fixed inset-0 z-[100]
