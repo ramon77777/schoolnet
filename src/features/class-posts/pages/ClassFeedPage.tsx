@@ -2,8 +2,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import {
   archiveClassPost,
@@ -11,6 +13,7 @@ import {
   deleteClassPost,
   getClassPostArchiveFeed,
   getClassPostFeed,
+  getClassPostDetail,
   getPublishableClasses,
   markClassPostAsRead,
   restoreClassPost,
@@ -200,6 +203,10 @@ function getPriorityClasses(
 }
 
 export default function ClassFeedPage() {
+  const [searchParams] = useSearchParams();
+  const requestedPost = searchParams.get("post");
+  const loadInProgress = useRef(false);
+  const requestedHandled = useRef<string | null>(null);
   const [posts, setPosts] = useState<ClassPost[]>([]);
   const [
     publishableClasses,
@@ -287,6 +294,8 @@ export default function ClassFeedPage() {
 
   const loadData = useCallback(
     async (silent = false) => {
+      if (loadInProgress.current) return;
+      loadInProgress.current = true;
       try {
         if (silent) {
           setRefreshing(true);
@@ -303,8 +312,18 @@ export default function ClassFeedPage() {
             getPublishableClasses(),
           ]);
 
+        if (requestedPost && !feedResult.some(post => post.id === requestedPost)) {
+          const detail = await getClassPostDetail(requestedPost);
+          if (detail) feedResult.push(detail);
+        }
         setPosts(feedResult);
         setPublishableClasses(classesResult);
+        // Do not leave a revoked publication open after a checked refresh.
+        setSelectedPost(current => current ? (feedResult.find(p => p.id === current.id) ?? null) : null);
+        setEditTarget(current => current && feedResult.some(p => p.id === current.id && p.can_edit) ? current : null);
+        setArchiveTarget(current => current && feedResult.some(p => p.id === current.id && p.can_manage) ? current : null);
+        setDeleteTarget(current => current && feedResult.some(p => p.id === current.id && p.can_manage) ? current : null);
+
 
         /*
         * Les archives sont réservées aux utilisateurs
@@ -331,20 +350,44 @@ export default function ClassFeedPage() {
           setArchivedPosts([]);
         }
       } catch (loadError) {
-        setError(
-          getErrorMessage(loadError),
-        );
+        setPosts([]);
+        setArchivedPosts([]);
+        setPublishableClasses([]);
+        setSelectedPost(null);
+        setEditTarget(null);
+        setArchiveTarget(null);
+        setDeleteTarget(null);
+        setRestoreTarget(null);
+        setError(getErrorMessage(loadError));
       } finally {
+        loadInProgress.current = false;
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [],
+    [requestedPost],
   );
 
   useEffect(() => {
     void loadData();
+    const wake = () => { if (document.visibilityState === "visible") void loadData(true); };
+    const timer = window.setInterval(wake, 30000);
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
+    };
   }, [loadData]);
+
+  useEffect(() => {
+    if (!requestedPost || loading || requestedHandled.current === requestedPost) return;
+    requestedHandled.current = requestedPost;
+    const found = posts.find(post => post.id === requestedPost);
+    if (found) setSelectedPost(found);
+    else setPostActionError("Cette publication n’est plus accessible.");
+  }, [requestedPost, loading, posts]);
 
   const currentPosts =
     feedView === "archived"
