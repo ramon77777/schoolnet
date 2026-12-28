@@ -48,7 +48,7 @@ function roleInitial(role: UserRole) {
 
 function messagingPath(role: UserRole) {
   if (role === "admin") return "/app/admin/messages";
-  if (role === "school_admin") return "/app/school/dashboard";
+  if (role === "school_admin") return "/app/school/messages";
   if (role === "teacher") return "/app/teacher/messages";
   if (role === "parent") return "/app/parent/messages";
   return "/app/student/messages";
@@ -554,6 +554,7 @@ export default function DashboardLayout() {
               Administration de l’établissement
             </div>
             <NavLink className={navItem} to="/app/school/dashboard">🏫 Mon établissement</NavLink>
+            <NavLink className={navItem} to="/app/school/messages">💬 Messagerie scolaire{unreadCount > 0 ? ` (${unreadCount})` : ""}</NavLink>
             <NavLink className={navItem} to="/app/school/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/school/teachers">👩‍🏫 Enseignants</NavLink>
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>
@@ -1121,7 +1122,7 @@ export default function DashboardLayout() {
                       "
                       onClick={() => {
                         dismissIncomingAlert();
-                        navigate(messagesUrl);
+                        navigate(`${messagesUrl}?context=${incomingAlert.official ? "school" : "legacy"}&conversation=${encodeURIComponent(incomingAlert.conversationId)}`);
                       }}
                     >
                       Ouvrir la conversation

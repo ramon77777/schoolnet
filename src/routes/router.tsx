@@ -426,6 +426,7 @@ export const router = createBrowserRouter([
             children: [
               { path: "school", element: <Navigate to="/app/school/dashboard" replace /> },
               { path: "school/dashboard", element: <LocalSchoolDashboard /> },
+              { path: "school/messages", element: <MessagingPage /> },
               { path: "school/classes", element: <LocalSchoolClasses /> },
               { path: "school/teachers", element: <LocalSchoolTeachers /> },
               { path: "school/students", element: <LocalSchoolStudents /> },
