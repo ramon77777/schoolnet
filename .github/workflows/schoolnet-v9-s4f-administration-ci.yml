@@ -1,0 +1,55 @@
+name: "SCHOOLNET V9 S4-F - local administration qualification"
+on:
+  push:
+    branches: [feature/schoolnet-v9-s4f-administration-20261228]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: s4f-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  local-admin-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify canonical school administration policies in disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..90}; do
+            if docker exec "$id" pg_isready -h localhost -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -h localhost -U postgres
+          sql() { docker exec -i "$id" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+          sql < tests/s4f-administration/baseline.sql
+          sql < supabase/migrations/20261110111827_schoolnet_schools_security_foundation.sql
+          sql < supabase/migrations/20261117123824_schoolnet_s2a_classes_tenant_foundation.sql
+          sql < supabase/migrations/20261117150838_schoolnet_s2b_school_class_rpc_and_catalog.sql
+          sql < tests/s4f-administration/qualification.sql | tee "$RUNNER_TEMP/s4f.txt"
+          grep -Fq S4F_ADMINISTRATION_AB_PASS "$RUNNER_TEMP/s4f.txt"
+  local-admin-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: Verify read-only UI contracts and S4-E.4 regression
+        run: node --test tests/s4f-administration/ui-contract.test.mjs tests/s4e4-communication/ui-contract.test.mjs tests/s4e3-messaging/ui-contract.test.mjs
+      - name: Lint changed files
+        run: npm exec -- eslint src/features/schools/pages/LocalSchoolDashboard.tsx src/features/schools/components/LocalSchoolAdministrationPanel.tsx src/features/schools/lib/localSchoolAdministrationApi.ts
+      - name: Build existing app
+        run: npm run build
+      - name: Desktop and mobile browser fixtures
+        run: node tests/s4f-administration/browser.mjs
