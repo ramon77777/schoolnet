@@ -117,8 +117,8 @@ BEGIN
      (a.valid_until>v_now AND NOT schoolnet_private.s4e2_admission_still_valid(s.id,s.room_generation,a.auth_session_id,a.user_id,a.member_role))))
   ORDER BY s.id LIMIT p_limit FOR UPDATE OF s SKIP LOCKED
  LOOP
-  INSERT INTO schoolnet_private.s4e2_live_retired_rooms(session_id,generation,previous_started_at)
-    VALUES(v_session.id,v_session.room_generation,v_session.started_at) ON CONFLICT DO NOTHING;
+  INSERT INTO schoolnet_private.s4e2_live_retired_rooms(session_id,generation,previous_started_at,retired_at,next_attempt_at)
+    VALUES(v_session.id,v_session.room_generation,v_session.started_at,v_now,v_now) ON CONFLICT DO NOTHING;
   UPDATE schoolnet_private.s4e2_live_sessions SET room_generation=room_generation+1,started_at=NULL WHERE id=v_session.id;
  END LOOP;
  WITH picked AS (
