@@ -1,9 +1,10 @@
 name: SCHOOLNET V9 S4-E.3 - official school messaging qualification
 on:
   push:
-    branches: [feature/schoolnet-v9-s4e3-messaging-20261228]
+    branches: [feature/schoolnet-v9-s4e3-messaging-20261228, feature/schoolnet-v9-s4e3-performance-20261228]
     paths:
       - 'supabase/proposals/s4e3_chat_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e3_chat_PERFORMANCE_CANDIDATE_ONLY.sql'
       - 'tests/s4e3-messaging/**'
       - 'src/features/messages/**'
       - 'src/features/messaging/**'
@@ -40,6 +41,9 @@ jobs:
           sql < supabase/proposals/s4e3_chat_CANDIDATE_ONLY.sql
           sql < tests/s4e3-messaging/qualification.sql | tee "$RUNNER_TEMP/qualification.txt"
           grep -Fq S4E3_SCHOOL_CHAT_PASS "$RUNNER_TEMP/qualification.txt"
+          cat tests/s4e3-messaging/performance-before.sql supabase/proposals/s4e3_chat_PERFORMANCE_CANDIDATE_ONLY.sql tests/s4e3-messaging/performance-after.sql | sql
+          sql < tests/s4e3-messaging/qualification.sql | tee "$RUNNER_TEMP/performance-qualification.txt"
+          grep -Fq S4E3_SCHOOL_CHAT_PASS "$RUNNER_TEMP/performance-qualification.txt"
   school-chat-app:
     runs-on: ubuntu-latest
     timeout-minutes: 15

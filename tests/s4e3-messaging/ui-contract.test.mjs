@@ -50,3 +50,15 @@ test("school raw message path denied; server evaluates link and current year", (
   assert.match(page,/if \(!official \|\| !selectedConversationId/);
   assert.match(page,/loadMessages\(id, true\)/);
 });
+
+test("unchanged official refresh avoids duplicate receipts and list calls without bypassing access checks", () => {
+  const block = page.slice(page.indexOf("const loadMessages = useCallback"), page.indexOf("const loadContacts = useCallback"));
+  assert.match(block,/chat_message_list/);
+  assert.match(block,/acknowledged\?\.userId === user\.id/);
+  assert.match(block,/acknowledged\.conversationId === conversationId/);
+  assert.match(block,/acknowledged\.messageId === newest\.id/);
+  assert.match(block,/if \(markError \|\| marked !== true\) \{\s*readAcknowledgement\.current = null;\s*setMessages\(\[\]\)/);
+  assert.match(block,/readAcknowledgement\.current = \{ userId: user\.id, conversationId, messageId: newest\.id \}/);
+  assert.match(block,/else if \(!silent\)/);
+  assert.match(page,/const timer = window\.setInterval\(refresh, 15000\)/);
+});
