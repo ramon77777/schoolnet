@@ -5,6 +5,8 @@ on:
     paths:
       - 'supabase/proposals/s4e2_live_foundation_CANDIDATE_ONLY.sql'
       - 'supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e2_live_revocation_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e2_live_scheduler_CANDIDATE_ONLY.sql'
       - 'supabase/functions/schoolnet-live/**'
       - 'src/features/live/**'
       - 'tests/s4e2-live/**'
@@ -52,6 +54,9 @@ jobs:
           sql < supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql
           sql < tests/s4e2-live/integration.sql | tee "$RUNNER_TEMP/s4e2-integration-result.txt"
           grep -Fq 'S4E2_LIVE_INTEGRATION_PASS' "$RUNNER_TEMP/s4e2-integration-result.txt"
+          sql < supabase/proposals/s4e2_live_revocation_CANDIDATE_ONLY.sql
+          sql < tests/s4e2-live/revocation.sql | tee "$RUNNER_TEMP/s4e2-revocation-result.txt"
+          grep -Fq 'S4E2_LIVE_REVOCATION_PASS' "$RUNNER_TEMP/s4e2-revocation-result.txt"
   app-qualification:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -110,7 +110,7 @@ function OfficialLivePanel({ role }: { role: OfficialRole }) {
     if (role !== "teacher" || busy || !window.confirm("Annuler cette séance officielle ?")) return;
     setBusy(true); setError(""); setSuccess("");
     try {
-      await cancelOfficialLive(item.id); setSuccess("Séance annulée."); reload();
+      await cancelOfficialLive(item.id); setSuccess("Séance annulée. La fermeture de la salle est traitée côté serveur."); reload();
     } catch (cause) { setError(displayError(cause)); }
     finally { setBusy(false); }
   }
@@ -182,7 +182,7 @@ function OfficialLivePanel({ role }: { role: OfficialRole }) {
               <p className="text-sm text-gray-700">{dateFormatter.format(new Date(item.startsAt))} — {dateFormatter.format(new Date(item.endsAt))}</p>
               <div className="flex flex-wrap gap-2">
                 {canJoin(item, role) && <button className="sn-btn-primary" disabled={busy} onClick={() => navigate(`/app/${role}/live/${item.id}?context=school`)}>{role === "teacher" ? item.status === "live" ? "Rejoindre" : "Ouvrir le cours" : "Rejoindre le cours"}</button>}
-                {role === "teacher" && item.status === "scheduled" && <button className="sn-btn-ghost" disabled={busy} onClick={() => void cancel(item)}>Annuler</button>}
+                {role === "teacher" && (item.status === "scheduled" || item.status === "live") && <button className="sn-btn-ghost" disabled={busy} onClick={() => void cancel(item)}>Annuler</button>}
                 {role === "student" && item.status === "scheduled" && <p className="text-xs text-gray-500">En attente de l’ouverture par l’enseignant.</p>}
               </div>
             </article>

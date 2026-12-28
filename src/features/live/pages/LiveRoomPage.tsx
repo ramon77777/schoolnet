@@ -218,6 +218,7 @@ export default function LiveRoomPage() {
     let muteThisJoin = false;
     let connected = false;
     let verifying = false;
+    let generation: number | undefined;
 
     leavingRef.current = false;
     pausingRef.current = false;
@@ -244,6 +245,7 @@ export default function LiveRoomPage() {
         // Un nouveau jeton est demande pour chaque connexion ou reprise.
         const access = await getLiveAccess(liveSessionId, official ? "school" : undefined);
         if (official && access.is_teacher !== (liveRole === "teacher")) throw new Error("Rôle vidéo non autorisé.");
+        generation = access.room_generation;
         if (cancelled || leavingRef.current) return;
 
         await frame.join({
@@ -377,9 +379,9 @@ export default function LiveRoomPage() {
     // Ordinary V1 meetings keep their existing behavior. Provider-level eviction remains a release gate.
     const interval = official ? window.setInterval(() => {
       const frame = currentFrame;
-      if (!frame || !connected || verifying || cancelled || leavingRef.current || pausingRef.current) return;
+      if (!frame || !connected || verifying || cancelled || leavingRef.current || pausingRef.current || generation === undefined) return;
       verifying = true;
-      void verifyOfficialLiveAccess(liveSessionId).catch(async () => {
+      void verifyOfficialLiveAccess(liveSessionId, generation).catch(async () => {
         if (cancelled || leavingRef.current || !connected) return;
         connected = false;
         pausingRef.current = true;
@@ -519,7 +521,7 @@ export default function LiveRoomPage() {
             Salle de cours en direct
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            Caméra, micro, partage d’écran et participants dans SCHOOLNET.
+            {official ? "Accès officiel renouvelable : en cas de fermeture de la salle, utilisez Reprendre après vérification de vos droits." : "Caméra, micro, partage d’écran et participants dans SCHOOLNET."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

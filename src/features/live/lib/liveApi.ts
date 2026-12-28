@@ -45,6 +45,7 @@ export type DailyAccess = {
   meeting_token: string;
   is_teacher: boolean;
   expires_at: string;
+  room_generation?: number;
 };
 
 export const LIVE_SESSIONS_PAGE_SIZE = 10;
@@ -334,7 +335,7 @@ export async function getLiveAccess(id: string, context?: "school"): Promise<Dai
   if (url.protocol !== "https:" || url.hostname !== "schoolnet-live.daily.co") {
     throw new Error("Adresse Daily non autorisee.");
   }
-  if (context === "school" && (result.context !== "school" || url.pathname !== `/sn-v2-${id.replace(/-/g, "")}`
+  if (context === "school" && (result.context !== "school" || !Number.isInteger(result.room_generation) || (result.room_generation ?? 0)<1 || (result.room_generation ?? 0)>1000000 || url.pathname !== `/sn-v2-${id.replace(/-/g, "")}-${result.room_generation}`
       || url.search || url.hash || typeof result.is_teacher !== "boolean")) {
     throw new Error("Salle officielle non autorisée.");
   }

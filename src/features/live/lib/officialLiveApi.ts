@@ -38,8 +38,8 @@ export async function cancelOfficialLive(id: string): Promise<void> {
   if (error) throw error;
 }
 // Revalidation only; never create a room or issue a credential.
-export async function verifyOfficialLiveAccess(id: string): Promise<void> {
-  const { data, error } = await supabase.rpc("schoolnet_school_live_authorize", { p_id: id, p_start: false });
+export async function verifyOfficialLiveAccess(id: string, generation: number): Promise<void> {
+  const { data, error } = await supabase.rpc("schoolnet_school_live_check", { p_id: id, p_generation: generation });
   if (error) throw error;
-  if (!data || data.id !== id || data.status !== "live") throw new Error("Accès au cours officiel non autorisé.");
+  if (data !== true) throw new Error("Accès au cours officiel non autorisé.");
 }
