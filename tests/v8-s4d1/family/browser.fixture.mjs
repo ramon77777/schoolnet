@@ -29,6 +29,12 @@ export const supabase = {
       eq(k,v){data=data.filter(r=>r[k]===v);return this;},
       in(k,ids){data=data.filter(r=>ids.includes(r[k]));return this;},
       like(k,v){data=data.filter(r=>r[k].startsWith(v.slice(0,-1)));document.body.dataset.filter=v;return this;},
+      or(expr){
+        // Simulate the exact PostgREST OR grammar for both attendance families.
+        if(table!=='notifications' || expr!=='event_key.like.attendance:%,event_key.like.schoolnet_v2_attendance:%') throw Error('Unexpected OR '+expr);
+        data=data.filter(r=>['attendance:','schoolnet_v2_attendance:'].some(prefix=>r.event_key?.startsWith(prefix)));
+        document.body.dataset.filter=expr;return this;
+      },
       maybeSingle(){return Promise.resolve({data:data[0]??null,error:null});},
       then(resolve){resolve({data,error:null,count:data.length});},
     };

@@ -555,6 +555,7 @@ export default function DashboardLayout() {
             </div>
             <NavLink className={navItem} to="/app/school/dashboard">🏫 Mon établissement</NavLink>
             <NavLink className={navItem} to="/app/school/messages">💬 Messagerie scolaire{unreadCount > 0 ? ` (${unreadCount})` : ""}</NavLink>
+            <NavLink className={navItem} to="/app/school/class-feed">📰 Fil de classe</NavLink>
             <NavLink className={navItem} to="/app/school/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/school/teachers">👩‍🏫 Enseignants</NavLink>
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>

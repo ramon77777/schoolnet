@@ -4,6 +4,7 @@ import NotificationPreferencesPanel from "@/features/notifications/components/No
 
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { supabase } from "@/lib/supabaseClient";
+import { resolveNotificationTarget } from "@/features/notifications/lib/notificationAccess";
 
 type NotificationRow = {
   id: string;
@@ -20,7 +21,7 @@ type NotificationRow = {
 };
 
 type ReadFilter = "all" | "unread" | "read";
-type CategoryFilter = "all" | "live" | "report_cards" | "enrollments" | "attendance" | "assessments" | "results" | "submissions" | "timetable";
+type CategoryFilter = "all" | "live" | "report_cards" | "enrollments" | "attendance" | "assessments" | "results" | "submissions" | "timetable" | "messages" | "class_feed";
 
 const PAGE_SIZE = 12;
 const FIELDS = "id, user_id, title, body, type, is_read, created_at, action_url, event_key, related_id, read_at";
@@ -35,17 +36,21 @@ const CATEGORIES: { value: CategoryFilter; label: string }[] = [
   { value: "results", label: "Résultats et corrections" },
   { value: "submissions", label: "Travaux remis" },
   { value: "timetable", label: "Emploi du temps" },
+  { value: "messages", label: "Messagerie scolaire" },
+  { value: "class_feed", label: "Fil de classe" },
 ];
 
 function notificationCategory(eventKey: string | null) {
-  if (eventKey?.startsWith("schoolnet_live:")) return "Cours en direct";
+  if (eventKey?.startsWith("schoolnet_live:") || eventKey?.startsWith("schoolnet_v2_live:")) return "Cours en direct";
   if (eventKey?.startsWith("report_card_published:")) return "Bulletins";
   if (eventKey?.startsWith("public_enrollment_request:")) return "Inscriptions";
-  if (eventKey?.startsWith("attendance:")) return "Présences et retards";
+  if (eventKey?.startsWith("attendance:") || eventKey?.startsWith("schoolnet_v2_attendance:")) return "Présences et retards";
   if (eventKey === "assessment_published" || eventKey === "assessment_withdrawn") return "Devoirs et évaluations";
-  if (eventKey === "correction_published") return "Résultats et corrections";
-  if (eventKey?.startsWith("submission:")) return "Travaux remis";
-  if (eventKey?.startsWith("timetable:")) return "Emploi du temps";
+  if (eventKey === "correction_published" || eventKey === "school:assessment:result:published") return "Résultats et corrections";
+  if (eventKey?.startsWith("submission:") || eventKey === "school:assessment:submission:teacher") return "Travaux remis";
+  if (eventKey?.startsWith("timetable:") || eventKey?.startsWith("schoolnet_v2_timetable:")) return "Emploi du temps";
+  if (eventKey?.startsWith("schoolnet_v2_chat:")) return "Messagerie scolaire";
+  if (eventKey?.startsWith("schoolnet_v2_class_post:")) return "Fil de classe";
   return "Informations";
 }
 
@@ -144,15 +149,17 @@ export default function NotificationsPage() {
 
       if (status !== "all") query = query.eq("is_read", status === "read");
 
-      if (category === "live") query = query.like("event_key", "schoolnet_live:%");
+      if (category === "live") query = query.or("event_key.like.schoolnet_live:%,event_key.like.schoolnet_v2_live:%");
       if (category === "report_cards") query = query.like("event_key", "report_card_published:%");
       if (category === "enrollments") query = query.like("event_key", "public_enrollment_request:%");
-      if (category === "attendance") query = query.like("event_key", "attendance:%");
+      if (category === "attendance") query = query.or("event_key.like.attendance:%,event_key.like.schoolnet_v2_attendance:%");
       // Les déclencheurs historiques utilisent des clés exactes sans préfixe.
       if (category === "assessments") query = query.in("event_key", ["assessment_published", "assessment_withdrawn"]);
-      if (category === "results") query = query.eq("event_key", "correction_published");
-      if (category === "submissions") query = query.like("event_key", "submission:%");
-      if (category === "timetable") query = query.like("event_key", "timetable:%");
+      if (category === "results") query = query.in("event_key", ["correction_published", "school:assessment:result:published"]);
+      if (category === "submissions") query = query.or("event_key.like.submission:%,event_key.eq.school:assessment:submission:teacher");
+      if (category === "timetable") query = query.or("event_key.like.timetable:%,event_key.like.schoolnet_v2_timetable:%");
+      if (category === "messages") query = query.like("event_key", "schoolnet_v2_chat:%");
+      if (category === "class_feed") query = query.like("event_key", "schoolnet_v2_class_post:%");
 
       const term = cleanSearch(debouncedSearch);
       if (term) query = query.or("title.ilike.%" + term + "%,body.ilike.%" + term + "%");
@@ -184,6 +191,9 @@ export default function NotificationsPage() {
       setUnreadCount(unreadResult.count ?? 0);
     } catch (caught) {
       if (requestId !== requestIdRef.current) return;
+      setRows([]);
+      setTotal(0);
+      setUnreadCount(0);
       console.error("[NotificationsPage] load error:", caught);
       setError("Impossible de charger vos notifications. Réessayez.");
     } finally {
@@ -220,8 +230,15 @@ export default function NotificationsPage() {
       )
       .subscribe();
 
+    const wake = () => { if (document.visibilityState === "visible") void load(true); };
+    const timer = window.setInterval(wake, 60000);
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
     return () => {
       void supabase.removeChannel(channel);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
     };
   }, [user, load]);
 
@@ -257,10 +274,13 @@ export default function NotificationsPage() {
   };
 
   const openNotification = async (notification: NotificationRow) => {
-    const ok = await markRead(notification);
-    if (!ok || !user) return;
-    const destination = notificationTarget(notification, user.role);
-    if (destination) navigate(destination);
+    if (!user || user.isDemo || workingId || markingAll) return;
+    setWorkingId(notification.id);
+    try {
+      const destination = await resolveNotificationTarget(notification, user.id, user.role);
+      await load(true);
+      if (destination) navigate(destination);
+    } finally { setWorkingId(null); }
   };
 
   const markAllRead = async () => {

@@ -189,3 +189,8 @@ export async function restoreClassPost(
 
   return Boolean(data);
 }
+export async function getClassPostDetail(postId: string): Promise<ClassPost | null> {
+  const { data, error } = await supabase.rpc("schoolnet_class_post_detail", { p_post_id: postId });
+  if (error) throw error;
+  return ((data ?? []) as ClassPost[])[0] ?? null;
+}

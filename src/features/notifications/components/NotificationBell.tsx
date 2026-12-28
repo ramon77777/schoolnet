@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { supabase } from "@/lib/supabaseClient";
+import { resolveNotificationTarget } from "@/features/notifications/lib/notificationAccess";
 
 type NotificationType = "info" | "warning" | "success" | "error";
 
@@ -59,8 +60,10 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestRef = useRef(0);
 
   const loadNotifications = useCallback(async () => {
+    const request = ++requestRef.current;
     if (!user || user.isDemo) {
       setNotifications([]);
       setUnreadCount(0);
@@ -112,21 +115,35 @@ export default function NotificationBell() {
         throw unreadResult.error;
       }
 
+      if (request !== requestRef.current) return;
       setNotifications(
         (notificationsResult.data ?? []) as NotificationRow[]
       );
 
       setUnreadCount(unreadResult.count ?? 0);
     } catch (err) {
+      if (request !== requestRef.current) return;
+      setNotifications([]);
+      setUnreadCount(0);
       console.error("[NotificationBell] loadNotifications error:", err);
       setError("Impossible de charger les notifications.");
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   }, [user]);
 
   useEffect(() => {
     void loadNotifications();
+    const wake = () => { if (document.visibilityState === "visible") void loadNotifications(); };
+    const timer = window.setInterval(wake, 60000);
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      requestRef.current += 1;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
+    };
   }, [loadNotifications]);
 
   useEffect(() => {
@@ -213,50 +230,6 @@ export default function NotificationBell() {
     return String(unreadCount);
   }, [unreadCount]);
 
-  const markAsRead = useCallback(
-    async (notificationId: string) => {
-      if (!user || user.isDemo) return;
-
-      const notification = notifications.find(
-        (item) => item.id === notificationId
-      );
-
-      if (!notification || notification.is_read) return;
-
-      const { error: updateError } = await supabase
-        .from("notifications")
-        .update({
-          is_read: true,
-        })
-        .eq("id", notificationId)
-        .eq("user_id", user.id);
-
-      if (updateError) {
-        console.error(
-          "[NotificationBell] markAsRead error:",
-          updateError
-        );
-        return;
-      }
-
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === notificationId
-            ? {
-                ...item,
-                is_read: true,
-              }
-            : item
-        )
-      );
-
-      setUnreadCount((current) =>
-        Math.max(0, current - 1)
-      );
-    },
-    [notifications, user]
-  );
-
   const markAllAsRead = useCallback(async () => {
     if (!user || user.isDemo || unreadCount === 0) return;
 
@@ -288,29 +261,17 @@ export default function NotificationBell() {
 
   const openNotification = useCallback(
     async (notification: NotificationRow) => {
-      await markAsRead(notification.id);
-
-      setOpen(false);
-
-      // Les notifications SCHOOLNET LIVE des parents pointaient auparavant
-      // vers l'emploi du temps : ouvrir désormais leur suivi des séances,
-      // y compris pour les notifications déjà enregistrées.
-      if (
-        user?.role === "parent" &&
-        notification.event_key?.startsWith("schoolnet_live:")
-      ) {
-        navigate("/app/parent/live");
+      if (!user || user.isDemo) return;
+      const target = await resolveNotificationTarget(notification, user.id, user.role);
+      if (!target) {
+        await loadNotifications();
         return;
       }
-
-      if (
-        notification.action_url &&
-        notification.action_url.startsWith("/app/")
-      ) {
-        navigate(notification.action_url);
-      }
+      setOpen(false);
+      void loadNotifications();
+      navigate(target);
     },
-    [markAsRead, navigate, user?.role]
+    [loadNotifications, navigate, user]
   );
 
   if (!user || user.isDemo) {
@@ -322,7 +283,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={() => {
-          if (!open) updatePosition();
+          if (!open) { updatePosition(); void loadNotifications(); }
           setOpen((current) => !current);
         }}
         className={[

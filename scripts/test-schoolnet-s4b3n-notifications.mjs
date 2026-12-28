@@ -12,6 +12,7 @@ const appliedAclMigration = file("supabase/migrations/20261120132205_schoolnet_s
 const aclRollback = file("supabase/verification/s4b3n_legacy_assessment_notify_permission_rollback_manual.sql");
 const ui = file("src/features/notifications/pages/NotificationsPage.tsx");
 const bell = file("src/features/notifications/components/NotificationBell.tsx");
+const access = file("src/features/notifications/lib/notificationAccess.ts");
 const fixture = file("tests/s4b3n-tenant-ci/fixtures/notifications-a-b.sql");
 const ci = file(".github/workflows/schoolnet-s4b3n-notification-ci.yml");
 
@@ -72,7 +73,11 @@ test("Les fonctions privees ne sont pas des RPC publiques", () => {
 test("Le lien ouvre le cours officiel et non le moteur de remises V1", () => {
   assert.match(sql, /'\/app\/student\/school-courses\/'\|\|l\.course_id::text/);
   assert.doesNotMatch(sql, /\/app\/student\/assessments\/'\|\|l\.course_id/i);
-  assert.match(bell, /notification\.action_url\.startsWith\("\/app\/"\)/);
+  assert.match(bell, /await resolveNotificationTarget\(notification, user\.id, user\.role\)/);
+  assert.match(access, /const target = result\.data\.action_url/);
+  assert.match(access, /!target\.startsWith\("\/app\/"\)/);
+  assert.match(access, /target\.startsWith\("\/app\/\/"\)/);
+  assert.match(access, /if \(result\.error \|\| !result\.data\) return null/);
 });
 test("Le filtre des notifications inclut la publication et le retrait", () => {
   assert.match(ui, /eventKey === "assessment_published" \|\| eventKey === "assessment_withdrawn"/);

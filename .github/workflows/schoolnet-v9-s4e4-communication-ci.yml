@@ -1,0 +1,54 @@
+name: "SCHOOLNET V9 S4-E.4 - school communication and notices qualification"
+on:
+  push:
+    branches: [feature/schoolnet-v9-s4e4-communication-20261228]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: s4e4-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  school-communication-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run isolated PostgreSQL A/B scope and legacy regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          sql() { docker exec -i "$id" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+          sql < tests/s4e3-messaging/baseline.sql
+          sql < supabase/proposals/s4e3_chat_CANDIDATE_ONLY.sql
+          sql < supabase/proposals/s4e3_chat_PERFORMANCE_CANDIDATE_ONLY.sql
+          sql < tests/s4e4-communication/baseline-extension.sql
+          sql < supabase/proposals/s4e4_communication_CANDIDATE_ONLY.sql
+          sql < tests/s4e3-messaging/qualification.sql | tee "$RUNNER_TEMP/s4e3-regression.txt"
+          grep -Fq S4E3_SCHOOL_CHAT_PASS "$RUNNER_TEMP/s4e3-regression.txt"
+          sql < tests/s4e4-communication/qualification.sql | tee "$RUNNER_TEMP/s4e4-qualification.txt"
+          grep -Fq S4E4_SCHOOL_COMMUNICATION_PASS "$RUNNER_TEMP/s4e4-qualification.txt"
+  school-communication-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: UI contracts, including existing messenger
+        run: node --test tests/s4e4-communication/ui-contract.test.mjs tests/s4e3-messaging/ui-contract.test.mjs
+      - name: Lint only changed files
+        run: npm exec -- eslint src/features/class-posts/pages/ClassFeedPage.tsx src/features/class-posts/api/classPostsApi.ts src/features/notifications/components/NotificationBell.tsx src/features/notifications/pages/NotificationsPage.tsx src/features/notifications/lib/notificationAccess.ts src/routes/router.tsx src/layouts/DashboardLayout.tsx
+      - name: Compile application without deployment
+        run: npm run build
