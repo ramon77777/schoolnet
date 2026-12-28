@@ -286,6 +286,8 @@ export default function MessagingPage() {
   const contactRequest = useRef(0);
   const conversationRequest = useRef(0);
   const sendAttempt = useRef<{ conversationId: string; body: string; id: string } | null>(null);
+  // Only an acknowledged read for this user, conversation and latest message may be reused.
+  const readAcknowledgement = useRef<{ userId: string; conversationId: string; messageId: string } | null>(null);
   const [nextContactCursor, setNextContactCursor] = useState<string | null>(null);
 
   const [allConversations, setConversations] = useState<ConversationRow[]>([]);
@@ -579,19 +581,28 @@ export default function MessagingPage() {
 
         if (official) {
           const newest = rows[rows.length - 1];
-          if (newest) {
+          const acknowledged = readAcknowledgement.current;
+          // Every poll still uses the guarded message-list RPC. Avoid writing the
+          // same read receipt and reloading the entire list on an unchanged poll.
+          if (newest && !(acknowledged?.userId === user.id &&
+              acknowledged.conversationId === conversationId &&
+              acknowledged.messageId === newest.id)) {
             const { data: marked, error: markError } = await supabase.rpc("schoolnet_school_chat_mark_read", {
               p_conversation: conversationId,
               p_through_message: newest.id,
             });
             if (request !== messageRequest.current) return;
             if (markError || marked !== true) {
+              readAcknowledgement.current = null;
               setMessages([]);
               void loadConversations(true);
               return;
             }
+            readAcknowledgement.current = { userId: user.id, conversationId, messageId: newest.id };
+            void loadConversations(true);
+          } else if (!silent) {
+            void loadConversations(true);
           }
-          void loadConversations(true);
           return;
         }
 
@@ -618,7 +629,9 @@ export default function MessagingPage() {
         void loadConversations(true);
       } catch (err) {
         if (request !== messageRequest.current) return;
+        readAcknowledgement.current = null;
         setMessages([]);
+        if (official) void loadConversations(true);
         console.error(
           "[MessagingPage] loadMessages:",
           err,
@@ -1228,7 +1241,7 @@ async function archiveConversationForMe() {
         true,
       );
 
-      void loadConversations(true);
+      if (!official) void loadConversations(true);
     } catch (err) {
       console.error(
         "[MessagingPage] sendMessage:",
