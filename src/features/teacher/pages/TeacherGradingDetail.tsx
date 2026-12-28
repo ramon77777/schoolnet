@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -1494,34 +1495,9 @@ export default function TeacherGradingDetail() {
                       Fichier rendu
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={homeworkSubmission.file_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="sn-btn-primary sn-press"
-                      >
-                        Ouvrir le fichier
-                      </a>
-
-                      <a
-                        href={homeworkSubmission.file_url}
-                        download
-                        className="sn-btn-ghost sn-press"
-                      >
-                        Télécharger
-                      </a>
-                    </div>
-
-                    <div className="text-xs text-gray-500">
-                      {homeworkSubmission.file_name || "Fichier joint"}
-                    </div>
-
-                    <iframe
-                      src={homeworkSubmission.file_url}
-                      className="w-full h-[720px] rounded-2xl border border-gray-200 bg-white"
-                      title="Rendu devoir"
-                    />
+                    <div className="text-xs text-gray-500">{homeworkSubmission.file_name || "Fichier joint"}</div>
+                    <PedagogicalFileControls kind="homework" reference={homeworkSubmission.file_url}
+                      name={homeworkSubmission.file_name} title="Rendu devoir" openLabel="Ouvrir le fichier" previewHeight={720} />
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-600">

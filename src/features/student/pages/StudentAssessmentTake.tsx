@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -1300,39 +1301,9 @@ export default function StudentAssessmentTake() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={
-                          assessment.instruction_file_url
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        className="sn-btn-primary sn-press"
-                      >
-                        Ouvrir le
-                        sujet
-                      </a>
-
-                      <a
-                        href={
-                          assessment.instruction_file_url
-                        }
-                        download
-                        className="sn-btn-ghost sn-press"
-                      >
-                        Télécharger
-                      </a>
-                    </div>
-
-                    {instructionIsPdf && (
-                      <iframe
-                        src={
-                          assessment.instruction_file_url
-                        }
-                        title="Sujet de l’examen"
-                        className="w-full h-[650px] rounded-2xl border border-gray-200 bg-white"
-                      />
-                    )}
+                    <PedagogicalFileControls kind="instruction" reference={assessment.instruction_file_url}
+                      name={assessment.instruction_file_name} title="Sujet de l’examen"
+                      openLabel="Ouvrir le sujet" previewHeight={650} />
 
                     {!instructionIsPdf && (
                       <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">

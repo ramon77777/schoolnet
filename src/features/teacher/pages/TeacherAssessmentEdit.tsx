@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -1068,7 +1069,7 @@ export default function TeacherAssessmentEdit() {
             filePath,
             instructionFile,
             {
-              upsert: false,
+              upsert: false, cacheControl: "0",
             }
           );
 
@@ -2641,24 +2642,8 @@ function InstructionFileEditor({
           </div>
 
           {currentUrl && (
-            <div className="flex flex-wrap gap-2">
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="sn-btn-primary sn-press"
-              >
-                Ouvrir le fichier
-              </a>
-
-              <a
-                href={currentUrl}
-                download
-                className="sn-btn-ghost sn-press"
-              >
-                Télécharger
-              </a>
-            </div>
+            <PedagogicalFileControls kind="instruction" reference={currentUrl}
+              name={currentName} openLabel="Ouvrir le fichier" />
           )}
         </div>
       ) : (

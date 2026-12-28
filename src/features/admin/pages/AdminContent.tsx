@@ -6,6 +6,8 @@ import {
   useState,
 } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
+import { classifyPedagogicalReference } from "@/lib/pedagogicalFiles/reference";
 
 type CourseStatus = "active" | "archived";
 
@@ -76,27 +78,6 @@ function sanitizeStorageFileName(fileName: string) {
       .replace(/-+/g, "-")
       .replace(/^-|-$/g, "") || "resource"
   );
-}
-
-function getCourseResourceStoragePath(url: string) {
-  const marker =
-    `/storage/v1/object/public/${COURSE_RESOURCES_BUCKET}/`;
-
-  const index = url.indexOf(marker);
-
-  if (index === -1) {
-    return null;
-  }
-
-  const encodedPath = url
-    .slice(index + marker.length)
-    .split("?")[0];
-
-  try {
-    return decodeURIComponent(encodedPath);
-  } catch {
-    return encodedPath;
-  }
 }
 
 type CourseRow = {
@@ -1033,7 +1014,7 @@ export default function AdminContent() {
           await supabase.storage
             .from(COURSE_RESOURCES_BUCKET)
             .upload(storagePath, file, {
-              cacheControl: "3600",
+              cacheControl: "0",
               upsert: false,
               contentType:
                 file.type || undefined,
@@ -1095,33 +1076,17 @@ export default function AdminContent() {
         e,
       );
 
-      /*
-      * Si l'import Storage a réussi mais que
-      * l'enregistrement en base échoue,
-      * on évite de laisser un fichier orphelin.
-      */
-      if (uploadedStoragePath) {
-        const { error: cleanupError } =
-          await supabase.storage
-            .from(COURSE_RESOURCES_BUCKET)
-            .remove([uploadedStoragePath]);
-
-        if (cleanupError) {
-          console.error(
-            "[AdminContent] storage cleanup error:",
-            cleanupError,
-          );
-        }
-      }
-
-      setError(
-        getErrorMessage(
-          e,
-          newResourceSource === "upload"
-            ? "Impossible d’importer cette ressource."
-            : "Impossible d’ajouter cette ressource.",
-        ),
+      // Ne jamais supprimer directement un objet depuis le navigateur.
+      // Sans référence autorisée, le fichier reste privé et non téléchargeable.
+      const message = getErrorMessage(
+        e,
+        newResourceSource === "upload"
+          ? "Impossible d’importer cette ressource."
+          : "Impossible d’ajouter cette ressource.",
       );
+      setError(uploadedStoragePath
+        ? `${message} Le fichier importé est conservé dans le stockage privé ; son nettoyage doit être effectué par la procédure de maintenance.`
+        : message);
     } finally {
       setResourceBusy(false);
     }
@@ -1130,8 +1095,13 @@ export default function AdminContent() {
   async function removeResource(resource: ResourceRow) {
     if (resourceBusy) return;
 
+    const managed = classifyPedagogicalReference(
+      "resource", resource.url, import.meta.env.VITE_SUPABASE_URL ?? "",
+    ).type === "managed";
     const confirmed = window.confirm(
-      `Supprimer la ressource « ${resource.title} » ?`,
+      managed
+        ? `Retirer la ressource « ${resource.title} » du cours ? Le fichier sera conservé dans le stockage privé.`
+        : `Supprimer la ressource « ${resource.title} » ?`,
     );
 
     if (!confirmed) return;
@@ -1150,32 +1120,11 @@ export default function AdminContent() {
         throw deleteError;
       }
 
-      const storagePath =
-        getCourseResourceStoragePath(
-          resource.url,
-        );
-
-      let storageCleanupFailed = false;
-
-      if (storagePath) {
-        const { error: storageDeleteError } =
-          await supabase.storage
-            .from(COURSE_RESOURCES_BUCKET)
-            .remove([storagePath]);
-
-        if (storageDeleteError) {
-          storageCleanupFailed = true;
-
-          console.error(
-            "[AdminContent] storage delete error:",
-            storageDeleteError,
-          );
-        }
-      }
-
+      // Le retrait de la référence révoque ce chemin d'accès. Les objets
+      // restent conservés jusqu'à une maintenance serveur vérifiant les autres références.
       setSuccess(
-        storageCleanupFailed
-          ? `La ressource « ${resource.title} » a été supprimée de SchoolNet, mais le fichier stocké n’a pas pu être nettoyé automatiquement.`
+        managed
+          ? `La ressource « ${resource.title} » a été retirée du cours. Le fichier reste conservé dans le stockage privé.`
           : `La ressource « ${resource.title} » a été supprimée.`,
       );
 
@@ -1973,20 +1922,18 @@ export default function AdminContent() {
                                 : ""}
                             </div>
 
-                            <div className="mt-1 max-w-xl truncate text-xs text-blue-600">
-                              {resource.url && (
-                                <a
-                                  href={resource.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="block max-w-full truncate text-sm text-blue-600 hover:text-blue-700 hover:underline"
-                                  title={resource.url}
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  {resource.url}
-                                </a>
-                              )}
-                            </div>
+                            {resource.url && (
+                              <div className="mt-2 max-w-xl">
+                                <PedagogicalFileControls
+                                  kind="resource"
+                                  reference={resource.url}
+                                  title={resource.title}
+                                  name={resource.title}
+                                  openLabel="Ouvrir la ressource"
+                                  primaryClass="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700"
+                                />
+                              </div>
+                            )}
                           </div>
 
                           <button

@@ -73,3 +73,7 @@ entrypoint = "./functions/schoolnet-r25-publication/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/schoolnet-r25-pdf-preparation/index.ts"
+
+# Merge only after approval; never replace the existing config.toml.
+[functions.schoolnet-pedagogical-file]
+verify_jwt = true

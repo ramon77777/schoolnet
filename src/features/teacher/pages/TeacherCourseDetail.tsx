@@ -1,3 +1,5 @@
+import { safePedagogicalFileName } from "@/lib/pedagogicalFiles/reference";
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -462,12 +464,12 @@ export default function TeacherCourseDetail() {
       if (resourceFile) {
         //const ext = resourceFile.name.split(".").pop() ?? "file";
 
-        const filePath = `${courseId}/${Date.now()}-${resourceFile.name}`;
+        const filePath = `${courseId}/${Date.now()}-${safePedagogicalFileName(resourceFile.name)}`;
 
         const { error: uploadError } = await supabase.storage
           .from("course-resources")
           .upload(filePath, resourceFile, {
-            upsert: false,
+            upsert: false, cacheControl: "0",
           });
 
         if (uploadError) {
@@ -970,13 +972,8 @@ function TeacherResourceList({ items }: { items: ResourceView[] }) {
             <span className="font-semibold">{item.type}</span>{" "}
             <span className="text-gray-600">— {item.label}</span>
           </div>
-          <button
-            className="sn-btn-ghost sn-press"
-            type="button"
-            onClick={() => window.open(item.url, "_blank", "noopener,noreferrer")}
-          >
-            Ouvrir
-          </button>
+          <PedagogicalFileControls kind="resource" reference={item.url} name={item.label}
+            primaryClass="sn-btn-ghost sn-press" showDownload={false} />
         </div>
       ))}
     </div>

@@ -481,7 +481,7 @@ export default function TeacherAssessmentCreate() {
 
         const { error: uploadError } = await supabase.storage
           .from("assessment-instructions")
-          .upload(filePath, instructionFile, { upsert: false });
+          .upload(filePath, instructionFile, { upsert: false, cacheControl: "0" });
 
         if (uploadError) throw uploadError;
 

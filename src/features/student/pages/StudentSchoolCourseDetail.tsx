@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Link,useParams} from "react-router-dom";
 import {useAuth} from "@/lib/auth/AuthProvider";
@@ -21,13 +22,9 @@ function SchoolResourceCard({resource}:{resource:StudentSchoolResource}){
         <p className="font-semibold text-slate-900 break-words">{resource.title}</p>
         <p className="mt-1 text-xs text-slate-500">{resourceType(resource.type)}</p>
       </div>
-      <button type="button" className="sn-btn-primary"
-        onClick={()=>{
-          if(safeSchoolResourceUrl(resource.url))
-            window.open(resource.url,"_blank","noopener,noreferrer");
-        }}>
-        Ouvrir
-      </button>
+      <PedagogicalFileControls kind="resource"
+        reference={safeSchoolResourceUrl(resource.url) ? resource.url : ""}
+        name={resource.title} showDownload={false} />
     </div>
   );
 }

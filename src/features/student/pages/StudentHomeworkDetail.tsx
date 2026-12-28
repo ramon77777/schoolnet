@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -168,7 +169,7 @@ export default function StudentHomeworkDetail() {
 
         const { error: uploadError } = await supabase.storage
           .from("homework-submissions")
-          .upload(filePath, file, { upsert: false });
+          .upload(filePath, file, { upsert: false, cacheControl: "0" });
 
         if (uploadError) throw uploadError;
 
@@ -290,34 +291,8 @@ export default function StudentHomeworkDetail() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={homework.instruction_file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="sn-btn-primary sn-press"
-                    >
-                      Ouvrir le sujet
-                    </a>
-
-                    <a
-                      href={homework.instruction_file_url}
-                      download
-                      className="sn-btn-ghost sn-press"
-                    >
-                      Télécharger
-                    </a>
-                  </div>
-
-                  {homework.instruction_file_name
-                    ?.toLowerCase()
-                    .endsWith(".pdf") && (
-                    <iframe
-                      src={homework.instruction_file_url}
-                      title="Sujet du devoir"
-                      className="w-full h-[700px] rounded-2xl border border-gray-200 bg-white"
-                    />
-                  )}
+                  <PedagogicalFileControls kind="instruction" reference={homework.instruction_file_url}
+                    name={homework.instruction_file_name} title="Sujet du devoir" openLabel="Ouvrir le sujet" />
                 </>
               ) : (
                 <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">
@@ -361,16 +336,8 @@ export default function StudentHomeworkDetail() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    className="sn-btn-ghost sn-press"
-                    onClick={() =>
-                      submission.file_url &&
-                      window.open(submission.file_url, "_blank", "noopener,noreferrer")
-                    }
-                  >
-                    Ouvrir
-                  </button>
+                  <PedagogicalFileControls kind="homework" reference={submission.file_url}
+                    name={submission.file_name} title="Mon rendu" primaryClass="sn-btn-ghost sn-press" />
                 </div>
               )}
 

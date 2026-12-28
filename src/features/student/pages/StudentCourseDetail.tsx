@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -202,13 +203,8 @@ function ResourceCard({ resource }: { resource: ResourceRow }) {
         <div className="text-xs text-gray-500">{resourceLabel(resource.type)}</div>
       </div>
 
-      <button
-        className="sn-btn-primary sn-press"
-        type="button"
-        onClick={() => window.open(resource.url, "_blank", "noopener,noreferrer")}
-      >
-        Ouvrir
-      </button>
+      <PedagogicalFileControls kind="resource" reference={resource.url}
+        name={resource.title} showDownload={false} />
     </div>
   );
 }

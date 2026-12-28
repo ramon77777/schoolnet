@@ -1,3 +1,4 @@
+import { PedagogicalFileControls } from "@/lib/pedagogicalFiles/PedagogicalFileControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -916,15 +917,6 @@ function TeacherFilePanel({
   iframeTitle: string;
   exam?: boolean;
 }) {
-  const normalizedName = fileName?.toLowerCase() ?? "";
-
-  const normalizedUrl =
-    fileUrl?.split("?")[0].toLowerCase() ?? "";
-
-  const isPdf =
-    normalizedName.endsWith(".pdf") ||
-    normalizedUrl.endsWith(".pdf");
-
   return (
     <div className="sn-card p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -961,37 +953,8 @@ function TeacherFilePanel({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <a
-              href={fileUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="sn-btn-primary sn-press"
-            >
-              Ouvrir le fichier
-            </a>
-
-            <a
-              href={fileUrl}
-              download
-              className="sn-btn-ghost sn-press"
-            >
-              Télécharger
-            </a>
-          </div>
-
-          {isPdf ? (
-            <iframe
-              src={fileUrl}
-              className="w-full h-[720px] rounded-2xl border border-gray-200 bg-white"
-              title={iframeTitle}
-            />
-          ) : (
-            <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-600">
-              L’aperçu intégré est disponible pour les fichiers PDF.
-              Utilisez « Ouvrir le fichier » pour consulter ce document.
-            </div>
-          )}
+          <PedagogicalFileControls kind="instruction" reference={fileUrl}
+            name={fileName} title={iframeTitle} openLabel="Ouvrir le fichier" previewHeight={720} />
         </div>
       ) : (
         <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">
