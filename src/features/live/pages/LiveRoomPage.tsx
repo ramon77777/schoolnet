@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { getLiveAccess, readableError } from "../lib/liveApi";
+import { verifyOfficialLiveAccess } from "../lib/officialLiveApi";
 
 // Ne jamais stocker l'URL Daily ou le meeting token dans le navigateur.
 // Seuls l'identifiant de la seance et celui de l'utilisateur sont conserves.
@@ -46,9 +47,9 @@ function withDailyInstanceLock<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 
-function getSavedSession(): SavedSession | null {
+function getSavedSession(storageKey: string): SavedSession | null {
   try {
-    const raw = window.sessionStorage.getItem(RESUME_KEY);
+    const raw = window.sessionStorage.getItem(storageKey);
     if (!raw) return null;
 
     const value: unknown = JSON.parse(raw);
@@ -64,7 +65,7 @@ function getSavedSession(): SavedSession | null {
       Date.now() < entry.savedAt ||
       Date.now() - entry.savedAt > RESUME_MAX_AGE_MS
     ) {
-      window.sessionStorage.removeItem(RESUME_KEY);
+      window.sessionStorage.removeItem(storageKey);
       return null;
     }
 
@@ -77,11 +78,12 @@ function getSavedSession(): SavedSession | null {
 function saveSession(
   sessionId: string,
   userId: string,
-  role: "teacher" | "student"
+  role: "teacher" | "student",
+  storageKey: string
 ) {
   try {
     window.sessionStorage.setItem(
-      RESUME_KEY,
+      storageKey,
       JSON.stringify({
         sessionId,
         userId,
@@ -94,9 +96,9 @@ function saveSession(
   }
 }
 
-function clearSession() {
+function clearSession(storageKey: string) {
   try {
-    window.sessionStorage.removeItem(RESUME_KEY);
+    window.sessionStorage.removeItem(storageKey);
   } catch {
     // Aucun stockage a vider.
   }
@@ -133,7 +135,9 @@ function dailyErrorMessage(details: unknown): string {
 export default function LiveRoomPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const { user, loading: authLoading } = useAuth();
-  const { state: navigationState } = useLocation();
+  const { state: navigationState, search } = useLocation();
+  const official = new URLSearchParams(search).get("context") === "school";
+  const storageKey = official ? RESUME_KEY + ":school" : RESUME_KEY;
   const navigate = useNavigate();
 
   const videoShellRef = useRef<HTMLDivElement | null>(null);
@@ -159,7 +163,7 @@ export default function LiveRoomPage() {
 
   const role = user?.role;
   const userId = user?.id;
-  const listPath = role === "teacher" ? "/app/teacher/live" : "/app/student/live";
+  const listPath = (role === "teacher" ? "/app/teacher/live" : "/app/student/live") + (official ? "?context=school" : "");
   const canAccessLive = Boolean(
     userId && !user?.isDemo && (role === "teacher" || role === "student")
   );
@@ -212,11 +216,13 @@ export default function LiveRoomPage() {
     let currentFrame: CallFrame | null = null;
     let connecting = false;
     let muteThisJoin = false;
+    let connected = false;
+    let verifying = false;
 
     leavingRef.current = false;
     pausingRef.current = false;
 
-    const saved = getSavedSession();
+    const saved = getSavedSession(storageKey);
     const shouldStartMuted =
       retryCount > 0 ||
       resumeFromCalendar ||
@@ -236,7 +242,8 @@ export default function LiveRoomPage() {
       try {
         // Le serveur controle l'identite, le role, l'inscription et l'horaire.
         // Un nouveau jeton est demande pour chaque connexion ou reprise.
-        const access = await getLiveAccess(liveSessionId);
+        const access = await getLiveAccess(liveSessionId, official ? "school" : undefined);
+        if (official && access.is_teacher !== (liveRole === "teacher")) throw new Error("Rôle vidéo non autorisé.");
         if (cancelled || leavingRef.current) return;
 
         await frame.join({
@@ -264,8 +271,9 @@ export default function LiveRoomPage() {
           frame.setLocalVideo(false);
         }
 
+        connected = true;
         setPhase((current) => (current === "joining" ? "connected" : current));
-        saveSession(liveSessionId, liveUserId, liveRole);
+        saveSession(liveSessionId, liveUserId, liveRole, storageKey);
       } catch (cause) {
         if (cancelled || leavingRef.current) return;
         setError(readableError(cause));
@@ -327,14 +335,16 @@ export default function LiveRoomPage() {
             frame.setLocalVideo(false);
           }
 
+          connected = true;
           setPhase("connected");
           setError(null);
-          saveSession(liveSessionId, liveUserId, liveRole);
+          saveSession(liveSessionId, liveUserId, liveRole, storageKey);
         });
 
         frame.on("left-meeting", () => {
           if (cancelled || leavingRef.current) return;
 
+          connected = false;
           setPhase("paused");
           if (!pausingRef.current) {
             setError("Connexion interrompue. Vous pouvez reprendre le cours.");
@@ -363,7 +373,34 @@ export default function LiveRoomPage() {
 
     void initialize();
 
+    // Only official rooms: fail closed when a cancellation or current assignment changes.
+    // Ordinary V1 meetings keep their existing behavior. Provider-level eviction remains a release gate.
+    const interval = official ? window.setInterval(() => {
+      const frame = currentFrame;
+      if (!frame || !connected || verifying || cancelled || leavingRef.current || pausingRef.current) return;
+      verifying = true;
+      void verifyOfficialLiveAccess(liveSessionId).catch(async () => {
+        if (cancelled || leavingRef.current || !connected) return;
+        connected = false;
+        pausingRef.current = true;
+        clearSession(storageKey);
+        try {
+          frame.setLocalAudio(false);
+          frame.setLocalVideo(false);
+          await frame.leave();
+        } catch {
+          await withDailyInstanceLock(() => frame.destroy()).catch(() => undefined);
+          if (frameRef.current === frame) frameRef.current = null;
+        }
+        if (!cancelled && !leavingRef.current) {
+          setError("Accès au cours officiel interrompu. Vérifiez votre habilitation avant de reprendre.");
+          setPhase("error");
+        }
+      }).finally(() => { verifying = false; });
+    }, 30000) : undefined;
+
     return () => {
+      if (interval !== undefined) window.clearInterval(interval);
       cancelled = true;
       connectRef.current = null;
       if (frameRef.current === currentFrame) frameRef.current = null;
@@ -382,7 +419,7 @@ export default function LiveRoomPage() {
         });
       }
     };
-  }, [authLoading, sessionId, canAccessLive, userId, role, resumeFromCalendar, retryCount]);
+  }, [authLoading, sessionId, canAccessLive, userId, role, resumeFromCalendar, retryCount, official, storageKey]);
 
   async function pauseRoom() {
     const frame = frameRef.current;
@@ -438,7 +475,7 @@ export default function LiveRoomPage() {
 
   async function exitRoom() {
     leavingRef.current = true;
-    clearSession();
+    clearSession(storageKey);
     setImmersive(false);
 
     if (document.fullscreenElement === videoShellRef.current) {
@@ -459,7 +496,7 @@ export default function LiveRoomPage() {
   }
 
   function returnToCalendar() {
-    clearSession();
+    clearSession(storageKey);
     navigate(listPath, { replace: true });
   }
 

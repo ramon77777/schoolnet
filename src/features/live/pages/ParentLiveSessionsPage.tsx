@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { LiveScopePage } from "./OfficialLivePanel";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
   getLiveSessionSummary,
@@ -55,7 +56,7 @@ function statusClass(status: VisibleParentStatus): string {
 }
 
 /** Consultation des cours des enfants : aucun appel à Daily, aucune action d'écriture. */
-export default function ParentLiveSessionsPage() {
+function LegacyParentLiveSessionsPage() {
   const { user, loading: authLoading } = useAuth();
   const parentId = user?.role === "parent" && !user.isDemo ? user.id : null;
   const isDemo = Boolean(user?.isDemo);
@@ -460,4 +461,8 @@ export default function ParentLiveSessionsPage() {
       )}
     </div>
   );
+}
+
+export default function ParentLiveSessionsPage() {
+  return <LiveScopePage legacy={<LegacyParentLiveSessionsPage/>}/>;
 }

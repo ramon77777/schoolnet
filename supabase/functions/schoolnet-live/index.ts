@@ -115,6 +115,96 @@ function validateDailyRoom(room: DailyRoom | null, roomName: string): asserts ro
   }
 }
 
+// Official V2: the same Daily provider, separate deterministic room namespace.
+// The caller JWT is carried to PostgreSQL; the privileged V1 client is never used for V2 entitlement.
+type OfficialAccess = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  isTeacher: boolean;
+  name: string;
+  status: 'scheduled' | 'live';
+};
+type OfficialDailyRoom = DailyRoom & { config?: Record<string, unknown> };
+
+async function officialAuthorization(
+  caller: ReturnType<typeof createClient>, sessionId: string, start: boolean,
+): Promise<OfficialAccess> {
+  const { data, error } = await caller.rpc('schoolnet_school_live_authorize', {
+    p_id: sessionId, p_start: start,
+  });
+  if (error) {
+    if (error.code === '42501') throw new ApiError(403, 'Acces au cours officiel non autorise.');
+    if (error.code === '22023') {
+      const message = error.message === 'E2_LIVE_WAIT_TEACHER'
+        ? 'En attente du demarrage du cours par l\'enseignant.'
+        : 'Cette seance officielle ne peut pas etre rejointe actuellement.';
+      throw new ApiError(409, message);
+    }
+    throw new ApiError(503, 'Verification du cours officiel indisponible.');
+  }
+  const row = data as OfficialAccess | null;
+  if (!row || row.id !== sessionId || typeof row.isTeacher !== 'boolean' || typeof row.name !== 'string'
+      || !['scheduled', 'live'].includes(row.status)
+      || !Number.isFinite(Date.parse(row.startsAt)) || !Number.isFinite(Date.parse(row.endsAt))) {
+    throw new ApiError(503, 'Autorisation du cours officiel invalide.');
+  }
+  return row;
+}
+
+async function officialLiveAccess(
+  caller: ReturnType<typeof createClient>, dailyKey: string, sessionId: string, userId: string, origin: string | null,
+): Promise<Response> {
+  const session = await officialAuthorization(caller, sessionId, false);
+  const startsAt = Date.parse(session.startsAt);
+  const endsAt = Date.parse(session.endsAt);
+  const nbf = Math.floor((startsAt - EARLY_MINUTES * 60000) / 1000);
+  const roomExp = Math.floor(endsAt / 1000);
+  const roomName = `sn-v2-${sessionId.replace(/-/g, '')}`;
+  // An existing room requires one GET. Only the authorized teacher can create it.
+  const retrieved = await dailyRequest<OfficialDailyRoom>(dailyKey, `/rooms/${encodeURIComponent(roomName)}`, 'GET');
+  let room = retrieved.ok ? retrieved.data : null;
+  if (!room && retrieved.status === 404) {
+    if (!session.isTeacher) throw new ApiError(409, 'La salle officielle n\'est pas encore ouverte.');
+    const created = await dailyRequest<OfficialDailyRoom>(dailyKey, '/rooms', 'POST', {
+      name: roomName, privacy: 'private',
+      properties: { nbf, exp: roomExp, eject_at_room_exp: true, enable_knocking: false,
+        enable_prejoin_ui: true, enable_chat: true },
+    });
+    room = created.ok ? created.data : null;
+    if (!room && (created.status === 400 || created.status === 409)) {
+      const raced = await dailyRequest<OfficialDailyRoom>(dailyKey, `/rooms/${encodeURIComponent(roomName)}`, 'GET');
+      if (raced.ok) room = raced.data;
+    }
+  }
+  validateDailyRoom(room, roomName);
+  if (!room.config || room.config.nbf !== nbf || room.config.exp !== roomExp
+      || room.config.eject_at_room_exp !== true || room.config.enable_knocking !== false) {
+    throw new ApiError(502, 'Configuration horaire de la salle officielle invalide.');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  // Short admission credential; attendees are ejected at the room's scheduled end.
+  const tokenExp = Math.min(roomExp, now + 120);
+  if (tokenExp <= now || now < nbf) throw new ApiError(409, 'La salle officielle est fermee.');
+  const credential = await dailyRequest<{ token?: string }>(dailyKey, '/meeting-tokens', 'POST', {
+    properties: {
+      room_name: roomName, user_id: userId, user_name: session.name.slice(0, 100),
+      is_owner: session.isTeacher, nbf, exp: tokenExp, eject_at_token_exp: false,
+      enable_screenshare: session.isTeacher, start_video_off: !session.isTeacher, start_audio_off: !session.isTeacher,
+    },
+  });
+  if (!credential.ok || !credential.data?.token) throw new ApiError(502, 'Impossible de generer l\'acces temporaire Daily.');
+  // Re-evaluate after the provider round trip; a cancellation/revocation during it discards the token.
+  const confirmed = await officialAuthorization(caller, sessionId, session.isTeacher);
+  if (confirmed.isTeacher !== session.isTeacher || confirmed.startsAt !== session.startsAt
+      || confirmed.endsAt !== session.endsAt || confirmed.status !== 'live'
+      || Math.floor(Date.now() / 1000) >= tokenExp) {
+    throw new ApiError(409, 'Le cours officiel a change de statut.');
+  }
+  return respond({ session_id: sessionId, context: 'school', room_url: room.url,
+    meeting_token: credential.data.token, is_teacher: session.isTeacher, expires_at: new Date(tokenExp * 1000).toISOString() }, 200, origin);
+}
+
 Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get('Origin');
   if (origin && !allowedOrigins.has(origin)) {
@@ -152,6 +242,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
       throw new ApiError(400, 'Identifiant de seance invalide.');
     }
 
+    const context = (body as Record<string, unknown>).context;
+    if (context !== undefined && context !== 'school') {
+      throw new ApiError(400, 'Contexte de seance invalide.');
+    }
+
     // Independent clients: user auth never modifies the privileged client's headers.
     const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
     const authClient = createClient(supabaseUrl, publicKey, clientOptions);
@@ -159,6 +254,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const { data: authData, error: authError } = await authClient.auth.getUser(match[1]);
     if (authError || !authData.user) throw new ApiError(401, 'Session de connexion invalide.');
     const userId = authData.user.id;
+
+    if (context === 'school') {
+      const caller = createClient(supabaseUrl, publicKey, {
+        ...clientOptions, global: { headers: { Authorization: `Bearer ${match[1]}` } },
+      });
+      return await officialLiveAccess(caller, dailyKey, sessionId, userId, origin);
+    }
 
     const [profileResult, sessionResult] = await Promise.all([
       admin.from('profiles').select('id, role, full_name').eq('id', userId).maybeSingle(),

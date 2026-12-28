@@ -1,23 +1,26 @@
-name: SCHOOLNET V9 S4-E.2-A - Official live foundation
+name: SCHOOLNET V9 S4-E.2 - Official live qualification
 on:
   push:
     branches: [feature/schoolnet-v9-s4e2-live-20261228]
     paths:
       - 'supabase/proposals/s4e2_live_foundation_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql'
+      - 'supabase/functions/schoolnet-live/**'
+      - 'src/features/live/**'
       - 'tests/s4e2-live/**'
       - '.github/workflows/schoolnet-v9-s4e2-live-ci.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  live-foundation:
+  official-live:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Qualify official live scheduling on disconnected PostgreSQL
+      - name: Qualify official live scheduling and access on disconnected PostgreSQL
         shell: bash
         run: |
           set -euo pipefail
@@ -46,3 +49,14 @@ jobs:
           sql < supabase/proposals/s4e2_live_foundation_CANDIDATE_ONLY.sql
           sql < tests/s4e2-live/foundation.sql | tee "$RUNNER_TEMP/s4e2-live-result.txt"
           grep -Fq 'S4E2_LIVE_FOUNDATION_PASS' "$RUNNER_TEMP/s4e2-live-result.txt"
+          sql < supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql
+          sql < tests/s4e2-live/integration.sql | tee "$RUNNER_TEMP/s4e2-integration-result.txt"
+          grep -Fq 'S4E2_LIVE_INTEGRATION_PASS' "$RUNNER_TEMP/s4e2-integration-result.txt"
+      - name: Install pinned application dependencies
+        run: npm ci
+      - name: Test video provider and browser client with disconnected mocks
+        run: node tests/s4e2-live/video-integration.mjs
+      - name: Lint only changed application files
+        run: npm exec -- eslint src/features/live/lib/liveApi.ts src/features/live/lib/officialLiveApi.ts src/features/live/pages/OfficialLivePanel.tsx src/features/live/pages/LiveSessionsPage.tsx src/features/live/pages/ParentLiveSessionsPage.tsx src/features/live/pages/LiveRoomPage.tsx
+      - name: Build production application without deployment
+        run: npm run build
