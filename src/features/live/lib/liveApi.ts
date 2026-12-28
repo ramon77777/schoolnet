@@ -45,6 +45,7 @@ export type DailyAccess = {
   meeting_token: string;
   is_teacher: boolean;
   expires_at: string;
+  room_generation?: number;
 };
 
 export const LIVE_SESSIONS_PAGE_SIZE = 10;
@@ -305,14 +306,14 @@ export async function cancelLiveSession(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function getLiveAccess(id: string): Promise<DailyAccess> {
+export async function getLiveAccess(id: string, context?: "school"): Promise<DailyAccess> {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session?.access_token) {
     throw new Error("Connexion necessaire. Reconnectez-vous a SCHOOLNET.");
   }
   // Supabase-js sends the logged-in user's access token to the Edge Function.
   const { data, error } = await supabase.functions.invoke("schoolnet-live", {
-    body: { session_id: id },
+    body: { session_id: id, ...(context ? { context } : {}) },
   });
   if (error) {
     let message = error.message || "Impossible d'ouvrir la salle video.";
@@ -325,7 +326,7 @@ export async function getLiveAccess(id: string): Promise<DailyAccess> {
     }
     throw new Error(message);
   }
-  const result = data as Partial<DailyAccess> | null;
+  const result = data as (Partial<DailyAccess> & { context?: string }) | null;
   if (!result || !result.room_url || !result.meeting_token || result.session_id !== id) {
     throw new Error("Reponse du service video invalide.");
   }
@@ -333,6 +334,10 @@ export async function getLiveAccess(id: string): Promise<DailyAccess> {
   const url = new URL(result.room_url);
   if (url.protocol !== "https:" || url.hostname !== "schoolnet-live.daily.co") {
     throw new Error("Adresse Daily non autorisee.");
+  }
+  if (context === "school" && (result.context !== "school" || !Number.isInteger(result.room_generation) || (result.room_generation ?? 0)<1 || (result.room_generation ?? 0)>1000000 || url.pathname !== `/sn-v2-${id.replace(/-/g, "")}-${result.room_generation}`
+      || url.search || url.hash || typeof result.is_teacher !== "boolean")) {
+    throw new Error("Salle officielle non autorisée.");
   }
   return result as DailyAccess;
 }

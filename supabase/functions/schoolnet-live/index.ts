@@ -78,7 +78,7 @@ function respond(payload: unknown, status: number, origin: string | null): Respo
 async function dailyRequest<T>(
   apiKey: string,
   path: string,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   body?: unknown,
 ): Promise<{ ok: boolean; status: number; data: T | null }> {
   const result = await fetch(`${DAILY_API}${path}`, {
@@ -115,6 +115,173 @@ function validateDailyRoom(room: DailyRoom | null, roomName: string): asserts ro
   }
 }
 
+// Official V2: the same Daily provider, separate deterministic room namespace.
+// The caller JWT is carried to PostgreSQL; the privileged V1 client is never used for V2 entitlement.
+type OfficialAccess = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  isTeacher: boolean;
+  name: string;
+  status: 'scheduled' | 'live';
+  providerUserId: string;
+  generation: number;
+  expiresAt: string;
+  reservedAt: string;
+};
+type OfficialDailyRoom = DailyRoom & { config?: Record<string, unknown> };
+
+async function officialAuthorization(
+  caller: ReturnType<typeof createClient>, sessionId: string, prior?: OfficialAccess,
+): Promise<OfficialAccess> {
+  const { data, error } = await caller.rpc('schoolnet_school_live_admit', {
+    p_id: sessionId, p_generation: prior?.generation ?? null, p_expires_at: prior?.expiresAt ?? null,
+  });
+  if (error) {
+    if (error.code === '42501') throw new ApiError(403, 'Acces au cours officiel non autorise.');
+    if (error.code === '22023') {
+      const message = error.message === 'E2_LIVE_WAIT_TEACHER'
+        ? 'En attente du demarrage du cours par l\'enseignant.'
+        : 'Cette seance officielle ne peut pas etre rejointe actuellement.';
+      throw new ApiError(409, message);
+    }
+    if (error.message === 'E2_LIVE_ROOM_RECONCILING') throw new ApiError(409, 'La salle est en cours de securisation. Reessayez dans un instant.');
+    throw new ApiError(503, 'Verification du cours officiel indisponible.');
+  }
+  const row = data as OfficialAccess | null;
+  if (!row || row.id !== sessionId || typeof row.isTeacher !== 'boolean' || typeof row.name !== 'string'
+      || !['scheduled', 'live'].includes(row.status)
+      || !UUID_PATTERN.test(row.providerUserId) || !Number.isInteger(row.generation) || row.generation<1 || row.generation>1000000
+      || !Number.isFinite(Date.parse(row.expiresAt)) || !Number.isFinite(Date.parse(row.reservedAt))
+      || !Number.isFinite(Date.parse(row.startsAt)) || !Number.isFinite(Date.parse(row.endsAt))) {
+    throw new ApiError(503, 'Autorisation du cours officiel invalide.');
+  }
+  return row;
+}
+
+async function officialLiveAccess(
+  caller: ReturnType<typeof createClient>, dailyKey: string, sessionId: string, origin: string | null,
+): Promise<Response> {
+  const session = await officialAuthorization(caller, sessionId);
+  const startsAt = Date.parse(session.startsAt);
+  const endsAt = Date.parse(session.endsAt);
+  if (Date.now()-Date.parse(session.reservedAt)>30000) throw new ApiError(409,'Reservation video expiree.');
+  const nbf = Math.floor((startsAt - EARLY_MINUTES * 60000) / 1000);
+  const roomExp = Math.floor(endsAt / 1000);
+  const roomName = officialRoomName(sessionId, session.generation);
+  // An existing room requires one GET. Only the authorized teacher can create it.
+  const retrieved = await dailyRequest<OfficialDailyRoom>(dailyKey, `/rooms/${encodeURIComponent(roomName)}`, 'GET');
+  let room = retrieved.ok ? retrieved.data : null;
+  if (!room && retrieved.status === 404) {
+    if (!session.isTeacher) throw new ApiError(409, 'La salle officielle n\'est pas encore ouverte.');
+    if (Date.now()-Date.parse(session.reservedAt)>30000) throw new ApiError(409,'Reservation video expiree.');
+    const created = await dailyRequest<OfficialDailyRoom>(dailyKey, '/rooms', 'POST', {
+      name: roomName, privacy: 'private',
+      properties: { nbf, exp: roomExp, eject_at_room_exp: true, enable_knocking: false,
+        enable_prejoin_ui: true, enable_chat: true },
+    });
+    room = created.ok ? created.data : null;
+    if (!room && (created.status === 400 || created.status === 409)) {
+      const raced = await dailyRequest<OfficialDailyRoom>(dailyKey, `/rooms/${encodeURIComponent(roomName)}`, 'GET');
+      if (raced.ok) room = raced.data;
+    }
+  }
+  validateDailyRoom(room, roomName);
+  if (!room.config || room.config.nbf !== nbf || room.config.exp !== roomExp
+      || room.config.eject_at_room_exp !== true || room.config.enable_knocking !== false) {
+    throw new ApiError(502, 'Configuration horaire de la salle officielle invalide.');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  // A bounded, provider-enforced lease also terminates access if the worker is unavailable.
+  const tokenExp = Math.floor(Date.parse(session.expiresAt) / 1000);
+  if (tokenExp <= now || tokenExp > roomExp || tokenExp > now + 600 || now < nbf) throw new ApiError(409, 'La salle officielle est fermee.');
+  const credential = await dailyRequest<{ token?: string }>(dailyKey, '/meeting-tokens', 'POST', {
+    properties: {
+      room_name: roomName, user_id: session.providerUserId, user_name: session.name.slice(0, 100),
+      is_owner: session.isTeacher, nbf, exp: tokenExp, eject_at_token_exp: true,
+      enable_screenshare: session.isTeacher, start_video_off: !session.isTeacher, start_audio_off: !session.isTeacher,
+    },
+  });
+  if (!credential.ok || !credential.data?.token) throw new ApiError(502, 'Impossible de generer l\'acces temporaire Daily.');
+  // Re-evaluate after the provider round trip; a cancellation/revocation during it discards the token.
+  const confirmed = await officialAuthorization(caller, sessionId, session);
+  if (confirmed.generation !== session.generation || confirmed.providerUserId !== session.providerUserId || confirmed.expiresAt !== session.expiresAt
+      || confirmed.isTeacher !== session.isTeacher || confirmed.startsAt !== session.startsAt
+      || confirmed.endsAt !== session.endsAt || confirmed.status !== 'live'
+      || Math.floor(Date.now() / 1000) >= tokenExp) {
+    throw new ApiError(409, 'Le cours officiel a change de statut.');
+  }
+  return respond({ session_id: sessionId, context: 'school', room_generation: session.generation, room_url: room.url,
+    meeting_token: credential.data.token, is_teacher: session.isTeacher, expires_at: new Date(tokenExp * 1000).toISOString() }, 200, origin);
+}
+
+// Never recycle an official room name. A revoked session rotates the entire old
+// room; deleting it invalidates all credentials bound to it.
+function officialRoomName(id: string, generation: number): string {
+  if (!UUID_PATTERN.test(id) || !Number.isInteger(generation) || generation<1 || generation>1000000) {
+    throw new ApiError(503, 'Travail de securisation invalide.');
+  }
+  return `sn-v2-${id.replace(/-/g, '')}-${generation}`;
+}
+type RetiredRoom = { sessionId: string; generation: number; claimId: string; userIds: string[] };
+type Presence = { total_count?: number; data?: { id?: string; userId?: string }[] };
+
+async function retireOfficialRoom(dailyKey: string, job: RetiredRoom): Promise<boolean> {
+  const roomName = officialRoomName(job.sessionId, job.generation);
+  if (!UUID_PATTERN.test(job.claimId) || !Array.isArray(job.userIds) || job.userIds.some((id) => !UUID_PATTERN.test(id))) return false;
+  const path = `/rooms/${encodeURIComponent(roomName)}`;
+  const oldRoom = await dailyRequest<DailyRoom>(dailyKey, path, 'GET');
+  if (oldRoom.status === 404) {
+    const absentPresence=await dailyRequest<Presence>(dailyKey,path+'/presence?limit=100','GET');
+    return absentPresence.status===404 || (absentPresence.ok && absentPresence.data?.total_count===0);
+  }
+  if (!oldRoom.ok) return false;
+  validateDailyRoom(oldRoom.data, roomName);
+
+  const presence = await dailyRequest<Presence>(dailyKey, path + '/presence?limit=100', 'GET');
+  if (!presence.ok || !presence.data || !Number.isInteger(presence.data.total_count) || !Array.isArray(presence.data.data)) return false;
+  if (presence.data.total_count! > 0) {
+    const ids = presence.data.data.map((p) => p.id).filter((id): id is string => typeof id === 'string' && id.length > 0);
+    if (!ids.length || ids.length>100) return false;
+    // Provider IDs are the authenticated session UUIDs. Ban all known current
+    // identities in this obsolete room; the subsequent deletion prevents reuse.
+    const userIds = [...new Set(presence.data.data.map((p) => p.userId).filter((id): id is string => typeof id === 'string' && job.userIds.includes(id)))];
+    const ejected = await dailyRequest<{ ejectedIds?: string[] }>(dailyKey, path + '/eject', 'POST', { ids, user_ids: userIds, ban: true });
+    if (!ejected.ok || !Array.isArray(ejected.data?.ejectedIds)) return false;
+    const after = await dailyRequest<Presence>(dailyKey, path + '/presence?limit=100', 'GET');
+    // Don't delete/claim success while participants remain or presence is unknown.
+    if (!after.ok || after.data?.total_count !== 0) return false;
+  }
+  const deletion = await dailyRequest<{ deleted?: boolean; name?: string }>(dailyKey, path, 'DELETE');
+  if (!(deletion.status === 404 || deletion.ok && deletion.data?.deleted === true && deletion.data.name === roomName)) return false;
+  const confirmation = await dailyRequest<DailyRoom>(dailyKey, path, 'GET');
+  return confirmation.status === 404;
+}
+function workerAuthorized(request: Request, origin: string | null): boolean {
+  const expected = Deno.env.get('SCHOOLNET_LIVE_WORKER_SECRET') ?? '';
+  const supplied = request.headers.get('x-schoolnet-live-worker') ?? '';
+  if (origin || expected.length<32 || supplied.length!==expected.length) return false;
+  let difference=0;
+  for (let i=0;i<expected.length;i++) difference |= expected.charCodeAt(i)^supplied.charCodeAt(i);
+  return difference===0;
+}
+async function reconcileOfficialRooms(admin: ReturnType<typeof createClient>, dailyKey: string): Promise<Response> {
+  const { data, error } = await admin.rpc('schoolnet_school_live_reconcile_claim', { p_limit: 3 });
+  if (error || !Array.isArray(data)) throw new ApiError(503, 'Controle de securisation indisponible.');
+  const results = await Promise.all((data as RetiredRoom[]).map(async (job) => {
+    let absent=false;
+    try { absent=await retireOfficialRoom(dailyKey,job); } catch { /* Durable retry, no sensitive provider diagnostics. */ }
+    const record=await admin.rpc('schoolnet_school_live_reconcile_result', {
+      p_session:job.sessionId,p_generation:job.generation,p_claim:job.claimId,p_absent:absent,
+    });
+    return absent && !record.error && record.data===true;
+  }));
+  const allOk=results.every(Boolean);
+  const heartbeat=await admin.rpc('schoolnet_school_live_reconcile_heartbeat',{p_ok:allOk});
+  const healthy=allOk && !heartbeat.error && heartbeat.data===true;
+  return respond({ok:healthy,processed:results.length,providerAbsent:results.filter(Boolean).length},healthy?200:503,null);
+}
+
 Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get('Origin');
   if (origin && !allowedOrigins.has(origin)) {
@@ -147,9 +314,23 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw new ApiError(400, 'Parametres invalides.');
     }
+    const action=(body as Record<string,unknown>).action;
+    if (action !== undefined) {
+      if (action !== 'reconcile' || (body as Record<string,unknown>).context !== 'school') {
+        throw new ApiError(400,'Action invalide.');
+      }
+      if (!workerAuthorized(request,origin)) throw new ApiError(403,'Action non autorisee.');
+      const server=createClient(supabaseUrl,secretKey,{auth:{persistSession:false,autoRefreshToken:false}});
+      return await reconcileOfficialRooms(server,dailyKey);
+    }
     const sessionId = (body as Record<string, unknown>).session_id;
     if (typeof sessionId !== 'string' || !UUID_PATTERN.test(sessionId)) {
       throw new ApiError(400, 'Identifiant de seance invalide.');
+    }
+
+    const context = (body as Record<string, unknown>).context;
+    if (context !== undefined && context !== 'school') {
+      throw new ApiError(400, 'Contexte de seance invalide.');
     }
 
     // Independent clients: user auth never modifies the privileged client's headers.
@@ -159,6 +340,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const { data: authData, error: authError } = await authClient.auth.getUser(match[1]);
     if (authError || !authData.user) throw new ApiError(401, 'Session de connexion invalide.');
     const userId = authData.user.id;
+
+    if (context === 'school') {
+      const caller = createClient(supabaseUrl, publicKey, {
+        ...clientOptions, global: { headers: { Authorization: `Bearer ${match[1]}` } },
+      });
+      return await officialLiveAccess(caller, dailyKey, sessionId, origin);
+    }
 
     const [profileResult, sessionResult] = await Promise.all([
       admin.from('profiles').select('id, role, full_name').eq('id', userId).maybeSingle(),

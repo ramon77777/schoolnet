@@ -1,0 +1,74 @@
+name: SCHOOLNET V9 S4-E.2 - Official live qualification
+on:
+  push:
+    branches: [feature/schoolnet-v9-s4e2-live-20261228]
+    paths:
+      - 'supabase/proposals/s4e2_live_foundation_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e2_live_revocation_CANDIDATE_ONLY.sql'
+      - 'supabase/proposals/s4e2_live_scheduler_CANDIDATE_ONLY.sql'
+      - 'supabase/functions/schoolnet-live/**'
+      - 'src/features/live/**'
+      - 'tests/s4e2-live/**'
+      - '.github/workflows/schoolnet-v9-s4e2-live-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Qualify official live scheduling and access on disconnected PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          id="$(docker run -d --network none -e POSTGRES_PASSWORD=fixture-only postgres:17.6)"
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$id" pg_isready -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec "$id" pg_isready -U postgres
+          sql() { docker exec -i "$id" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+          sql < tests/s4e1-rooms/baseline.sql
+          sql < tests/s4e1-slots/official-sources.sql
+          sql -c 'ALTER DATABASE postgres SET search_path=public,extensions'
+          sql < supabase/migrations/20261030120000_create_timetable_core.sql
+          sql < supabase/migrations/20261030123000_fix_timetable_time_window.sql
+          sql < tests/s4e1-rooms/legacy-seed.sql
+          sql < supabase/migrations/20261109145700_auto_room_codes.sql
+          sql < supabase/migrations/20261102095000_timetable_teacher_directory.sql
+          sql < supabase/migrations/20261109114749_notify_timetable_changes.sql
+          sql < supabase/proposals/s4e1_rooms_CANDIDATE_ONLY.sql
+          sql < supabase/proposals/s4e1_slots_CANDIDATE_ONLY.sql
+          sql < supabase/proposals/s4e1_conflicts_CANDIDATE_ONLY.sql
+          sql < tests/s4e1-readers/seed.sql
+          sql < supabase/proposals/s4e1_readers_CANDIDATE_ONLY.sql
+          sql < supabase/proposals/s4e2_live_foundation_CANDIDATE_ONLY.sql
+          sql < tests/s4e2-live/foundation.sql | tee "$RUNNER_TEMP/s4e2-live-result.txt"
+          grep -Fq 'S4E2_LIVE_FOUNDATION_PASS' "$RUNNER_TEMP/s4e2-live-result.txt"
+          sql < supabase/proposals/s4e2_live_integration_CANDIDATE_ONLY.sql
+          sql < tests/s4e2-live/integration.sql | tee "$RUNNER_TEMP/s4e2-integration-result.txt"
+          grep -Fq 'S4E2_LIVE_INTEGRATION_PASS' "$RUNNER_TEMP/s4e2-integration-result.txt"
+          sql < supabase/proposals/s4e2_live_revocation_CANDIDATE_ONLY.sql
+          sql < tests/s4e2-live/revocation.sql | tee "$RUNNER_TEMP/s4e2-revocation-result.txt"
+          grep -Fq 'S4E2_LIVE_REVOCATION_PASS' "$RUNNER_TEMP/s4e2-revocation-result.txt"
+  app-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned application dependencies
+        run: npm ci
+      - name: Test video provider and browser client with disconnected mocks
+        run: node tests/s4e2-live/video-integration.mjs
+      - name: Lint only changed application files
+        run: npm exec -- eslint src/features/live/lib/liveApi.ts src/features/live/lib/officialLiveApi.ts src/features/live/pages/OfficialLivePanel.tsx src/features/live/pages/LiveSessionsPage.tsx src/features/live/pages/ParentLiveSessionsPage.tsx src/features/live/pages/LiveRoomPage.tsx
+      - name: Build production application without deployment
+        run: npm run build

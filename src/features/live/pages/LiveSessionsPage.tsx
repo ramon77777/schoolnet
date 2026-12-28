@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { LiveScopePage } from "./OfficialLivePanel";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
   cancelLiveSession,
@@ -148,7 +149,7 @@ function getJoinButtonLabel(
   return "Accès indisponible";
 }
 
-export default function LiveSessionsPage() {
+function LegacyLiveSessionsPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const isTeacher = user?.role === "teacher";
@@ -683,4 +684,8 @@ export default function LiveSessionsPage() {
       </section>
     </div>
   );
+}
+
+export default function LiveSessionsPage() {
+  return <LiveScopePage legacy={<LegacyLiveSessionsPage/>}/>;
 }
