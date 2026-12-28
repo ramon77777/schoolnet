@@ -67,7 +67,7 @@ try {
       console.log('PASS Chrome',id);
     }
     if(role!=='student'){
-      assert.ok(dom.includes('data-filter="attendance:%"') && dom.includes('<output>/app/'+role+'/attendance</output>'),role+' '+summary);
+      assert.ok(dom.includes('data-filter="event_key.like.attendance:%,event_key.like.schoolnet_v2_attendance:%"') && dom.includes('<output>/app/'+role+'/attendance</output>'),role+' '+summary);
       console.log('PASS Chrome notification filter and link',role);
     }
   }
