@@ -1,3 +1,4 @@
+import { FAMILY_INFORMATION_RELEASED } from "@/features/school-life/lib/familyInformationRelease";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
@@ -239,7 +240,8 @@ export default function NotificationBell() {
         is_read: true,
       })
       .eq("user_id", user.id)
-      .eq("is_read", false);
+      .eq("is_read", false)
+      .or("event_key.is.null,event_key.neq.schoolnet_s6d:published");
 
     if (updateError) {
       console.error(
@@ -249,15 +251,8 @@ export default function NotificationBell() {
       return;
     }
 
-    setNotifications((current) =>
-      current.map((item) => ({
-        ...item,
-        is_read: true,
-      }))
-    );
-
-    setUnreadCount(0);
-  }, [user, unreadCount]);
+    await loadNotifications();
+  }, [user, unreadCount, loadNotifications]);
 
   const openNotification = useCallback(
     async (notification: NotificationRow) => {
@@ -355,7 +350,7 @@ export default function NotificationBell() {
                 className="text-xs font-medium text-blue-600 hover:text-blue-700"
                 onClick={() => void markAllAsRead()}
               >
-                Tout marquer comme lu
+                {FAMILY_INFORMATION_RELEASED ? "Marquer les notifications ordinaires comme lues" : "Tout marquer comme lu"}
               </button>
             )}
           </div>

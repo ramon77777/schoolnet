@@ -4,6 +4,8 @@ import NotificationPreferencesPanel from "@/features/notifications/components/No
 
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { supabase } from "@/lib/supabaseClient";
+import { FAMILY_INFORMATION_RELEASED } from "@/features/school-life/lib/familyInformationRelease";
+import { FAMILY_EVENT } from "@/features/school-life/api/familyInformationApi";
 import { resolveNotificationTarget } from "@/features/notifications/lib/notificationAccess";
 
 type NotificationRow = {
@@ -50,6 +52,7 @@ function notificationCategory(eventKey: string | null) {
   if (eventKey?.startsWith("submission:") || eventKey === "school:assessment:submission:teacher") return "Travaux remis";
   if (eventKey?.startsWith("timetable:") || eventKey?.startsWith("schoolnet_v2_timetable:")) return "Emploi du temps";
   if (eventKey?.startsWith("schoolnet_v2_chat:")) return "Messagerie scolaire";
+  if (eventKey === FAMILY_EVENT) return "Informations scolaires";
   if (eventKey?.startsWith("schoolnet_v2_class_post:")) return "Fil de classe";
   return "Informations";
 }
@@ -249,6 +252,7 @@ export default function NotificationsPage() {
 
   const markRead = async (notification: NotificationRow) => {
     if (!user || user.isDemo || workingId || markingAll) return false;
+    if (notification.event_key === FAMILY_EVENT) return false;
     if (notification.is_read) return true;
     setWorkingId(notification.id);
     try {
@@ -291,7 +295,8 @@ export default function NotificationsPage() {
         .from("notifications")
         .update({ is_read: true })
         .eq("user_id", user.id)
-        .eq("is_read", false);
+        .eq("is_read", false)
+        .or("event_key.is.null,event_key.neq.schoolnet_s6d:published");
 
       if (updateError) throw updateError;
       await load(true);
@@ -440,7 +445,7 @@ export default function NotificationsPage() {
                   disabled={markingAll || unreadCount === 0 || Boolean(workingId)}
                   onClick={() => void markAllRead()}
                 >
-                  {markingAll ? "Traitement…" : "Tout marquer comme lu"}
+                  {markingAll ? "Traitement…" : FAMILY_INFORMATION_RELEASED ? "Marquer les notifications ordinaires comme lues" : "Tout marquer comme lu"}
                 </button>
               </div>
             </div>
@@ -510,7 +515,7 @@ export default function NotificationsPage() {
                           <p className="mt-3 text-xs text-slate-500">{formatDate(notification.created_at)}</p>
                         </div>
                         <div className="flex flex-wrap gap-2 sm:justify-end">
-                          {!notification.is_read && (
+                          {!notification.is_read && notification.event_key !== FAMILY_EVENT && (
                             <button
                               type="button"
                               disabled={Boolean(workingId) || markingAll}

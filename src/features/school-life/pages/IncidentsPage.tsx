@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import { IncidentCasePanel } from "../components/IncidentCasePanel";
+import { INSTRUCTION_RELEASED } from "../lib/instructionRelease";
 import { IncidentEvidencePanel } from "../components/IncidentEvidencePanel";
 import { INCIDENTS_RELEASED } from "../lib/incidentsRelease";
 import {
@@ -288,7 +290,8 @@ function IncidentWorkspace({ teacher }: { teacher: boolean }) {
               {!teacher && item.year_current && item.state === "taken_in_charge" && <button className={secondary} disabled={disabled} aria-expanded={detail === item.id} onClick={() => setDetail(detail === item.id ? null : item.id)}>{detail === item.id ? "Fermer les détails" : "Détails du dossier"}</button>}
               <button className={secondary} disabled={disabled} aria-expanded={history?.id === item.id} onClick={() => void openHistory(item)}>{history?.id === item.id ? "Fermer l’historique" : "Historique"}</button>
             </div>
-            {!teacher && item.year_current && item.state === "taken_in_charge" && detail === item.id && <IncidentEvidencePanel key={item.id} incidentId={item.id} onScopeLost={() => void load(offset)} />}
+            {!INSTRUCTION_RELEASED && !teacher && item.year_current && item.state === "taken_in_charge" && detail === item.id && <IncidentEvidencePanel key={item.id} incidentId={item.id} onScopeLost={() => void load(offset)} />}
+            {INSTRUCTION_RELEASED && !teacher && item.year_current && item.state === "taken_in_charge" && detail === item.id && <IncidentCasePanel key={item.id} incident={item} onScopeLost={() => void load(offset)} />}
             {history?.id === item.id && <div className="rounded-xl bg-slate-50 p-3">
               <h4 className="mb-2 text-sm font-semibold">Historique du dossier</h4>
               {history.events === null ? <p role="status" className="text-sm">Chargement…</p> : <ol className="space-y-2">

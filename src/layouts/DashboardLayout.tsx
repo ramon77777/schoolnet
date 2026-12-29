@@ -26,6 +26,8 @@ import { useMessagingNotifications } from "@/features/messaging/hooks/useMessagi
 import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
 import { createPortal } from "react-dom";
 import { SCHOOL_LIFE_RELEASED } from "@/features/school-life/lib/schoolLifeRelease";
+import { FOLLOWUP_RELEASED } from "@/features/school-life/lib/followupRelease";
+import { FAMILY_INFORMATION_RELEASED } from "@/features/school-life/lib/familyInformationRelease";
 import { INCIDENTS_RELEASED } from "@/features/school-life/lib/incidentsRelease";
 import { SCHOOL_TIMETABLE_RELEASED } from "@/features/timetable/lib/schoolTimetableRelease";
 
@@ -380,6 +382,7 @@ export default function DashboardLayout() {
             {canOpenPublicationPilot(user,"parent")&&<NavLink className={navItem} to="/app/parent/published-bulletins">📄 Bulletins publiés (test)</NavLink>}
             {canOpenR25Ui(user,"parent")&&<NavLink className={navItem} to="/app/parent/r25-bulletins">📄 Bulletins R2.5 (test)</NavLink>}
 
+            {FAMILY_INFORMATION_RELEASED && <NavLink className={navItem} to="/app/parent/school-information">🔔 Informations scolaires</NavLink>}
             <NavLink
               className={navItem}
               to="/app/parent/attendance"
@@ -562,6 +565,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/school/class-feed">📰 Fil de classe</NavLink>
             {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/observations">📝 Observations et encouragements</NavLink>}
             {INCIDENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/incidents">📋 Incidents scolaires</NavLink>}
+            {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/life-followup">📊 Suivi de la vie scolaire</NavLink>}
             <NavLink className={navItem} to="/app/school/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/school/teachers">👩‍🏫 Enseignants</NavLink>
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>

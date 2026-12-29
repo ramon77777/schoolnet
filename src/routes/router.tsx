@@ -92,6 +92,7 @@ import StudentAttendance from "@/features/student/pages/StudentAttendance";
 import StudentTimetable from "@/features/student/pages/StudentTimetable";
 
 // Parent
+import ParentSchoolInformationPage from "@/features/parent/pages/ParentSchoolInformationPage";
 import ParentHome from "../features/parent/pages/ParentHome";
 import ParentChildren from "../features/parent/pages/ParentChildren";
 import ParentDeadlines from "../features/parent/pages/ParentDeadlines";
@@ -116,6 +117,7 @@ import PublicEnrollmentRequest from "@/features/public/pages/PublicEnrollmentReq
 import MessagingPage from "../features/messages/pages/MessagingPage";
 import ClassFeedPage from "@/features/class-posts/pages/ClassFeedPage";
 import ObservationsPage from "@/features/school-life/pages/ObservationsPage";
+import FollowupDashboardPage from "@/features/school-life/pages/FollowupDashboardPage";
 import IncidentsPage from "@/features/school-life/pages/IncidentsPage";
 import MyProfile from "@/features/profile/pages/MyProfile";
 import NotificationsPage from "@/features/notifications/pages/NotificationsPage";
@@ -312,6 +314,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "parent/children", element: <ParentChildren /> },
+              { path: "parent/school-information", element: <ParentSchoolInformationPage /> },
               { path: "parent/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="parent" /> },
               { path: "parent/published-bulletins", element: <HostedPublicationPilotGate viewerRole="parent" /> },
               { path: "parent/r25-bulletins", element: <R25PublicationGate role="parent" /> },
@@ -434,6 +437,7 @@ export const router = createBrowserRouter([
               { path: "school/class-feed", element: <ClassFeedPage /> },
               { path: "school/observations", element: <ObservationsPage /> },
               { path: "school/incidents", element: <IncidentsPage /> },
+              { path: "school/life-followup", element: <FollowupDashboardPage /> },
               { path: "school/classes", element: <LocalSchoolClasses /> },
               { path: "school/teachers", element: <LocalSchoolTeachers /> },
               { path: "school/students", element: <LocalSchoolStudents /> },

@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+const require=createRequire(new URL('../../package.json',import.meta.url));
+const ts=require('typescript');
+const src=(p)=>fs.readFileSync(new URL('../../src/'+p,import.meta.url),'utf8');
+const r=src('features/school-life/lib/familyInformationRelease.ts').replace('"./instructionRelease"',JSON.stringify(new URL('../../src/features/school-life/lib/instructionRelease.ts',import.meta.url).href));
+const js=ts.transpileModule(r,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {familyInformationRelease,FAMILY_INFORMATION_RELEASED}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const sandbox='https://onqlsvphmrqhelislpry.supabase.co',prod='https://anttmbhaphkhmkoqsofd.supabase.co';
+for(const [name,url,b,c,d,yes] of [['sandbox',sandbox,'true','true','true',true],['production',prod,'true','true','true',false],['flag 6B',sandbox,false,'true','true',false],['flag 6C',sandbox,'true',false,'true',false],['flag 6D',sandbox,'true','true',undefined,false],['fake URL',sandbox+'.example.invalid','true','true','true',false],['default','',undefined,undefined,undefined,false]])test('Release '+name,()=>assert.equal(familyInformationRelease(url,b,c,d),yes));
+test('Off by default',()=>assert.equal(FAMILY_INFORMATION_RELEASED,false));
+const api=src('features/school-life/api/familyInformationApi.ts'),staff=src('features/school-life/components/FamilyInformationPanel.tsx'),parent=src('features/parent/pages/ParentSchoolInformationPage.tsx'),casePanel=src('features/school-life/components/IncidentCasePanel.tsx'),notifications=src('features/notifications/lib/notificationAccess.ts');
+for(const rpc of ['schoolnet_s6d_staff_get','schoolnet_s6d_publish','schoolnet_s6d_withdraw','schoolnet_s6d_parent_list','schoolnet_s6d_parent_open'])test('RPC '+rpc,()=>assert.ok(api.includes(rpc)));
+test('Gated API without direct DB or Storage',()=>{assert.match(api,/if\(!FAMILY_INFORMATION_RELEASED\)/);assert.doesNotMatch(api+staff+parent,/\.from\(|\.storage\.|localStorage|sessionStorage|service_role/);});
+test('Responsible role and final decision only',()=>assert.match(casePanel,/FAMILY_INFORMATION_RELEASED && data\.decision\?\.responsible && finalState/));
+test('Explicit checked recipient and summary',()=>{assert.match(staff,/!confirmed/);assert.match(staff,/eligible\.some/);assert.match(staff,/p_note|Ne copiez pas/);});
+test('Parent route fails closed',()=>assert.match(parent,/!FAMILY_INFORMATION_RELEASED\|\|!user\|\|user\.isDemo\|\|user\.role!=="parent"/));
+test('Parent page clears when checking rights and on hidden',()=>{assert.match(parent,/setDetail\(null\);setRows\(\[\]\)/);assert.match(parent,/document\.visibilityState==="hidden"/);});
+test('Notification navigation performs read-only check before generic update',()=>{assert.match(notifications,/if \(notice\.event_key === FAMILY_EVENT\)/);assert.ok(notifications.indexOf('notice.event_key === FAMILY_EVENT')<notifications.indexOf('.update({ is_read: true })'));assert.match(notifications,/data\.action_url === FAMILY_PATH/);});
+test('Bulk read excludes family events',()=>{for(const path of ['features/notifications/pages/NotificationsPage.tsx','features/notifications/components/NotificationBell.tsx'])assert.match(src(path),/event_key\.neq\.schoolnet_s6d:published/);});
+
+test("6.D stays locked on production regardless of client flags",()=>{assert.equal(familyInformationRelease(prod,"true","true","true"),false);assert.equal(familyInformationRelease(prod+"/","true","true","true"),false);});
