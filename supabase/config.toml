@@ -77,3 +77,9 @@ entrypoint = "./functions/schoolnet-r25-pdf-preparation/index.ts"
 # Merge only after approval; never replace the existing config.toml.
 [functions.schoolnet-pedagogical-file]
 verify_jwt = true
+
+# 6.B.4 — incident evidence gateway; verified JWT mandatory.
+[functions.schoolnet-incident-file]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/schoolnet-incident-file/index.ts"
