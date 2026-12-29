@@ -25,6 +25,7 @@ import usePendingPublicRequestsCount from "@/features/enrollments/hooks/usePendi
 import { useMessagingNotifications } from "@/features/messaging/hooks/useMessagingNotifications";
 import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
 import { createPortal } from "react-dom";
+import { SCHOOL_LIFE_RELEASED } from "@/features/school-life/lib/schoolLifeRelease";
 import { SCHOOL_TIMETABLE_RELEASED } from "@/features/timetable/lib/schoolTimetableRelease";
 
 const navItem = ({ isActive }: { isActive: boolean }) =>
@@ -545,6 +546,7 @@ export default function DashboardLayout() {
             >
               🏫 Espace de classe
             </NavLink>
+            {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/teacher/observations">📝 Observations et encouragements</NavLink>}
           </>
         )}
 
@@ -556,6 +558,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/school/dashboard">🏫 Mon établissement</NavLink>
             <NavLink className={navItem} to="/app/school/messages">💬 Messagerie scolaire{unreadCount > 0 ? ` (${unreadCount})` : ""}</NavLink>
             <NavLink className={navItem} to="/app/school/class-feed">📰 Fil de classe</NavLink>
+            {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/observations">📝 Observations et encouragements</NavLink>}
             <NavLink className={navItem} to="/app/school/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/school/teachers">👩‍🏫 Enseignants</NavLink>
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>

@@ -115,6 +115,7 @@ import PublicContact from "../features/public/pages/PublicContact";
 import PublicEnrollmentRequest from "@/features/public/pages/PublicEnrollmentRequest";
 import MessagingPage from "../features/messages/pages/MessagingPage";
 import ClassFeedPage from "@/features/class-posts/pages/ClassFeedPage";
+import ObservationsPage from "@/features/school-life/pages/ObservationsPage";
 import MyProfile from "@/features/profile/pages/MyProfile";
 import NotificationsPage from "@/features/notifications/pages/NotificationsPage";
 import LiveSessionsPage from "@/features/live/pages/LiveSessionsPage";
@@ -360,6 +361,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "teacher/classes", element: <TeacherClasses /> },
+              { path: "teacher/observations", element: <ObservationsPage /> },
               {
                 path: "teacher/attendance",
                 element: <TeacherAttendance />,
@@ -428,6 +430,7 @@ export const router = createBrowserRouter([
               { path: "school/dashboard", element: <LocalSchoolDashboard /> },
               { path: "school/messages", element: <MessagingPage /> },
               { path: "school/class-feed", element: <ClassFeedPage /> },
+              { path: "school/observations", element: <ObservationsPage /> },
               { path: "school/classes", element: <LocalSchoolClasses /> },
               { path: "school/teachers", element: <LocalSchoolTeachers /> },
               { path: "school/students", element: <LocalSchoolStudents /> },
