@@ -117,6 +117,10 @@ import PublicEnrollmentRequest from "@/features/public/pages/PublicEnrollmentReq
 import MessagingPage from "../features/messages/pages/MessagingPage";
 import ClassFeedPage from "@/features/class-posts/pages/ClassFeedPage";
 import ObservationsPage from "@/features/school-life/pages/ObservationsPage";
+import SchoolTariffsPage from "@/features/school-finance/pages/SchoolTariffsPage";
+import SchoolClaimsPage from "@/features/school-finance/pages/SchoolClaimsPage";
+import SchoolPaymentsPage from "@/features/school-finance/pages/SchoolPaymentsPage";
+import SchoolFinancialControlPage from "@/features/school-finance/pages/SchoolFinancialControlPage";
 import FollowupDashboardPage from "@/features/school-life/pages/FollowupDashboardPage";
 import IncidentsPage from "@/features/school-life/pages/IncidentsPage";
 import MyProfile from "@/features/profile/pages/MyProfile";
@@ -438,6 +442,10 @@ export const router = createBrowserRouter([
               { path: "school/observations", element: <ObservationsPage /> },
               { path: "school/incidents", element: <IncidentsPage /> },
               { path: "school/life-followup", element: <FollowupDashboardPage /> },
+              { path: "school/fee-tariffs", element: <SchoolTariffsPage /> },
+              { path: "school/fee-claims", element: <SchoolClaimsPage /> },
+              { path: "school/fee-payments", element: <SchoolPaymentsPage /> },
+              { path: "school/financial-control", element: <SchoolFinancialControlPage /> },
               { path: "school/classes", element: <LocalSchoolClasses /> },
               { path: "school/teachers", element: <LocalSchoolTeachers /> },
               { path: "school/students", element: <LocalSchoolStudents /> },
