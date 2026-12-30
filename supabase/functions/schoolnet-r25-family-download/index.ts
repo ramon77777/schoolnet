@@ -8,7 +8,7 @@ const legacy=createFamilyDownloadHandler(createFamilyIO({
  service:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
  enabled:Deno.env.get("SCHOOLNET_R25_FAMILY_ENABLED")
 }));
-import {createOperationalReleaseHandler,createOperationalReleaseIO} from "../_shared/r25OperationalRelease.mjs";
+import {createOperationalReleaseHandler,createOperationalReleaseIO} from "./r25OperationalRelease.mjs";
 const operational=createOperationalReleaseHandler("family",createOperationalReleaseIO({
  url:Deno.env.get("SUPABASE_URL"),anon:Deno.env.get("SUPABASE_ANON_KEY"),service:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),enabled:Deno.env.get("SCHOOLNET_R25_OPERATIONAL_FAMILY_ENABLED")
 }));

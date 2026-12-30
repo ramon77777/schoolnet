@@ -1,0 +1,168 @@
+{
+  "tests": 27,
+  "passed": 27,
+  "evidence": [
+    {
+      "test": "Actual family PDF fixture 4",
+      "detail": "SHA-256=dd99351f46cc98a23da1de2c8ac342479f8bff59bb9a6e13ba62381fdb0d82de",
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Actual family PDF fixture 6",
+      "detail": "SHA-256=dd99351f46cc98a23da1de2c8ac342479f8bff59bb9a6e13ba62381fdb0d82de",
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Admin preview before Auth logout",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Administrative withdrawal RPC",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Auth actual logout",
+      "detail": null,
+      "passed": true,
+      "status": 204
+    },
+    {
+      "test": "Auth fixture 2",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Auth fixture 4",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Auth fixture 6",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Auth fixture 7",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Auth fixture 8",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Auth responsible",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Direct Storage denied fixture 4",
+      "detail": null,
+      "passed": true,
+      "status": 400
+    },
+    {
+      "test": "Direct Storage denied fixture 6",
+      "detail": null,
+      "passed": true,
+      "status": 400
+    },
+    {
+      "test": "Family list fixture 4",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Family list fixture 6",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Nominal publication request RPC",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Old admin JWT denied after actual logout",
+      "detail": null,
+      "passed": true,
+      "status": 403
+    },
+    {
+      "test": "Parent revoked list",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Parent revoked same JWT and identical request",
+      "detail": null,
+      "passed": true,
+      "status": 403
+    },
+    {
+      "test": "Preview Edge PDF",
+      "detail": "SHA-256=dd99351f46cc98a23da1de2c8ac342479f8bff59bb9a6e13ba62381fdb0d82de; bytes=12570",
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Public Storage denied",
+      "detail": null,
+      "passed": true,
+      "status": 400
+    },
+    {
+      "test": "Publication Edge + actual private Storage",
+      "detail": "SHA-256=dd99351f46cc98a23da1de2c8ac342479f8bff59bb9a6e13ba62381fdb0d82de",
+      "passed": true,
+      "status": 200
+    },
+    {
+      "test": "Unauthorized PDF fixture 2",
+      "detail": null,
+      "passed": true,
+      "status": 403
+    },
+    {
+      "test": "Unauthorized PDF fixture 7",
+      "detail": null,
+      "passed": true,
+      "status": 403
+    },
+    {
+      "test": "Unauthorized PDF fixture 8",
+      "detail": null,
+      "passed": true,
+      "status": 403
+    },
+    {
+      "test": "Withdrawal same JWT and identical request",
+      "detail": null,
+      "passed": true,
+      "status": 403
+    },
+    {
+      "test": "Withdrawn family list empty",
+      "detail": null,
+      "passed": true,
+      "status": 200
+    }
+  ]
+}

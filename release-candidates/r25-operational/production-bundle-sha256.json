@@ -1,0 +1,25 @@
+{
+  "schoolnet-r25-family-download": {
+    "index.ts": "4f80c8f17b8ba01700c4619a88c29a2eace3458b2f011b4894f84e18c4779e82",
+    "familyDownload.mjs": "6ab11e55cf172d72027729c77ba4932af3a49d393b893f5ccbaf65d4904ec1bb",
+    "familyIO.mjs": "6179c4b0b97f5f91bc6b235751840840ff71eba66b6241c1cfea2eec0ab1e878",
+    "r25OperationalRelease.mjs": "3539778761ac3d6a55fbab9604319f1e76c5b008d5cef60a2b55806368906781",
+    "publication.mjs": "efe3e45f24ddb2d98169327c90620b42d9e75f29631adebeae263530f5497a55"
+  },
+  "schoolnet-r25-pdf-preparation": {
+    "pdfPreparationIO.mjs": "296798da1143f4dd52453ac0caf28541aa244edf2d0836d4e51fe03f7f55d95f",
+    "index.ts": "a779ab137a555635b00850285c52ee0a41f245ae1cfe6738903aef43ac0de1c6",
+    "schoolnetR25OperationalPdf.mjs": "fc79e8113b38df7ff0865fc9fa7c9a60117690b0b614cbde5ba51169a1e9ae86",
+    "pdfPreparation.mjs": "e11e5b7fb4bf3530d98c19a4ee28aa1403124e26e71715196b92dbfeba51c2c2",
+    "operationalPreview.mjs": "543920f7b8eb06a4e2040ab3186857eebd75ef7f6a574ef55e9389ac4eadecbe",
+    "schoolnetR25ProfessionalPdf.mjs": "673999cd12e8bdb4bb1e9183a1ee7dd1f95054d3f24ee6270fc577fbdb05ca3e",
+    "publication.mjs": "efe3e45f24ddb2d98169327c90620b42d9e75f29631adebeae263530f5497a55"
+  },
+  "schoolnet-r25-publication": {
+    "index.ts": "62bef6d5e74654e1f0bb02e90324cd2f5b7184316446175a7cce530cbb3ff92f",
+    "publicationIO.mjs": "2c38eabc689217fcafdb2c857d53958bcf577f497d0be93f5ba731a64dbde1ca",
+    "publication.mjs": "efe3e45f24ddb2d98169327c90620b42d9e75f29631adebeae263530f5497a55",
+    "r25OperationalRelease.mjs": "3539778761ac3d6a55fbab9604319f1e76c5b008d5cef60a2b55806368906781",
+    "schoolnetR25OperationalPdf.mjs": "fc79e8113b38df7ff0865fc9fa7c9a60117690b0b614cbde5ba51169a1e9ae86"
+  }
+}

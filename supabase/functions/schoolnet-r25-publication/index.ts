@@ -7,8 +7,8 @@ const legacy=createPublicationHandler(createPublicationIO({
  service:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
  enabled:Deno.env.get("SCHOOLNET_R25_PUBLICATION_ENABLED")
 }));
-import {createOperationalReleaseHandler,createOperationalReleaseIO} from "../_shared/r25OperationalRelease.mjs";
-import {renderR25OperationalBulletin} from "../schoolnet-r25-pdf-preparation/schoolnetR25OperationalPdf.mjs";
+import {createOperationalReleaseHandler,createOperationalReleaseIO} from "./r25OperationalRelease.mjs";
+import {renderR25OperationalBulletin} from "./schoolnetR25OperationalPdf.mjs";
 const operational=createOperationalReleaseHandler("publication",createOperationalReleaseIO({
  url:Deno.env.get("SUPABASE_URL"),anon:Deno.env.get("SUPABASE_ANON_KEY"),service:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),enabled:Deno.env.get("SCHOOLNET_R25_OPERATIONAL_PUBLICATION_ENABLED")
 }),renderR25OperationalBulletin);
