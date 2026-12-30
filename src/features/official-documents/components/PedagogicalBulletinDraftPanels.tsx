@@ -1,3 +1,4 @@
+import R25OperationalPedagogyPanel from "./R25OperationalPedagogyPanel";
 import HostedBulletinPilotPanel from "./HostedBulletinPilotPanel";
 import HostedBatchDraftPanel from "./HostedBatchDraftPanel";
 import HostedBatchReviewPanel from "./HostedBatchReviewPanel";
@@ -108,7 +109,7 @@ function ScopedSubjectDraftPanel({scope,subjectId}:{scope:DraftScope;subjectId:s
    </label>
    {selected&&<>
     <p className="rounded-lg bg-slate-50 p-3 text-sm">Moyenne de mes évaluations : <strong>{formatDraftScore(selected.averageOn20)} / 20</strong> · {selected.publishedAssessments}/{selected.includedAssessments} évaluations renseignées.</p>
-    <DraftEditor key={selected.studentId+"|"+revision+"|"+draftRevision} scope={scope} studentId={selected.studentId} subjectId={subjectId} suggestionScore={selected.includedAssessments>0&&selected.publishedAssessments===selected.includedAssessments?selected.averageOn20:null}/>
+    <R25OperationalPedagogyPanel scope={scope} studentId={selected.studentId} role="subject" subjectId={subjectId} legacy={<DraftEditor key={selected.studentId+"|"+revision+"|"+draftRevision} scope={scope} studentId={selected.studentId} subjectId={subjectId} suggestionScore={selected.includedAssessments>0&&selected.publishedAssessments===selected.includedAssessments?selected.averageOn20:null}/>}/>
    </>}
    </>}
   </>}
@@ -152,6 +153,9 @@ function ScopedCoordinationDraftPanel({scope,teacher}:{scope:DraftScope;teacher:
 }
 
 function CoordinationDetail({scope,studentId,teacher}:{scope:DraftScope;studentId:string;teacher:boolean}){
+ return <R25OperationalPedagogyPanel scope={scope} studentId={studentId} role={teacher?"principal":"admin"} legacy={<LegacyCoordinationDetail scope={scope} studentId={studentId} teacher={teacher}/>}/>;
+}
+function LegacyCoordinationDetail({scope,studentId,teacher}:{scope:DraftScope;studentId:string;teacher:boolean}){
  const [data,setData]=useState<CoordinationPreview|null>(null);
  const [error,setError]=useState("");
  const [revision,setRevision]=useState(0);

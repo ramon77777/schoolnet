@@ -156,7 +156,7 @@ BEGIN
   IF (item->>'teacherId')::uuid IS DISTINCT FROM actor OR (item->>'assignmentId')::uuid IS DISTINCT FROM authority.assignment_id
   THEN RAISE EXCEPTION 'R25_ACTOR_DENIED' USING ERRCODE='42501';END IF;
   IF p_action='read_subject' THEN
-   RETURN jsonb_build_object('state',state,'dossierId',dossier,'reviewEventId',current_event.id,'subject',item);
+   RETURN jsonb_build_object('state',state,'dossierId',dossier,'reviewEventId',current_event.id,'scope',jsonb_build_object('schoolId',p_school,'schoolYearId',p_year,'classId',p_class,'periodId',p_period,'studentId',p_student),'subject',item);
   END IF;
  ELSE
   IF p_action='read_dossier' THEN
