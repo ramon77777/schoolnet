@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { operationalR25Enabled } from "@/features/official-documents/lib/r25OperationalApi";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
@@ -300,8 +301,9 @@ function ReportReadiness({ user, loading: authLoading }: Pick<ReturnType<typeof 
       <section className="sn-card border border-slate-200 p-5">
         <h2 className="font-bold text-slate-950">Émission et publication</h2>
         <p className="mt-2 text-sm leading-6 text-slate-700">
-          Les bulletins V2 ne sont pas encore générables ou publiables.
-          La génération et la publication demanderont des règles et validations distinctes.
+          {operationalR25Enabled()
+            ? "Pour les périmètres habilités, ouvrez « Consulter les dossiers » pour préparer, faire valider, générer et publier le bulletin. Chaque étape est contrôlée côté serveur."
+            : "Les bulletins V2 ne sont pas encore générables ou publiables. La génération et la publication demanderont des règles et validations distinctes."}
           Les anciens bulletins V1 et les accès Parent / Élève restent inchangés.
         </p>
       </section>
