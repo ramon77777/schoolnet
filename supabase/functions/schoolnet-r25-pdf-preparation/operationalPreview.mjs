@@ -13,7 +13,7 @@ const error=(status=403)=>new Response(JSON.stringify({error:"R25_OPERATIONAL_PD
 export function isOperationalPreviewPath(url){return new URL(url).pathname.endsWith("/schoolnet-r25-pdf-preparation/operational");}
 function sourceOf(v,p){
  need(exact(v,["source","expected","sourceText"])&&exact(v.expected,[...keys,"caseId","sourceDigest","documentRevision","documentKind"])&&
-  keys.every(k=>v.expected[k]===p[k])&&uuid(v.expected.caseId)&&hash(v.expected.sourceDigest)&&v.expected.documentKind==="OPERATIONAL_UNSIGNED"&&v.expected.documentRevision===1&&
+  keys.every(k=>v.expected[k]===p[k])&&uuid(v.expected.caseId)&&hash(v.expected.sourceDigest)&&v.expected.documentKind==="OPERATIONAL_UNSIGNED"&&Number.isInteger(v.expected.documentRevision)&&v.expected.documentRevision>=1&&v.expected.documentRevision<=50&&
   object(v.source)&&v.source.caseState==="approved"&&Object.keys(v.expected).every(k=>v.source[k]===v.expected[k])&&
   typeof v.sourceText==="string"&&new TextEncoder().encode(v.sourceText).length<=2097152);
  return v;

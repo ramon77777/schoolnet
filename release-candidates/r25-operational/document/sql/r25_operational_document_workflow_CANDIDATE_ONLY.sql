@@ -14,7 +14,7 @@ CREATE TABLE schoolnet_private.r25_op_document_events(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK((kind='frozen')=(council_id IS NOT NULL))
 );
-CREATE UNIQUE INDEX r25_op_one_frozen_document ON schoolnet_private.r25_op_document_events(dossier_id) WHERE kind='frozen';
+CREATE UNIQUE INDEX r25_op_one_frozen_document ON schoolnet_private.r25_op_document_events(dossier_id,approval_id) WHERE kind='frozen';
 CREATE INDEX r25_op_document_lookup ON schoolnet_private.r25_op_document_events(dossier_id,kind,seq DESC);
 ALTER TABLE schoolnet_private.r25_op_document_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON schoolnet_private.r25_op_document_events FROM PUBLIC,anon,authenticated,service_role;
@@ -168,7 +168,7 @@ BEGIN
   projection:=schoolnet_private.r25_op_build_document(approval.id,frozen.id,ctx,council.id);
   IF projection IS DISTINCT FROM frozen.payload->'projection' THEN RAISE EXCEPTION 'R25_FROZEN_SOURCE_CHANGED' USING ERRCODE='40001';END IF;
   expected:=jsonb_build_object('schoolId',p_school,'schoolYearId',p_year,'classId',p_class,'periodId',p_period,'studentId',p_student,
-   'caseId',dossier,'snapshotId',frozen.id,'sourceDigest',schoolnet_private.r25_op_hash(projection),'documentRevision',1,'documentKind','OPERATIONAL_UNSIGNED');
+   'caseId',dossier,'snapshotId',frozen.id,'sourceDigest',schoolnet_private.r25_op_hash(projection),'documentRevision',(SELECT count(*) FROM schoolnet_private.r25_op_document_events e WHERE e.dossier_id=dossier AND e.kind='frozen' AND e.seq<=frozen.seq),'documentKind','OPERATIONAL_UNSIGNED');
   IF ctx->'identity'->>'photoState'='recorded' THEN
    SELECT regexp_replace(encode(i.photo_bytes,'base64'),'[[:space:]]','','g') INTO STRICT photodata FROM schoolnet_private.school_student_identity_events i
     WHERE i.id=(ctx->'identity'->>'recordId')::uuid AND i.school_id=p_school AND i.student_id=p_student AND i.school_year_id=p_year
@@ -193,6 +193,7 @@ BEGIN
    OR p_data->'identityConfirmed' IS DISTINCT FROM 'true'::jsonb OR jsonb_typeof(p_data->'noSessionsAcknowledged') IS DISTINCT FROM 'boolean'
    OR (ctx->'attendance'->>'state'='no_sessions' AND p_data->'noSessionsAcknowledged' IS DISTINCT FROM 'true'::jsonb)
   THEN RAISE EXCEPTION 'R25_CONFIRMATION_REQUIRED' USING ERRCODE='22023';END IF;
+  IF (SELECT count(*) FROM schoolnet_private.r25_op_document_events e WHERE e.dossier_id=dossier AND e.kind='frozen')>=50 THEN RAISE EXCEPTION 'R25_REVISION_LIMIT' USING ERRCODE='22023';END IF;
   snapshot:=gen_random_uuid();
   projection:=schoolnet_private.r25_op_build_document(approval.id,snapshot,ctx,council.id);
   INSERT INTO schoolnet_private.r25_op_document_events(id,dossier_id,approval_id,actor_id,authority_id,kind,source_digest,council_id,payload)

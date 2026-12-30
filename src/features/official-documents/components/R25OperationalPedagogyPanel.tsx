@@ -1,3 +1,4 @@
+import R25OperationalPublicationPanel from "./R25OperationalPublicationPanel";
 import R25OperationalDocumentPanel from "./R25OperationalDocumentPanel";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {useAuth} from "@/lib/auth/AuthProvider";
@@ -53,6 +54,7 @@ function Panel({scope,studentId,role,actorId,subjectId,legacy}:{scope:DraftScope
     {details.review?.summary&&<div className="rounded-lg bg-slate-50 p-3 text-sm"><strong>Synthèse du professeur principal</strong><p className="whitespace-pre-wrap break-words">{details.review.summary.body}</p></div>}
     {details.review?.reason&&<div className="rounded-lg bg-amber-50 p-3 text-sm"><strong>Motif du retour</strong><p className="whitespace-pre-wrap break-words">{details.review.reason}</p></div>}
     {role==="admin"&&details.state==="submitted"&&!supported.includes("approve")&&<p className="rounded-lg bg-amber-50 p-3 text-sm">Les sources ont changé depuis la soumission. Demandez une correction.</p>}
+    {details.state==="approved"&&role==="admin"&&details.dossierId&&<R25OperationalPublicationPanel key={details.dossierId} dossierId={details.dossierId} actorId={actorId} onReopened={reload}/>}
     {details.state==="approved"&&role!=="subject"&&<R25OperationalDocumentPanel scope={{schoolId,schoolYearId,classId,periodId,studentId}} role={role} actorId={actorId}/>}
    </>}
    {!action&&supported.length>0&&<div className="flex flex-wrap gap-2">{supported.map(x=><button key={x} type="button" className={x==="return"?"sn-btn-ghost":"sn-btn-primary"} onClick={()=>stage(x)}>{actions[x]}</button>)}</div>}

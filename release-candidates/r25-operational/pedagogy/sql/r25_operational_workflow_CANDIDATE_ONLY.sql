@@ -15,7 +15,7 @@ CREATE TABLE schoolnet_private.r25_op_events (
  seq bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
  dossier_id uuid NOT NULL REFERENCES schoolnet_private.r25_op_dossiers(id) ON DELETE RESTRICT,
  actor_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
- kind text NOT NULL CHECK(kind IN ('visa','submitted','returned','approved')),
+ kind text NOT NULL CHECK(kind IN ('visa','submitted','returned','approved','reopened')),
  subject_id uuid REFERENCES public.academic_subjects(id) ON DELETE RESTRICT,
  source_digest text NOT NULL CHECK(source_digest ~ '^[0-9a-f]{64}$'),
  authority_id uuid NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE schoolnet_private.r25_op_events (
  payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object'),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK((kind='visa')=(subject_id IS NOT NULL)),
- CHECK((kind IN ('returned','approved'))=(related_event_id IS NOT NULL))
+ CHECK((kind IN ('returned','approved','reopened'))=(related_event_id IS NOT NULL))
 );
 CREATE INDEX r25_op_event_lookup ON schoolnet_private.r25_op_events(dossier_id,kind,subject_id,seq DESC);
 ALTER TABLE schoolnet_private.r25_op_dossiers ENABLE ROW LEVEL SECURITY;
@@ -80,7 +80,7 @@ BEGIN
    'subject',s,'authority',a.stamp,'teacher',a.teacher_id,
    'evidence',coalesce((SELECT jsonb_agg(e.value ORDER BY e.value->>'assessmentId') FROM jsonb_array_elements(raw->'_evidence') e
     WHERE e.value->>'subjectId'=sid::text),'[]'::jsonb))) INTO digest;
-  SELECT x.* INTO v FROM schoolnet_private.r25_op_events x WHERE x.dossier_id=p_dossier AND x.kind='visa' AND x.subject_id=sid ORDER BY x.seq DESC LIMIT 1;
+  SELECT x.* INTO v FROM schoolnet_private.r25_op_events x WHERE x.dossier_id=p_dossier AND x.kind='visa' AND x.subject_id=sid AND x.seq>coalesce((SELECT max(z.seq) FROM schoolnet_private.r25_op_events z WHERE z.dossier_id=p_dossier AND z.kind='reopened'),0) ORDER BY x.seq DESC LIMIT 1;
   -- The old teaching draft may be reused by the teacher as a suggestion. It never
   -- becomes an approval implicitly; a teacher must explicitly confirm its text.
   SELECT jsonb_build_object('id',d.id,'body',d.body) INTO baseline FROM schoolnet_private.school_bulletin_pedagogical_draft_events d
@@ -149,7 +149,7 @@ BEGIN
  SELECT d.id INTO dossier FROM schoolnet_private.r25_op_dossiers d WHERE d.school_id=p_school AND d.year_id=p_year
   AND d.class_id=p_class AND d.period_id=p_period AND d.student_id=p_student;
  SELECT e.* INTO current_event FROM schoolnet_private.r25_op_events e WHERE e.dossier_id=dossier AND e.kind<>'visa' ORDER BY e.seq DESC LIMIT 1;
- state:=coalesce(current_event.kind,'draft');
+ state:=CASE WHEN current_event.kind='reopened' THEN 'returned' ELSE coalesce(current_event.kind,'draft') END;
  inputs:=schoolnet_private.r25_op_inputs(p_school,p_year,p_class,p_period,p_student,dossier);
  IF p_subject IS NOT NULL THEN
   SELECT e.value INTO STRICT item FROM jsonb_array_elements(inputs->'subjects') e WHERE (e.value->'subject'->>'subjectId')::uuid=p_subject;

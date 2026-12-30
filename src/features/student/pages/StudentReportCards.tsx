@@ -1,3 +1,4 @@
+import R25OperationalFamilyPanel from "@/features/official-documents/components/R25OperationalFamilyPanel";
 import {
   useCallback,
   useEffect,
@@ -360,6 +361,7 @@ export default function StudentReportCards() {
 
   return (
     <div className="space-y-5">
+      <R25OperationalFamilyPanel/>
       {typeof window!=="undefined"&&isS4D3LLocalLab({
         dev:import.meta.env.DEV,
         explicitLabOptIn:import.meta.env.VITE_SCHOOLNET_S4D3L_LAB,
