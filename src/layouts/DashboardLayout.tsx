@@ -27,6 +27,7 @@ import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
 import { createPortal } from "react-dom";
 import { SCHOOL_LIFE_RELEASED } from "@/features/school-life/lib/schoolLifeRelease";
 import { TARIFFS_RELEASED } from "@/features/school-finance/lib/tariffsRelease";
+import { tariffContext } from "@/features/school-finance/api/tariffsApi";
 import { CLAIMS_RELEASED } from "@/features/school-finance/lib/claimsRelease";
 import { FINANCIAL_CONTROL_RELEASED } from "@/features/school-finance/lib/financialControlRelease";
 import { PAYMENTS_RELEASED } from "@/features/school-finance/lib/paymentsRelease";
@@ -142,6 +143,35 @@ export default function DashboardLayout() {
 
   const [mobileMenuOpen, setMobileMenuOpen] =
     useState(false);
+
+  // Financial menu only after the live scoped RPC confirms an available pilot.
+  // A stale authorization is never reused for another identity; hidden tabs clear it.
+  const [financeNavFor, setFinanceNavFor] = useState<string | null>(null);
+  const financeActor = TARIFFS_RELEASED && user && !user.isDemo && user.role === "school_admin" ? user.id : null;
+  const financeNavigationAllowed = financeActor !== null && financeNavFor === financeActor;
+  useEffect(() => {
+    let generation = 0;
+    setFinanceNavFor(null);
+    if (!financeActor) return;
+    const refresh = async () => {
+      const g = ++generation;
+      setFinanceNavFor(null);
+      if (document.visibilityState === "hidden") return;
+      try {
+        const context = await tariffContext();
+        if (g === generation && context.schools.length > 0) setFinanceNavFor(financeActor);
+      } catch { /* fail closed */ }
+    };
+    void refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      ++generation;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [financeActor]);
+
 
   const platformName = branding.platformName;
   const institutionName = branding.institutionName;
@@ -570,10 +600,10 @@ export default function DashboardLayout() {
             {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/observations">📝 Observations et encouragements</NavLink>}
             {INCIDENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/incidents">📋 Incidents scolaires</NavLink>}
             {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/life-followup">📊 Suivi de la vie scolaire</NavLink>}
-            {TARIFFS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/fee-tariffs">💳 Barèmes scolaires</NavLink>}
-            {CLAIMS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/fee-claims">💳 Créances et échéanciers</NavLink>}
-            {PAYMENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/fee-payments">💳 Encaissements</NavLink>}
-            {FINANCIAL_CONTROL_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/financial-control">📊 Suivi financier</NavLink>}
+            {TARIFFS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-tariffs">💳 Barèmes scolaires</NavLink>}
+            {CLAIMS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-claims">💳 Créances et échéanciers</NavLink>}
+            {PAYMENTS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-payments">💳 Encaissements</NavLink>}
+            {FINANCIAL_CONTROL_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/financial-control">📊 Suivi financier</NavLink>}
             <NavLink className={navItem} to="/app/school/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/school/teachers">👩‍🏫 Enseignants</NavLink>
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>
@@ -747,7 +777,7 @@ export default function DashboardLayout() {
         </button>
       </nav>
     );
-  }, [user, onLogout, unreadCount, pendingPublicRequests, pathname]);
+  }, [user, onLogout, unreadCount, pendingPublicRequests, pathname, financeNavigationAllowed]);
 
   // ✅ Loading UI (évite les redirections pendant loading)
   if (loading) {

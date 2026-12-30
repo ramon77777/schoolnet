@@ -42,7 +42,7 @@ export default function SchoolTariffsPage(){
   const sig=JSON.stringify([scope,id,action,revision,items,why]);if(pending.current?.sig!==sig)pending.current={sig,op:crypto.randomUUID()};
   busyRef.current=true;setBusy(true);setError("");setMessage("");const rev=epoch.current;
   try{const x=await tariffCommand(scope,id,pending.current.op,action,revision,items,why);if(epoch.current!==rev)return;
-   pending.current=null;setEditor(null);setConfirm(null);setReason("");setMessage(action==="publish"?"Version activée dans le bac à sable. Aucune créance générée.":"Opération enregistrée.");
+   pending.current=null;setEditor(null);setConfirm(null);setReason("");setMessage(action==="publish"?"Version TEST activée. Aucune créance générée.":"Opération enregistrée.");
    const [l,dt]=await Promise.all([tariffList(scope,0),tariffGet(x.id)]);if(epoch.current===rev){setOffset(0);setList(l);setDetail(dt);}
   }catch(e){if(epoch.current===rev){setError(tariffError(e));if(scopeDenied(e)){clear();setCtx(null);}}}finally{busyRef.current=false;setBusy(false);}}
  if(!permitted)return <Navigate to="/app" replace/>;
@@ -51,7 +51,7 @@ export default function SchoolTariffsPage(){
   <section className="rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 p-5 md:p-6">
    <p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Scolarité et finances</p><h1 className="text-2xl md:text-3xl font-bold text-slate-900 mt-1">Barèmes et frais de scolarité</h1>
    <p className="text-sm text-slate-600 mt-2">Paramétrez les frais, remises motivées et échéances par établissement, année et niveau. Aucun encaissement ni créance n'est créé ici.</p>
-   <span className="inline-block mt-3 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">Bac à sable — tarifs de recette uniquement</span>
+   <span className="inline-block mt-3 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">Démonstration TEST — aucun tarif réel</span>
   </section>
   <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Périmètre du barème</h2><button className={btn} onClick={()=>void bootstrap()} disabled={busy}>Actualiser</button></div>
    <div className="grid gap-3 md:grid-cols-3 mt-3">
@@ -80,7 +80,7 @@ export default function SchoolTariffsPage(){
    <h2 className="text-lg font-semibold">{editor.revision?"Modifier le brouillon":"Nouveau brouillon"}</h2>
    <p className="text-sm text-slate-500 my-2">Entrez les montants en FCFA. Pour chaque frais, les échéances doivent couvrir exactement le montant net.</p>
    {editor.rows.map((r,i)=><fieldset key={i} className="min-w-0 rounded-xl border border-slate-200 p-3 mt-4" disabled={busy}><legend className="font-semibold px-1">Frais {i+1}</legend><div className="grid sm:grid-cols-2 gap-3">
-    <label className="text-sm">Code du frais<input className={field} value={r.code} onChange={e=>update(i,{code:e.target.value})} maxLength={40}/></label><label className="text-sm">Libellé du frais<input className={field} value={r.label} onChange={e=>update(i,{label:e.target.value})} maxLength={120}/></label>
+    <label className="text-sm">Code du frais (TEST_)<input className={field} placeholder="TEST_SCOLARITE" value={r.code} onChange={e=>update(i,{code:e.target.value})} maxLength={40}/></label><label className="text-sm">Libellé du frais (TEST)<input className={field} placeholder="TEST Scolarité" value={r.label} onChange={e=>update(i,{label:e.target.value})} maxLength={120}/></label>
     <label className="text-sm">Montant brut (FCFA)<input className={field} inputMode="numeric" value={r.gross} onChange={e=>update(i,{gross:e.target.value})}/></label><label className="text-sm">Remise (FCFA)<input className={field} inputMode="numeric" value={r.discount} onChange={e=>update(i,{discount:e.target.value,discount_reason:e.target.value==="0"?"":r.discount_reason})}/></label>
     {Number(r.discount)>0&&<label className="text-sm sm:col-span-2">Motif de remise<input className={field} value={r.discount_reason} onChange={e=>update(i,{discount_reason:e.target.value})} maxLength={500}/></label>}
    </div><h3 className="font-semibold text-sm mt-4">Échéancier</h3>
