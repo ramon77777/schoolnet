@@ -1,4 +1,6 @@
-﻿// src/routes/router.tsx
+import SchoolDocumentsPage from "@/features/school-documents/pages/SchoolDocumentsPage";
+import VerifySchoolDocumentPage from "@/features/school-documents/pages/VerifySchoolDocumentPage";
+// src/routes/router.tsx
 import React from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
@@ -143,6 +145,7 @@ export const router = createBrowserRouter([
       { path: "a-propos", element: <PublicAbout /> },
       { path: "contact", element: <PublicContact /> },
       { path: "inscription", element: <PublicEnrollmentRequest /> },
+      { path: "verifier-document", element: <VerifySchoolDocumentPage /> },
     ],
   },
 
@@ -184,6 +187,7 @@ export const router = createBrowserRouter([
               },
 
               { path: "student/enrollments", element: <EnrollmentRecordsPage /> },
+              { path: "student/documents", element: <SchoolDocumentsPage /> },
               { path: "student/bulletins-v2-lab", element: <SchoolnetV2FamilyLabGate viewerRole="student" /> },
               { path: "student/published-bulletins", element: <HostedPublicationPilotGate viewerRole="student" /> },
               { path: "student/r25-bulletins", element: <R25PublicationGate role="student" /> },
@@ -323,6 +327,7 @@ export const router = createBrowserRouter([
               { path: "parent/published-bulletins", element: <HostedPublicationPilotGate viewerRole="parent" /> },
               { path: "parent/r25-bulletins", element: <R25PublicationGate role="parent" /> },
               { path: "parent/enrollments", element: <EnrollmentRecordsPage /> },
+              { path: "parent/documents", element: <SchoolDocumentsPage /> },
               { path: "parent/live", element: <ParentLiveSessionsPage /> },
               { path: "parent/deadlines", element: <ParentDeadlines /> },
               { path: "parent/results", element: <ParentResults /> },
@@ -443,6 +448,7 @@ export const router = createBrowserRouter([
               { path: "school/incidents", element: <IncidentsPage /> },
               { path: "school/life-followup", element: <FollowupDashboardPage /> },
               { path: "school/fee-tariffs", element: <SchoolTariffsPage /> },
+              { path: "school/documents", element: <SchoolDocumentsPage /> },
               { path: "school/fee-claims", element: <SchoolClaimsPage /> },
               { path: "school/fee-payments", element: <SchoolPaymentsPage /> },
               { path: "school/financial-control", element: <SchoolFinancialControlPage /> },

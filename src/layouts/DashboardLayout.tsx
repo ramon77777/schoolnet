@@ -1,3 +1,4 @@
+import { DOCUMENTS_RELEASED } from "@/features/school-documents/lib/documentsRelease";
 // src/layouts/DashboardLayout.tsx
 import {
   Link,
@@ -259,6 +260,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/student/enrollments">
               📁 Mon dossier scolaire
             </NavLink>
+            {DOCUMENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/student/documents">📄 Attestations de scolarité</NavLink>}
 
             <NavLink
               className={({ isActive }) =>
@@ -378,6 +380,7 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/parent/enrollments">
               📁 Dossiers scolaires
             </NavLink>
+            {DOCUMENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/parent/documents">📄 Attestations de scolarité</NavLink>}
 
             <NavLink
               className={navItem}
@@ -595,6 +598,7 @@ export default function DashboardLayout() {
               Administration de l’établissement
             </div>
             <NavLink className={navItem} to="/app/school/dashboard">🏫 Mon établissement</NavLink>
+            {DOCUMENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/documents">📄 Attestations de scolarité</NavLink>}
             <NavLink className={navItem} to="/app/school/messages">💬 Messagerie scolaire{unreadCount > 0 ? ` (${unreadCount})` : ""}</NavLink>
             <NavLink className={navItem} to="/app/school/class-feed">📰 Fil de classe</NavLink>
             {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/observations">📝 Observations et encouragements</NavLink>}
