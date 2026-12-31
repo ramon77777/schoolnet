@@ -1,129 +1,113 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "@/lib/auth/AuthProvider";
+import {
+  getTeacherAttendanceClasses,
+  getTeacherClassOverview,
+  getAttendanceErrorMessage,
+} from "@/features/attendance/lib/attendanceApi";
+import type { AttendanceCourse, AttendanceStudent, TeacherAttendanceClass } from "@/features/attendance/types/attendance.types";
 
-type Student = { id: string; name: string; level: string };
-type ClassItem = {
-  id: string;
-  name: string;
-  meta: string;
-  students: Student[];
-};
-
+// The teacher can consult only the same roster used by official attendance.
+// New classes and student assignments are administrative operations.
 export default function TeacherClasses() {
-  const classes: ClassItem[] = useMemo(
-    () => [
-      {
-        id: "6b",
-        name: "6e B",
-        meta: "24 élèves • Maths & Sciences",
-        students: [
-          { id: "s1", name: "Aïcha K.", level: "6e" },
-          { id: "s2", name: "Yao K.", level: "6e" },
-          { id: "s3", name: "Fatou D.", level: "6e" },
-          { id: "s4", name: "Koffi A.", level: "6e" },
-        ],
-      },
-      {
-        id: "5a",
-        name: "5e A",
-        meta: "28 élèves • Maths & Français",
-        students: [
-          { id: "s5", name: "Mariam C.", level: "5e" },
-          { id: "s6", name: "Issa T.", level: "5e" },
-          { id: "s7", name: "Nadia S.", level: "5e" },
-          { id: "s8", name: "Ousmane B.", level: "5e" },
-        ],
-      },
-    ],
-    []
-  );
+  const { user, loading } = useAuth();
+  if (loading) return <p role="status" className="sn-card p-5">Vérification de la session…</p>;
+  if (!user?.id || user.isDemo || user.role !== "teacher") {
+    return <p role="alert" className="sn-card p-5">Accès enseignant réel requis.</p>;
+  }
+  return <ClassWorkspace key={user.id} teacherId={user.id} />;
+}
 
-  const [activeId, setActiveId] = useState(classes[0].id);
-  const active = classes.find((c) => c.id === activeId)!;
+function ClassWorkspace({ teacherId }: { teacherId: string }) {
+  const [classes, setClasses] = useState<TeacherAttendanceClass[] | null>(null);
+  const [selectedId, setSelectedId] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState("");
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-xl font-semibold">Mes classes</div>
-          <div className="text-sm text-gray-500">
-            Gérez vos élèves et suivez les effectifs.
-          </div>
-        </div>
-        <button className="sn-btn-primary sn-press">+ Nouvelle classe</button>
+  useEffect(() => {
+    let active = true;
+    void getTeacherAttendanceClasses(teacherId).then(rows => {
+      if (!active) return;
+      setClasses(rows);
+      setSelectedId(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? "");
+    }).catch(cause => {
+      if (active) {
+        setClasses([]);
+        setError(getAttendanceErrorMessage(cause, "Impossible de charger vos classes."));
+      }
+    });
+    return () => { active = false; };
+  }, [teacherId, revision]);
+
+  function refresh() {
+    setClasses(null);
+    setError("");
+    setRevision(value => value + 1);
+  }
+
+  const selected = classes?.find(item => item.id === selectedId);
+  return <main className="space-y-5 pb-10">
+    <header className="sn-card flex flex-wrap items-start justify-between gap-4 p-5 md:p-7">
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-950">Mes classes</h1>
+        <p className="mt-2 text-sm text-slate-600">Consultez les classes, les élèves et les cours qui vous sont affectés. Les affectations sont gérées par l'administration.</p>
       </div>
+      <button type="button" className="sn-btn-ghost" disabled={classes === null} onClick={refresh}>Actualiser</button>
+    </header>
+    {error ? <p role="alert" className="sn-card p-5 text-red-700">{error}</p>
+      : classes === null ? <p role="status" className="sn-card p-5">Chargement des classes…</p>
+      : classes.length === 0 ? <p className="sn-card p-5">Aucune classe ne vous est actuellement affectée.</p>
+      : <div className="grid items-start gap-4 lg:grid-cols-3">
+        <section aria-label="Classes affectées" className="sn-card space-y-2 p-3">
+          {classes.map(item => <button key={item.id} type="button" aria-pressed={item.id === selectedId}
+            className={`w-full rounded-xl p-4 text-left transition ${item.id === selectedId ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-900 hover:bg-slate-100"}`}
+            onClick={() => setSelectedId(item.id)}>
+            <span className="block font-semibold">{item.name}</span>
+            <span className="block text-sm">{[item.schoolName, item.schoolYear].filter(Boolean).join(" · ") || "Année non renseignée"}</span>
+            <span className="mt-1 block text-xs">{item.learningContext === "school" ? "Classe officielle" : "Classe complémentaire"}</span>
+          </button>)}
+        </section>
+        {selected && <ClassDetails key={selected.id + "|" + revision} teacherId={teacherId} item={selected} />}
+      </div>}
+    <nav className="flex flex-wrap gap-2" aria-label="Actions pédagogiques">
+      <Link className="sn-btn-primary" to="/app/teacher/attendance">Présences et absences</Link>
+      <Link className="sn-btn-ghost" to="/app/teacher/courses">Mes cours</Link>
+      <Link className="sn-btn-ghost" to="/app/teacher/assessments">Évaluations</Link>
+    </nav>
+  </main>;
+}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Liste classes */}
-        <div className="sn-card p-3 space-y-2">
-          {classes.map((c) => {
-            const selected = c.id === activeId;
-            return (
-              <button
-                key={c.id}
-                onClick={() => setActiveId(c.id)}
-                className={`w-full text-left rounded-2xl p-4 transition sn-press ${
-                  selected
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "hover:bg-gray-50 text-gray-900"
-                }`}
-              >
-                <div className="font-semibold">{c.name}</div>
-                <div className={`text-sm ${selected ? "text-blue-100" : "text-gray-500"}`}>
-                  {c.meta}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Détails classe */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="sn-card sn-card-hover p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-lg font-semibold">{active.name}</div>
-                <div className="text-sm text-gray-500">{active.meta}</div>
-              </div>
-              <div className="flex gap-2">
-                <button className="sn-btn-ghost sn-press">Exporter</button>
-                <button className="sn-btn-primary sn-press">Ajouter élève</button>
-              </div>
-            </div>
-          </div>
-
-          <div className="sn-card p-5">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold">Élèves (aperçu)</div>
-              <span className="sn-badge sn-badge-gray">
-                {active.students.length} affichés
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {active.students.map((s) => (
-                <div
-                  key={s.id}
-                  className="rounded-2xl border border-gray-100 p-4 flex items-center justify-between"
-                >
-                  <div>
-                    <div className="font-medium">{s.name}</div>
-                    <div className="text-sm text-gray-500">{s.level}</div>
-                  </div>
-                  <button className="sn-btn-ghost sn-press">Voir profil</button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="sn-card p-5">
-            <div className="font-semibold">Actions rapides</div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <button className="sn-btn-primary sn-press">Créer une évaluation</button>
-              <button className="sn-btn-ghost sn-press">Voir les corrections</button>
-            </div>
-          </div>
-        </div>
-      </div>
+function ClassDetails({ teacherId, item }: { teacherId: string; item: TeacherAttendanceClass }) {
+  const [details, setDetails] = useState<{ students: AttendanceStudent[]; courses: AttendanceCourse[] } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void getTeacherClassOverview(teacherId, item).then(result => {
+      if (active) setDetails(result);
+    }).catch(cause => {
+      if (active) setError(getAttendanceErrorMessage(cause, "Impossible de consulter cette classe."));
+    });
+    return () => { active = false; };
+  }, [teacherId, item]);
+  return <section className="space-y-4 lg:col-span-2" aria-label="Détails de la classe">
+    <div className="sn-card p-5">
+      <h2 className="text-xl font-bold">{item.name}</h2>
+      <p className="text-sm text-slate-600">{[item.schoolName, item.schoolYear].filter(Boolean).join(" · ")}</p>
     </div>
-  );
+    {error ? <p role="alert" className="sn-card p-5 text-red-700">{error}</p>
+      : !details ? <p role="status" className="sn-card p-5">Chargement des élèves et des cours…</p>
+      : <>
+        <section className="sn-card p-5">
+          <h3 className="font-semibold">Élèves de la classe ({details.students.length})</h3>
+          {details.students.length === 0 ? <p className="mt-3 text-sm text-slate-600">Aucun élève accessible pour cette classe.</p>
+            : <ul className="mt-3 divide-y divide-slate-100">{details.students.map(student => <li key={student.id} className="py-3 text-sm font-medium">{student.fullName}</li>)}</ul>}
+        </section>
+        <section className="sn-card p-5">
+          <h3 className="font-semibold">Cours associés ({details.courses.length})</h3>
+          {details.courses.length === 0 ? <p className="mt-3 text-sm text-slate-600">Aucun cours associé à votre compte pour cette classe.</p>
+            : <ul className="mt-3 divide-y divide-slate-100">{details.courses.map(course => <li key={course.id} className="flex justify-between gap-3 py-3 text-sm"><span>{course.title}</span><span className="text-slate-600">{course.status === "active" ? "Actif" : "Archivé"}</span></li>)}</ul>}
+        </section>
+      </>}
+  </section>;
 }

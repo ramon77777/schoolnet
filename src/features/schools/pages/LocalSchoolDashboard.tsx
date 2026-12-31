@@ -1,5 +1,6 @@
 // SCHOOLNET — Administration locale, en lecture seule (S4-F).
 import { useEffect, useState } from "react";
+import { operationalR25Enabled } from "@/features/official-documents/lib/r25OperationalApi";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { getLocalAdminSchools, type LocalAdminSchool } from "../lib/localSchoolAdministrationApi";
@@ -110,11 +111,11 @@ export default function LocalSchoolDashboard() {
             Présences officielles
           </Link>
           <Link to="/app/school/report-readiness" className="sn-btn-ghost inline-flex">
-            Préparation des bulletins · S4-D.2
+            {operationalR25Enabled() ? "Bulletins" : "Préparation des bulletins · S4-D.2"}
           </Link>
-          <Link to="/app/school/report-specimen" className="sn-btn-ghost inline-flex">
+          {!operationalR25Enabled() && <Link to="/app/school/report-specimen" className="sn-btn-ghost inline-flex">
             Maquette de bulletin · S4-D.3
-          </Link>
+          </Link>}
           <Link to="/app/school/pedagogy" className="sn-btn-primary inline-flex">
             Pilotage pédagogique · S4-A
           </Link>

@@ -120,6 +120,22 @@ async function readOfficialAttendanceCatalog(classId: string | null): Promise<Of
   return result;
 }
 
+/** Read-only roster overview; reuse the same authorization as attendance. */
+export async function getTeacherClassOverview(
+  teacherId: string,
+  item: Pick<TeacherAttendanceClass, "id" | "learningContext">,
+): Promise<{ students: AttendanceStudent[]; courses: AttendanceCourse[] }> {
+  if (item.learningContext === "school") {
+    const { students, courses } = await readOfficialAttendanceCatalog(item.id);
+    return { students, courses };
+  }
+  const [students, courses] = await Promise.all([
+    getAttendanceStudentsForClass(item.id),
+    getTeacherAttendanceCourses(teacherId, item.id),
+  ]);
+  return { students, courses };
+}
+
 /**
  * Retourne uniquement les classes réellement affectées
  * à l'enseignant connecté.

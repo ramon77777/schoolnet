@@ -1,3 +1,5 @@
+import {Link} from "react-router-dom";
+import {canOpenPublicationPilot} from "../lib/hostedPublicationApi";
 import {useEffect,useRef,useState} from "react";
 import {useAuth} from "@/lib/auth/AuthProvider";
 import {supabase} from "@/lib/supabaseClient";
@@ -11,9 +13,9 @@ function parse(v:unknown):Item[]{
 export default function R25OperationalFamilyPanel(){
  const {user}=useAuth();
  if(!operationalR25Enabled()||!user?.id||user.isDemo||!(user.role==="parent"||user.role==="student"))return null;
- return <Family key={user.id} actorId={user.id}/>;
+ return <Family key={user.id} actorId={user.id} archivePath={canOpenPublicationPilot(user,user.role)?"/app/"+user.role+"/published-bulletins":undefined}/>;
 }
-function Family({actorId}:{actorId:string}){
+function Family({actorId,archivePath}:{actorId:string;archivePath?:string}){
  const [items,setItems]=useState<Item[]>([]),[message,setMessage]=useState(""),[tick,setTick]=useState(0),[pending,setPending]=useState(false);
  const lifetime=useRef<AbortController|null>(null),running=useRef(false);
  useEffect(()=>{
@@ -43,5 +45,6 @@ function Family({actorId}:{actorId:string}){
   {message&&<p role="status" className="text-sm">{message}</p>}
   {!items.length?<p className="text-sm text-slate-600">Aucun bulletin V2 disponible.</p>:items.map(x=><div key={x.publicationId} className="rounded-lg border p-3 flex flex-wrap justify-between gap-2 items-center"><div><p className="font-semibold">{x.studentName}</p><p className="text-sm text-slate-600">{x.schoolName} · {x.yearName} · {x.periodName}</p></div><button type="button" className="sn-btn-primary" disabled={pending} onClick={()=>void download(x.publicationId)}>Télécharger le bulletin PDF</button></div>)}
   <p className="text-xs text-slate-600">Documents validés dans SCHOOLNET, à signer et cacheter par l’établissement.</p>
+  {archivePath&&<Link className="text-xs text-slate-600 underline" to={archivePath}>Archives des spécimens</Link>}
  </section>;
 }

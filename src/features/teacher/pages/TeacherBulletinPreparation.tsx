@@ -1,5 +1,6 @@
 import PedagogicalBulletinLab from "@/features/official-documents/pages/PedagogicalBulletinLab";
 import {isPedagogicalLab} from "@/features/official-documents/lib/pedagogicalBulletinLabApi";
+import {operationalR25Enabled} from "@/features/official-documents/lib/r25OperationalApi";
 import {useEffect,useState} from "react";
 import {Link} from "react-router-dom";
 import {useAuth} from "@/lib/auth/AuthProvider";
@@ -62,6 +63,6 @@ function Workspace(){
     {scope&&mandate&&<CoordinationDraftPanel key={mandate.id+"|"+scope.periodId+"|"+revision} scope={scope} teacher/>}
    </>}
   </section>
-  <p className="text-xs text-slate-500">Les appréciations V2 sont distinctes des anciens bulletins. Le professeur principal prépare et transmet le bulletin. Le responsable approuve, génère le PDF et enregistre le visa administratif. La mise à disposition aux familles n’est pas encore activée.</p>
+  <p className="text-xs text-slate-500">{operationalR25Enabled() ? "Les enseignants visent leurs matières. Le professeur principal soumet le dossier complet ; le responsable valide, produit le PDF et choisit les destinataires habilités. Aucun bulletin n’est publié automatiquement." : "Les appréciations V2 restent distinctes des anciens bulletins. Le professeur principal prépare le dossier ; le responsable contrôle le PDF. La publication opérationnelle est fermée."}</p>
  </main>;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { canOpenPublicationPilot } from "@/features/official-documents/lib/hostedPublicationApi";
 import { operationalR25Enabled } from "@/features/official-documents/lib/r25OperationalApi";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -165,7 +166,7 @@ function ReportReadiness({ user, loading: authLoading }: Pick<ReturnType<typeof 
         SCHOOLNET V2 · S4-D.2 · BULLETINS OFFICIELS
       </p>
       <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 md:text-3xl">
-        Préparation des bulletins officiels
+        {operationalR25Enabled() ? "Bulletins scolaires" : "Préparation des bulletins officiels"}
       </h1>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
         Contrôlez la complétude du programme, des coefficients et des évaluations
@@ -174,7 +175,7 @@ function ReportReadiness({ user, loading: authLoading }: Pick<ReturnType<typeof 
       <div className="mt-4 flex flex-wrap gap-2">
         <Link to="/app/school/official-general-averages" className="sn-btn-ghost">Configurer le programme et les moyennes</Link>
         <Link to="/app/school/grading-settings" className="sn-btn-ghost">Périodes et coefficients</Link>
-        <Link to="/app/school/report-specimen" className="sn-btn-ghost">Voir la maquette fictive · S4-D.3</Link>
+        {!operationalR25Enabled() && <Link to="/app/school/report-specimen" className="sn-btn-ghost">Voir la maquette fictive · S4-D.3</Link>}
         <Link to="/app/school/dashboard" className="sn-btn-ghost">← Mon établissement</Link>
       </div>
     </header>
@@ -306,6 +307,7 @@ function ReportReadiness({ user, loading: authLoading }: Pick<ReturnType<typeof 
             : "Les bulletins V2 ne sont pas encore générables ou publiables. La génération et la publication demanderont des règles et validations distinctes."}
           Les anciens bulletins V1 et les accès Parent / Élève restent inchangés.
         </p>
+        {operationalR25Enabled() && canOpenPublicationPilot(user,"school_admin") && <Link className="mt-2 inline-block text-xs text-slate-600 underline" to="/app/school/bulletin-publication">Archives des spécimens de bulletin</Link>}
       </section>
     </>}
   </main>;

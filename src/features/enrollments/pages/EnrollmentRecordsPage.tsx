@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { supabase } from "@/lib/supabaseClient";
+import { loadEnrollmentClassLabels } from "../lib/enrollmentClassLabels";
 
 // Lot 5 : consultation des dossiers annuels déjà gérés par l'administration.
 // Aucune écriture client, aucun accès aux observations internes "notes".
@@ -57,6 +58,7 @@ export default function EnrollmentRecordsPage() {
   const [childCount, setChildCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [labelsUnavailable, setLabelsUnavailable] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("all");
@@ -67,6 +69,7 @@ export default function EnrollmentRecordsPage() {
     setRecords([]);
     setChildCount(0);
     setError(null);
+    setLabelsUnavailable(false);
 
     if (!user || user.isDemo || (!isParent && !isStudent)) {
       setLoading(false);
@@ -119,23 +122,32 @@ export default function EnrollmentRecordsPage() {
           supabase.from("school_years").select("id, name, starts_on").in("id", yearIds),
         ]);
         if (studentsResult.error) throw studentsResult.error;
-        if (classesResult.error) throw classesResult.error;
+        // The official class table is deliberately not readable by families.
+        // Missing labels are resolved by a scoped read-only RPC below.
         if (yearsResult.error) throw yearsResult.error;
 
         const names = new Map(
           ((studentsResult.data ?? []) as StudentProfile[]).map((item) => [item.id, item.full_name || "Apprenant"]),
         );
         const classes = new Map(
-          ((classesResult.data ?? []) as IdName[]).map((item) => [item.id, item.name]),
+          ((classesResult.error ? [] : classesResult.data ?? []) as IdName[]).map((item) => [item.id, item.name]),
         );
         const years = new Map(
           ((yearsResult.data ?? []) as SchoolYear[]).map((item) => [item.id, item]),
         );
 
+        const missing = enrollments.filter(record => !classes.get(record.class_id)?.trim());
+        const { labels, unavailable } = await loadEnrollmentClassLabels(
+          missing.map(record => record.id),
+          ids => supabase.rpc("schoolnet_family_enrollment_class_labels", { p_enrollment_ids: ids }),
+        );
+        if (cancelled) return;
+        setLabelsUnavailable(unavailable);
+
         const views: EnrollmentView[] = enrollments.map((record) => ({
           ...record,
           student_name: names.get(record.student_id) || "Apprenant",
-          class_name: classes.get(record.class_id) || "Classe non disponible",
+          class_name: classes.get(record.class_id)?.trim() || labels.get(record.id.toLowerCase()) || "Classe non disponible",
           year_name: years.get(record.school_year_id)?.name || "Année scolaire inconnue",
           year_start: years.get(record.school_year_id)?.starts_on || "",
         }));
@@ -212,6 +224,7 @@ export default function EnrollmentRecordsPage() {
           </section>
 
           {error && <p role="alert" className="sn-card border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+          {!loading && labelsUnavailable && <p role="status" className="sn-card border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Certains noms de classe sont temporairement indisponibles. Les inscriptions ci-dessous restent consultables ; utilisez Actualiser pour réessayer.</p>}
 
           <div className="sn-card grid gap-3 p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
             <label className="block">
