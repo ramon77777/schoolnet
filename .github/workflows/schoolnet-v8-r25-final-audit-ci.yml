@@ -66,6 +66,8 @@ jobs:
           npm run qa:s4b3c1
       - name: R25 final release fences (no hosted connection)
         run: node --test tests/r25-final-audit/release-fences.test.mjs
+      - name: Operational R25 renderer, publication and UI transport regressions
+        run: node --experimental-strip-types --test tests/r25-operational/renderer.test.mjs tests/r25-operational/publication.test.mjs tests/r25-operational/operational-ui-transport.test.mjs
       - run: npm run lint
       - run: npm run build
       - name: Consolidated pre-release switches and exact legacy path

@@ -8,7 +8,7 @@ assert.equal(process.env.CI,"true");assert.equal(process.env.GITHUB_ACTIONS,"tru
 assert.ok(!process.env.SUPABASE_ACCESS_TOKEN&&!process.env.SUPABASE_DB_PASSWORD);
 assert.ok(["stage","run"].includes(process.argv[2]));
 const source=normalize(readFileSync("tests/r25-g4/integrated-runtime.mjs","utf8"));
-assert.equal(gitBlob(source),"bce1bf5fdbccff1ef0760b5377f753ed33be6953");
+assert.equal(gitBlob(source),"baecf64994c70a203e9688f140aee121cab79ada");
 const before='import {exercise} from "../r25-g4/integrated-checks.mjs";';
 const after='import {exercise} from "../r25-g5/final-migration-checks.mjs";';
 assert.equal(source.split(before).length,2);

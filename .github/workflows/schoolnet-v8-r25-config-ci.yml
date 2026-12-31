@@ -234,7 +234,7 @@ jobs:
         run: |
           set -euo pipefail
           find tests/r25 -maxdepth 1 -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
-      - name: Allocate unique CI stack and free host ports
+      - name: Allocate free host ports for the dedicated CI stack
         run: |
           node --test tests/r25/ci-stack-allocation.test.mjs
           node tests/r25/ci-stack-allocation.mjs >> "$GITHUB_ENV"

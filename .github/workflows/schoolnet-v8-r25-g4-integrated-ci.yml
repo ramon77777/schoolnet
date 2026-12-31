@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -27,6 +28,8 @@ jobs:
           node --check tests/r25-g4/integrated-runtime.mjs
           node --check tests/r25-g4/integrated-checks.mjs
           node --experimental-strip-types --test tests/r25-g4/sql-package.test.mjs tests/r25-g4/edge-package.test.mjs
+      - name: Allocate free ports for the dedicated CI stack
+        run: node tests/r25/ci-stack-allocation.mjs >> "$GITHUB_ENV"
       - name: Stage exact packages in the previously qualified local stack configuration
         run: node tests/r25-g4/integrated-runtime.mjs stage
       - name: Start disposable Supabase stack (no hosted link)

@@ -21,7 +21,7 @@ for(const b of edgeManifest.bundles){
 assert.deepEqual(Object.keys(exact),["schoolnet-r25-family-download","schoolnet-r25-publication","schoolnet-r25-pdf-preparation"]);
 assert.equal(Object.values(exact).flatMap(Object.keys).length,11);
 pinned("tests/s4c3c35-supabase-ci/supabase/config.toml","35fc9f0c3544999e3c61253a38efd02e398d1a33");
-const oldKit=pinned("tests/r25/real-family-runtime-kit.mjs","6a89167a681007926d9d1c194453b440afbe47fe");
+const oldKit=pinned("tests/r25/real-family-runtime-kit.mjs","9640a9b2791bd367ee7c4ee5d8beafe4e24bea9e");
 const once=(s,from,to)=>{assert.equal(s.split(from).length,2,from);return s.replace(from,()=>to);};
 const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j);};
 let kit=once(oldKit,"[closed,local,workerClosed,workerLocal,prepClosed,prepLocal]",JSON.stringify(Object.keys(exact)));

@@ -5,20 +5,17 @@ import {readFileSync,writeFileSync,mkdirSync,realpathSync,existsSync} from "node
 import {join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {createHash,randomUUID,randomBytes} from "node:crypto";
-const defaultProject="schoolnet_r25_family_runtime_ci";
-const allocatedProject=process.env.SCHOOLNET_R25_CI_PROJECT;
+export const PROJECT="schoolnet_r25_family_runtime_ci";
 const allocatedPorts=process.env.SCHOOLNET_R25_CI_PORTS;
 let ports=[56621,56622,56623,56624];
-if(allocatedProject!==undefined || allocatedPorts!==undefined){
+if(allocatedPorts!==undefined){
  assert.equal(process.env.CI,"true");
  assert.equal(process.env.GITHUB_ACTIONS,"true");
- assert.match(allocatedProject??"",/^schoolnet_r25_family_runtime_ci_[a-f0-9]{12}$/);
  assert.match(allocatedPorts??"",/^\d{4,5}(,\d{4,5}){3}$/);
  ports=allocatedPorts.split(",").map(Number);
  assert.ok(ports.every(p=>Number.isInteger(p)&&p>=1024&&p<=65535));
  assert.equal(new Set(ports).size,4);
 }
-export const PROJECT=allocatedProject??defaultProject;
 export const API="http://127.0.0.1:"+ports[0];
 export const ORIGIN="https://schoolnet-snowy.vercel.app";
 const BUCKET="schoolnet-v2-pilot-private-pdf";
@@ -123,7 +120,7 @@ function bundles(){
  const core=pinned(sourceDir+"/familyDownload.mjs"),io=pinned(sourceDir+"/familyIO.mjs"),index=pinned(sourceDir+"/index.ts");
  // ONLY the target and explicit enable flag differ in the local QA copy.
  // Runtime URL must be local and the production-bound package remains exact.
- const runtimeTarget='const runtimeUrl=Deno.env.get("SUPABASE_URL")?.replace(/\\/$/,"")??"";\nif(!/^http:\\/\\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(runtimeUrl))throw Error("LOCAL_QA_ONLY");\nexport const EXPECTED_PROJECT=runtimeUrl;'.replace("supabase_kong_"+defaultProject,"supabase_kong_"+PROJECT);
+ const runtimeTarget='const runtimeUrl=Deno.env.get("SUPABASE_URL")?.replace(/\\/$/,"")??"";\nif(!/^http:\\/\\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\\.0\\.0\\.1|localhost)(?::[0-9]+)?$/.test(runtimeUrl))throw Error("LOCAL_QA_ONLY");\nexport const EXPECTED_PROJECT=runtimeUrl;';
  const localIO=once(io,hostLine,runtimeTarget),localIndex=once(index,'enabled:Deno.env.get("SCHOOLNET_R25_FAMILY_ENABLED")','enabled:"true"');
  const nodeIO=once(io,hostLine,"export const EXPECTED_PROJECT="+JSON.stringify(API)+";");
  const pc=pinned(workerDir+"/publication.mjs"),pi=pinned(workerDir+"/publicationIO.mjs"),px=pinned(workerDir+"/index.ts");
@@ -155,12 +152,12 @@ export async function openLocalFixture(){
  verifyStage();
  const names=run("docker",["ps","--format","{{.Names}}"]).split(/\r?\n/);
  const db="supabase_db_"+PROJECT,edge="supabase_edge_runtime_"+PROJECT;
- for(const name of [db,edge,"supabase_auth_"+PROJECT,"supabase_rest_"+PROJECT,"supabase_storage_"+PROJECT])assert.ok(names.includes(name),"Missing dedicated local service "+name);
+ for(const name of [db,edge,"supabase_auth_"+PROJECT,"supabase_rest_"+PROJECT,"supabase_storage_"+PROJECT])assert.ok(names.includes(name),"Missing dedicated local service "+name+"; running service names: "+names.join(", "));
  const env=Object.fromEntries(run("supabase",["status","-o","env"],{cwd:root()}).split(/\r?\n/).map(l=>l.match(/^([A-Z_]+)="?([^"]*)"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));
  assert.equal(env.API_URL,API);assert.ok(env.ANON_KEY&&env.SERVICE_ROLE_KEY&&env.ANON_KEY!==env.SERVICE_ROLE_KEY);
  const runtimeEnv=JSON.parse(run("docker",["inspect","--format","{{json .Config.Env}}",edge]));
  const runtimeUrl=runtimeEnv.find(s=>s.startsWith("SUPABASE_URL="))?.slice("SUPABASE_URL=".length);
- assert.match(runtimeUrl??"",new RegExp(/^http:\/\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\.0\.0\.1|localhost)(?::[0-9]+)?\/?$/.source.replace("supabase_kong_"+defaultProject,"supabase_kong_"+PROJECT)));
+ assert.match(runtimeUrl??"",/^http:\/\/(?:kong|supabase_kong_schoolnet_r25_family_runtime_ci|127\.0\.0\.1|localhost)(?::[0-9]+)?\/?$/);
  const ips=Object.values(JSON.parse(run("docker",["inspect","--format","{{json .NetworkSettings.Networks}}",edge]))).map(n=>n.IPAddress).filter(Boolean);
  assert.equal(ips.length,1);assert.match(ips[0],/^(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})$/);
  const direct="http://"+ips[0]+":8081";
