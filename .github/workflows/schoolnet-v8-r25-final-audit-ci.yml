@@ -66,6 +66,20 @@ jobs:
           npm run qa:s4b3c1
       - name: R25 final release fences (no hosted connection)
         run: node --test tests/r25-final-audit/release-fences.test.mjs
+      - name: Install PDF inspection tools for operational renderer tests
+        run: |
+          set -euo pipefail
+          installed=0
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update -qq && sudo apt-get -o Acquire::Retries=3 install -y poppler-utils; then
+              installed=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          test "$installed" -eq 1
+          command -v pdfinfo
+          command -v pdftotext
       - name: Operational R25 renderer, publication and UI transport regressions
         run: node --experimental-strip-types --test tests/r25-operational/renderer.test.mjs tests/r25-operational/publication.test.mjs tests/r25-operational/operational-ui-transport.test.mjs
       - run: npm run lint
