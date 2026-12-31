@@ -76,17 +76,17 @@ jobs:
             cd "$RUNNER_TEMP/schoolnet-r25-family-runtime-ci"
             supabase stop --no-backup || true
           fi
-  record-qualified-bytes:
+  verify-qualified-bytes:
     needs: qualify-and-package
-    if: github.ref == 'refs/heads/feature/schoolnet-v8-r25-config-20261209'
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -94,25 +94,19 @@ jobs:
         with:
           name: r25-g5-final-candidate
           path: ${{ runner.temp }}/r25-final-artifact
-      - name: Record only the qualified bytes on the existing candidate branch
+      - name: Verify qualified bytes against the immutable G5 archive and installed migration
         shell: bash
         run: |
           set -euo pipefail
-          branch=feature/schoolnet-v8-r25-config-20261209
-          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
           dest=release-candidates/r25-g5-hosted/final
-          test ! -e "$dest"
-          mkdir -p "$dest"
           source="$RUNNER_TEMP/r25-final-artifact"
+          installed=supabase/migrations/20261215152240_r25_dormant_release.sql
           node scripts/schoolnet-v8-r25-g5-final-migration.mjs sql | cmp - "$source/r25_dormant_release.sql"
           node scripts/schoolnet-v8-r25-g5-final-migration.mjs plan | cmp - "$source/manifest.json"
           grep -Eq '^[0-9]{14}_r25_dormant_release\.sql$' "$source/cli-filename.txt"
-          cp "$source/r25_dormant_release.sql" "$source/manifest.json" "$source/cli-filename.txt" "$dest/"
-          git add -- "$dest"
-          test "$(git diff --cached --name-only | wc -l)" -eq 3
-          git diff --cached --name-only | grep -v "^$dest/" && exit 1 || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Record qualified exact R25 G5 dormant SQL bytes (no hosted execution)"
-          git push origin "HEAD:refs/heads/$branch"
-          git rev-parse HEAD
+          grep -Eq '^[0-9]{14}_r25_dormant_release\.sql$' "$dest/cli-filename.txt"
+          cmp "$source/r25_dormant_release.sql" "$dest/r25_dormant_release.sql"
+          cmp "$source/manifest.json" "$dest/manifest.json"
+          cmp "$source/r25_dormant_release.sql" "$installed"
+          test "$(git hash-object "$installed")" = b27ae6908afe24a57c4cf5df91b5848039e65e70
+          echo "G5 immutable archive and installed migration verified (no write, no hosted execution)"
