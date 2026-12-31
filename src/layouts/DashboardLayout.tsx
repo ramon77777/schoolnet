@@ -605,6 +605,7 @@ export default function DashboardLayout() {
             {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/observations">📝 Observations et encouragements</NavLink>}
             {INCIDENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/incidents">📋 Incidents scolaires</NavLink>}
             {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/life-followup">📊 Suivi de la vie scolaire</NavLink>}
+            {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/disciplinary-policy">📋 Règlement intérieur</NavLink>}
             {REAL_FINANCE_AVAILABLE && !user.isDemo && <NavLink className={navItem} to={realFinancePaths.tariffs}>💳 Finances réelles</NavLink>}
             {TARIFFS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-tariffs">💳 Barèmes scolaires (TEST)</NavLink>}
             {CLAIMS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-claims">💳 Créances et échéanciers (TEST)</NavLink>}

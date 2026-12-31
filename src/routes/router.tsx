@@ -123,6 +123,7 @@ import SchoolTariffsPage from "@/features/school-finance/pages/SchoolTariffsPage
 import SchoolClaimsPage from "@/features/school-finance/pages/SchoolClaimsPage";
 import SchoolPaymentsPage from "@/features/school-finance/pages/SchoolPaymentsPage";
 import SchoolFinancialControlPage from "@/features/school-finance/pages/SchoolFinancialControlPage";
+import DisciplinePolicyPage from "@/features/school-life/pages/DisciplinePolicyPage";
 import FollowupDashboardPage from "@/features/school-life/pages/FollowupDashboardPage";
 import IncidentsPage from "@/features/school-life/pages/IncidentsPage";
 import MyProfile from "@/features/profile/pages/MyProfile";
@@ -447,6 +448,7 @@ export const router = createBrowserRouter([
               { path: "school/observations", element: <ObservationsPage /> },
               { path: "school/incidents", element: <IncidentsPage /> },
               { path: "school/life-followup", element: <FollowupDashboardPage /> },
+              { path: "school/disciplinary-policy", element: <DisciplinePolicyPage /> },
               { path: "school/fee-tariffs", element: <SchoolTariffsPage key="test-tariffs" /> },
               { path: "school/finance-real/tariffs", element: <SchoolTariffsPage key="real-tariffs" mode="REAL" /> },
               { path: "school/documents", element: <SchoolDocumentsPage /> },

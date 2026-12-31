@@ -28,5 +28,5 @@ export function tariffPreparationSelection(catalog:TariffPreparationContext,sele
 export function tariffPreparationRights(catalog:TariffPreparationContext,scope:Scope){
  const pair=catalog.scopes.find(s=>s.school===scope.school&&s.year===scope.year&&String(s.level)===scope.level);
  const canEdit=!!pair&&catalog.years.some(y=>y.id===scope.year&&y.is_current);
- return {canEdit,canPublish:canEdit&&pair?.open===true,scopeOpen:pair?.open===true};
+ return {canEdit,canPublish:canEdit&&pair?.suspended!==true,scopeOpen:pair?.open===true,suspended:pair?.suspended===true};
 }

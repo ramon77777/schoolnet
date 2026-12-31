@@ -49,7 +49,7 @@ function Workspace(){
   <header className="sn-card bg-gradient-to-r from-blue-50 to-indigo-100 p-5 sm:p-7">
    <h1 className="text-2xl font-bold text-slate-900">Suivi de la vie scolaire</h1>
    <p className="mt-2 text-sm text-slate-600">Dossiers à traiter, dossiers dont vous êtes responsable, contestations et rappels administratifs de l’année active.</p>
-   <Link to="/app/school/incidents" className="mt-3 inline-flex rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Ouvrir les incidents scolaires</Link>
+   <Link to="/app/school/incidents" className="mt-3 inline-flex rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Ouvrir les incidents scolaires</Link> <Link to="/app/school/disciplinary-policy" className="mt-3 inline-flex rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Gérer le règlement intérieur</Link>
   </header>
   <section className="sn-card p-4 space-y-3" aria-label="Périmètre de suivi">
    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

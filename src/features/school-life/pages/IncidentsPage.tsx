@@ -186,7 +186,7 @@ function IncidentWorkspace({ teacher }: { teacher: boolean }) {
           <p className="mt-1 text-sm text-slate-600">{teacher
             ? "Déclarez un fait précis concernant un élève et transmettez-le à la direction."
             : "Examinez les incidents transmis par les enseignants, classez leur gravité et prenez en charge les dossiers."}</p>
-          <p className="mt-1 text-xs text-slate-600">Données internes. Aucune sanction automatique ni communication aux familles.</p>
+          <p className="mt-1 text-xs text-slate-600">Données internes. Aucune sanction ni communication aux familles automatique.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={secondary} disabled={disabled} onClick={() => { setNotice(""); void load(offset); }}>Actualiser</button>
