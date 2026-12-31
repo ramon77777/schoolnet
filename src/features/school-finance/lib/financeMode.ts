@@ -3,7 +3,13 @@ export type FinanceMode = "TEST" | "REAL";
 export function realFinanceTarget(url: string) {
  return ["https://anttmbhaphkhmkoqsofd.supabase.co","https://onqlsvphmrqhelislpry.supabase.co"].includes(url.replace(/\/$/,""));
 }
-export const REAL_FINANCE_AVAILABLE = realFinanceTarget(String(import.meta.env?.VITE_SUPABASE_URL ?? ""));
+const financeTargetUrl = String(import.meta.env?.VITE_SUPABASE_URL ?? "");
+export const REAL_FINANCE_AVAILABLE = realFinanceTarget(financeTargetUrl);
+// The demonstration screens are only navigable in the isolated sandbox.
+export function testFinanceUiTarget(url: string) {
+ return url.replace(/\/$/,"") === "https://onqlsvphmrqhelislpry.supabase.co";
+}
+export const TEST_FINANCE_UI_AVAILABLE = testFinanceUiTarget(financeTargetUrl);
 export function financeReleased(mode: FinanceMode | undefined, testReleased: boolean) {
  if (mode === "REAL") return REAL_FINANCE_AVAILABLE;
  return (mode === undefined || mode === "TEST") && testReleased;

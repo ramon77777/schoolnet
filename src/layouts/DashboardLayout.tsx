@@ -27,7 +27,7 @@ import { useMessagingNotifications } from "@/features/messaging/hooks/useMessagi
 import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
 import { createPortal } from "react-dom";
 import { SCHOOL_LIFE_RELEASED } from "@/features/school-life/lib/schoolLifeRelease";
-import { REAL_FINANCE_AVAILABLE, realFinancePaths } from "@/features/school-finance/lib/financeMode";
+import { REAL_FINANCE_AVAILABLE, TEST_FINANCE_UI_AVAILABLE, realFinancePaths } from "@/features/school-finance/lib/financeMode";
 import { TARIFFS_RELEASED } from "@/features/school-finance/lib/tariffsRelease";
 import { tariffContext } from "@/features/school-finance/api/tariffsApi";
 import { CLAIMS_RELEASED } from "@/features/school-finance/lib/claimsRelease";
@@ -146,10 +146,10 @@ export default function DashboardLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] =
     useState(false);
 
-  // Financial menu only after the live scoped RPC confirms an available pilot.
+  // Sandbox-only financial menu after the scoped RPC confirms an available pilot.
   // A stale authorization is never reused for another identity; hidden tabs clear it.
   const [financeNavFor, setFinanceNavFor] = useState<string | null>(null);
-  const financeActor = TARIFFS_RELEASED && user && !user.isDemo && user.role === "school_admin" ? user.id : null;
+  const financeActor = TEST_FINANCE_UI_AVAILABLE && TARIFFS_RELEASED && user && !user.isDemo && user.role === "school_admin" ? user.id : null;
   const financeNavigationAllowed = financeActor !== null && financeNavFor === financeActor;
   useEffect(() => {
     let generation = 0;
@@ -606,7 +606,7 @@ export default function DashboardLayout() {
             {INCIDENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/incidents">📋 Incidents scolaires</NavLink>}
             {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/life-followup">📊 Suivi de la vie scolaire</NavLink>}
             {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/disciplinary-policy">📋 Règlement intérieur</NavLink>}
-            {REAL_FINANCE_AVAILABLE && !user.isDemo && <NavLink className={navItem} to={realFinancePaths.tariffs}>💳 Finances réelles</NavLink>}
+            {REAL_FINANCE_AVAILABLE && !user.isDemo && <NavLink className={({isActive}) => navItem({isActive: isActive || pathname.startsWith("/app/school/finance-real/")})} to={realFinancePaths.tariffs}>💳 Finances</NavLink>}
             {TARIFFS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-tariffs">💳 Barèmes scolaires (TEST)</NavLink>}
             {CLAIMS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-claims">💳 Créances et échéanciers (TEST)</NavLink>}
             {PAYMENTS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-payments">💳 Encaissements (TEST)</NavLink>}

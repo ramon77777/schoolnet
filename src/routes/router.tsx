@@ -119,6 +119,7 @@ import PublicEnrollmentRequest from "@/features/public/pages/PublicEnrollmentReq
 import MessagingPage from "../features/messages/pages/MessagingPage";
 import ClassFeedPage from "@/features/class-posts/pages/ClassFeedPage";
 import ObservationsPage from "@/features/school-life/pages/ObservationsPage";
+import { TEST_FINANCE_UI_AVAILABLE, realFinancePaths } from "@/features/school-finance/lib/financeMode";
 import SchoolTariffsPage from "@/features/school-finance/pages/SchoolTariffsPage";
 import SchoolClaimsPage from "@/features/school-finance/pages/SchoolClaimsPage";
 import SchoolPaymentsPage from "@/features/school-finance/pages/SchoolPaymentsPage";
@@ -449,14 +450,14 @@ export const router = createBrowserRouter([
               { path: "school/incidents", element: <IncidentsPage /> },
               { path: "school/life-followup", element: <FollowupDashboardPage /> },
               { path: "school/disciplinary-policy", element: <DisciplinePolicyPage /> },
-              { path: "school/fee-tariffs", element: <SchoolTariffsPage key="test-tariffs" /> },
+              { path: "school/fee-tariffs", element: TEST_FINANCE_UI_AVAILABLE ? <SchoolTariffsPage key="test-tariffs" /> : <Navigate to={realFinancePaths.tariffs} replace /> },
               { path: "school/finance-real/tariffs", element: <SchoolTariffsPage key="real-tariffs" mode="REAL" /> },
               { path: "school/documents", element: <SchoolDocumentsPage /> },
-              { path: "school/fee-claims", element: <SchoolClaimsPage key="test-claims" /> },
+              { path: "school/fee-claims", element: TEST_FINANCE_UI_AVAILABLE ? <SchoolClaimsPage key="test-claims" /> : <Navigate to={realFinancePaths.claims} replace /> },
               { path: "school/finance-real/claims", element: <SchoolClaimsPage key="real-claims" mode="REAL" /> },
-              { path: "school/fee-payments", element: <SchoolPaymentsPage key="test-payments" /> },
+              { path: "school/fee-payments", element: TEST_FINANCE_UI_AVAILABLE ? <SchoolPaymentsPage key="test-payments" /> : <Navigate to={realFinancePaths.payments} replace /> },
               { path: "school/finance-real/payments", element: <SchoolPaymentsPage key="real-payments" mode="REAL" /> },
-              { path: "school/financial-control", element: <SchoolFinancialControlPage key="test-control" /> },
+              { path: "school/financial-control", element: TEST_FINANCE_UI_AVAILABLE ? <SchoolFinancialControlPage key="test-control" /> : <Navigate to={realFinancePaths.control} replace /> },
               { path: "school/finance-real/control", element: <SchoolFinancialControlPage key="real-control" mode="REAL" /> },
               { path: "school/classes", element: <LocalSchoolClasses /> },
               { path: "school/teachers", element: <LocalSchoolTeachers /> },

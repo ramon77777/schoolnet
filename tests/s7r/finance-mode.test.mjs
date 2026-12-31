@@ -151,3 +151,29 @@ test("Local tariff approval calls only real scope-opening RPC and passes explici
  await assert.rejects(t.tariffLocalPublish({...args,mode:"TEST"},id,pid,1,"Référence","Responsable",true));
  assert.equal(mock.calls.length,0);
 });
+
+test("Demonstration finance navigation is confined to the exact sandbox",()=>{
+ const sandbox="https://onqlsvphmrqhelislpry.supabase.co";
+ assert.equal(models.testFinanceUiTarget(sandbox),true);
+ assert.equal(models.testFinanceUiTarget(sandbox+"/"),true);
+ for(const url of [production,production+"/",sandbox+".example.invalid", "http://localhost:54321",""])assert.equal(models.testFinanceUiTarget(url),false);
+ assert.equal(models.TEST_FINANCE_UI_AVAILABLE,false);
+ assert.equal(models.REAL_FINANCE_AVAILABLE,true);
+ const sidebar=fs.readFileSync(new URL("../../src/layouts/DashboardLayout.tsx",import.meta.url),"utf8");
+ assert.match(sidebar,/financeActor = TEST_FINANCE_UI_AVAILABLE && TARIFFS_RELEASED/);
+ assert.match(sidebar,/financeNavigationAllowed = financeActor !== null && financeNavFor === financeActor/);
+ assert.match(sidebar,/to=\{realFinancePaths.tariffs\}>💳 Finances<\/NavLink>/);
+ assert.doesNotMatch(sidebar,/Finances réelles/);
+ const testLinks=sidebar.split("\n").filter(line=>line.includes("(TEST)")&&line.includes("/app/school/"));
+ assert.equal(testLinks.length,4);
+ for(const line of testLinks)assert.ok(line.includes("financeNavigationAllowed"));
+ const nav=src("components/RealFinanceNavigation.tsx");
+ assert.match(nav,/aria-label="Finances"/);
+ for(const label of ["Barèmes","Créances","Encaissements","Suivi financier"])assert.ok(nav.includes(label));
+});
+test("Legacy links redirect to the corresponding operational tab outside sandbox",()=>{
+ const router=fs.readFileSync(new URL("../../src/routes/router.tsx",import.meta.url),"utf8");
+ for(const [route,key,page] of [["fee-tariffs","tariffs","SchoolTariffsPage"],["fee-claims","claims","SchoolClaimsPage"],["fee-payments","payments","SchoolPaymentsPage"],["financial-control","control","SchoolFinancialControlPage"]]){
+  assert.ok(router.includes('path: "school/'+route+'", element: TEST_FINANCE_UI_AVAILABLE ? <'+page+' key="test-'+key+'" /> : <Navigate to={realFinancePaths.'+key+'} replace />'));
+ }
+});
