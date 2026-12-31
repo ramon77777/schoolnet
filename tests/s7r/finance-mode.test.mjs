@@ -83,7 +83,8 @@ test("Real routes have independent mount keys, exact role gate and no demo",()=>
   const s=src("pages/"+page+".tsx");
   assert.match(s,/!user\.isDemo&&user\.role==="school_admin"/);
   assert.match(s,/tariffContext\(mode\)/);
-  assert.match(s,/realScopeClosed/);
+  if(page==="SchoolTariffsPage")assert.match(s,/tariffPreparationContext\(\)/);
+  else assert.match(s,/realScopeClosed/);
  }
 });
 
@@ -105,7 +106,32 @@ test("Closed real scopes render the shared school-only preparation; no real or T
  assert.match(p,/getLocalSchoolClasses\(school\)/);
  assert.match(p,/s\.status==="active"/);
  assert.doesNotMatch(p,/tariffContext|tariffCommand|claimIssue|paymentRecord|receiptIssue|from\s*["']\.\.\/api\//);
- for(const page of ["SchoolTariffsPage","SchoolClaimsPage","SchoolPaymentsPage","SchoolFinancialControlPage"]){
+ for(const page of ["SchoolClaimsPage","SchoolPaymentsPage","SchoolFinancialControlPage"]){
   assert.match(src("pages/"+page+".tsx"),/real&&ctx&&!ctx\.schools\.length\?<RealFinancePreparation/);
  }
+});
+
+test("Real tariff-only context RPC does not fall back to TEST or change other financial contexts",async()=>{
+ mock.calls.length=0;
+ await assert.rejects(t.tariffPreparationContext(),e=>e===mock.error);
+ assert.equal(mock.calls.length,1);
+ assert.equal(mock.calls[0][0],"schoolnet_real_s7a_tariff_context");
+ for(const page of ["SchoolClaimsPage","SchoolPaymentsPage","SchoolFinancialControlPage"])assert.doesNotMatch(src("pages/"+page+".tsx"),/tariffPreparationContext/);
+});
+test("Draft permissions are exact school-year-level pairs, with approval separate from preparation",()=>{
+ const c={schools:[{id:"a"},{id:"b"}],years:[{id:"y",is_current:true},{id:"old",is_current:false}],levels:[{id:1},{id:2}],scopes:[{school:"a",year:"y",level:1,open:false},{school:"b",year:"y",level:2,open:true},{school:"a",year:"old",level:2,open:true}]};
+ const s=preparation.tariffPreparationSelection(c,{school:"a",year:"y",level:"2"});
+ assert.deepEqual(s,{school:"a",year:"y",level:"1",mode:"REAL"});
+ assert.deepEqual(preparation.tariffPreparationRights(c,s),{canEdit:true,canPublish:false,scopeOpen:false});
+ assert.deepEqual(preparation.tariffPreparationRights(c,{...s,level:"2"}),{canEdit:false,canPublish:false,scopeOpen:false});
+ assert.deepEqual(preparation.tariffPreparationRights(c,{school:"b",year:"y",level:"2"}),{canEdit:true,canPublish:true,scopeOpen:true});
+ assert.deepEqual(preparation.tariffPreparationRights(c,{school:"a",year:"old",level:"2"}),{canEdit:false,canPublish:false,scopeOpen:true});
+ assert.deepEqual(preparation.tariffPreparationSelection(c,{school:"b",year:"old",level:"1"}),{school:"b",year:"old",level:"",mode:"REAL"});
+});
+test("Tariff editor never publishes a closed scope and permits draft creation only for the exact current pair",()=>{
+ const page=src("pages/SchoolTariffsPage.tsx");
+ assert.match(page,/real\?await tariffPreparationContext\(\):await tariffContext\(mode\)/);
+ assert.match(page,/action==="publish"&&!canPublish/);
+ assert.match(page,/disabled=\{busy\|\|!canPublish\}/);
+ assert.match(page,/disabled=\{!canEdit\|\|hasDraft\|\|busy\|\|!!editor\}/);
 });
