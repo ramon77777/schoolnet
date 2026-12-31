@@ -234,6 +234,10 @@ jobs:
         run: |
           set -euo pipefail
           find tests/r25 -maxdepth 1 -type f -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: Allocate unique CI stack and free host ports
+        run: |
+          node --test tests/r25/ci-stack-allocation.test.mjs
+          node tests/r25/ci-stack-allocation.mjs >> "$GITHUB_ENV"
       - name: Stage pinned bundles in an isolated local project
         run: node tests/r25/real-family-runtime.mjs stage
       - name: Start dedicated local Supabase stack (Auth, PostgREST, Storage, Edge)

@@ -40,6 +40,7 @@ export function createUploadGateway(c:Config,http:typeof fetch=fetch) {
  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==5)return error(400,'Requête invalide');
  const {incident_id,operation_id,label,mime,content_base64}=v;
  if(typeof incident_id!=='string'||!UUID.test(incident_id)||typeof operation_id!=='string'||!UUID.test(operation_id)
+ // eslint-disable-next-line no-control-regex -- Reject ASCII/C1 control characters and path separators in file labels.
  ||typeof label!=='string'||label.trim()!==label||[...label].length<1||[...label].length>120||/[\x00-\x1f\x7f-\x9f/\\]/u.test(label)
  ||!MIME.includes(mime)||typeof content_base64!=='string'||content_base64.length>4*Math.ceil(MAX_BYTES/3)
  ||content_base64.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(content_base64))return error(400,'Pièce invalide');
