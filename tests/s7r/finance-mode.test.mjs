@@ -86,3 +86,26 @@ test("Real routes have independent mount keys, exact role gate and no demo",()=>
   assert.match(s,/realScopeClosed/);
  }
 });
+
+const preparation=await mod(compiled(src("lib/financePreparationModel.ts")));
+test("Preparation catalog filters levels by exact school and year, and prefers current year",()=>{
+ const catalog={school_id:"school-a",school_years:[{id:"old",is_current:false},{id:"current",is_current:true}],levels:[{id:1,name:"6e"},{id:2,name:"5e"},{id:3,name:"4e"}]};
+ const classes=[{school_id:"school-a",school_year_id:"current",level_id:1},{school_id:"school-a",school_year_id:"old",level_id:2},{school_id:"school-b",school_year_id:"current",level_id:3}];
+ assert.equal(preparation.preparationYear(catalog,""),"current");
+ assert.equal(preparation.preparationYear(catalog,"old"),"old");
+ assert.equal(preparation.preparationYear(catalog,"foreign-year"),"current");
+ assert.deepEqual(preparation.preparationLevels(catalog,classes,"current").map(l=>l.id),[1]);
+ assert.deepEqual(preparation.preparationLevels(catalog,classes,"old").map(l=>l.id),[2]);
+ assert.deepEqual(preparation.preparationLevels(catalog,classes,"foreign-year"),[]);
+});
+test("Closed real scopes render the shared school-only preparation; no real or TEST financial API calls",()=>{
+ const p=src("components/RealFinancePreparation.tsx");
+ assert.match(p,/getAdminSchools\(\)/);
+ assert.match(p,/getLocalSchoolClassCatalog\(school\)/);
+ assert.match(p,/getLocalSchoolClasses\(school\)/);
+ assert.match(p,/s\.status==="active"/);
+ assert.doesNotMatch(p,/tariffContext|tariffCommand|claimIssue|paymentRecord|receiptIssue|from\s*["']\.\.\/api\//);
+ for(const page of ["SchoolTariffsPage","SchoolClaimsPage","SchoolPaymentsPage","SchoolFinancialControlPage"]){
+  assert.match(src("pages/"+page+".tsx"),/real&&ctx&&!ctx\.schools\.length\?<RealFinancePreparation/);
+ }
+});

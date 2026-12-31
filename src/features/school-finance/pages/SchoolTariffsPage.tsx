@@ -1,4 +1,5 @@
 import {financeReleased,realScopeClosed,type FinanceMode,testFeeCode,testFeeLabel} from "../lib/financeMode";
+import RealFinancePreparation from "../components/RealFinancePreparation";
 import RealFinanceNavigation from "../components/RealFinanceNavigation";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Navigate} from "react-router-dom";
@@ -58,11 +59,11 @@ export default function SchoolTariffsPage({mode="TEST"}:{mode?:FinanceMode}){
    <span className="inline-block mt-3 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{real?"Registre financier réel":"Démonstration TEST — aucun tarif réel"}</span>{real&&<RealFinanceNavigation/>}
   </section>
   <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Périmètre du barème</h2><button className={btn} onClick={()=>void bootstrap()} disabled={busy}>Actualiser</button></div>
-   <div className="grid gap-3 md:grid-cols-3 mt-3">
+   {real&&ctx&&!ctx.schools.length?<RealFinancePreparation key={user.id} showLevel/>:<><div className="grid gap-3 md:grid-cols-3 mt-3">
     <label className="text-sm">Établissement<select aria-label="Établissement" className={selectStyle} value={scope.school} onChange={e=>filter("school",e.target.value)} disabled={!ctx||busy}>{ctx?.schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     <label className="text-sm">Année scolaire<select aria-label="Année scolaire" className={selectStyle} value={scope.year} onChange={e=>filter("year",e.target.value)} disabled={!ctx||busy}>{ctx?.years.map(y=><option key={y.id} value={y.id}>{y.name}{y.is_current?" · Active":""}</option>)}</select></label>
     <label className="text-sm">Niveau<select aria-label="Niveau" className={selectStyle} value={scope.level} onChange={e=>filter("level",e.target.value)} disabled={!ctx||busy}>{ctx?.levels.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
-   </div>{ctx&&!ctx.schools.length&&<p className="text-sm text-slate-500 mt-3">{real?realScopeClosed:"Aucun établissement habilité."}</p>}
+   </div>{ctx&&!ctx.schools.length&&<p className="text-sm text-slate-500 mt-3">{real?realScopeClosed:"Aucun établissement habilité."}</p>}</>}
   </section>
   {error&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 p-3 text-sm">{error}</p>}{message&&<p role="status" className="rounded-xl bg-emerald-50 text-emerald-800 p-3 text-sm">{message}</p>}
   {loading&&<p className="text-sm text-slate-500">Chargement sécurisé…</p>}
