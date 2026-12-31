@@ -1,3 +1,5 @@
+import {financeReleased,realScopeClosed,type FinanceMode,testFeeCode,testFeeLabel} from "../lib/financeMode";
+import RealFinanceNavigation from "../components/RealFinanceNavigation";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Navigate} from "react-router-dom";
 import {useAuth} from "@/lib/auth/AuthProvider";
@@ -13,14 +15,15 @@ const labels={draft:"Brouillon",active:"Actif",superseded:"Remplacé",discarded:
 const actions:Record<string,string>={create:"Création",edit:"Modification",publish:"Activation",supersede:"Remplacement",discard:"Abandon"};
 type Editor={id:string;revision:number;rows:DraftFee[];reason:string};
 const emptyScope:Scope={school:"",year:"",level:""};
-export default function SchoolTariffsPage(){
- const {user}=useAuth();const permitted=TARIFFS_RELEASED&&user&&!user.isDemo&&user.role==="school_admin";
- const [ctx,setCtx]=useState<Context|null>(null),[scope,setScope]=useState<Scope>(emptyScope),[list,setList]=useState<TariffList|null>(null),[offset,setOffset]=useState(0),[detail,setDetail]=useState<Detail|null>(null),[editor,setEditor]=useState<Editor|null>(null),[confirm,setConfirm]=useState<"publish"|"discard"|null>(null),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState("");
+export default function SchoolTariffsPage({mode="TEST"}:{mode?:FinanceMode}){
+ const real=mode==="REAL";
+ const {user}=useAuth();const permitted=financeReleased(mode,TARIFFS_RELEASED)&&user&&!user.isDemo&&user.role==="school_admin";
+ const [ctx,setCtx]=useState<Context|null>(null),[scope,setScope]=useState<Scope>({...emptyScope,mode}),[list,setList]=useState<TariffList|null>(null),[offset,setOffset]=useState(0),[detail,setDetail]=useState<Detail|null>(null),[editor,setEditor]=useState<Editor|null>(null),[confirm,setConfirm]=useState<"publish"|"discard"|null>(null),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState("");
  const epoch=useRef(0),pending=useRef<{sig:string;op:string}|null>(null),busyRef=useRef(false);
  const clear=useCallback(()=>{++epoch.current;setList(null);setDetail(null);setEditor(null);setConfirm(null);setReason("");setMessage("");setLoading(false);pending.current=null;},[]);
  const bootstrap=useCallback(async()=>{if(!permitted)return;clear();setCtx(null);setLoading(true);setError("");const rev=epoch.current;
-  try{const c=await tariffContext();if(epoch.current!==rev)return;setCtx(c);setScope(old=>({school:c.schools.some(x=>x.id===old.school)?old.school:c.schools[0]?.id??"",year:c.years.some(x=>x.id===old.year)?old.year:c.years.find(x=>x.is_current)?.id??"",level:c.levels.some(x=>String(x.id)===old.level)?old.level:String(c.levels[0]?.id??"")}));setOffset(0);}
-  catch(e){if(epoch.current===rev)setError(tariffError(e));}finally{if(epoch.current===rev)setLoading(false);}},[permitted,clear]);
+  try{const c=await tariffContext(mode);if(epoch.current!==rev)return;setCtx(c);setScope(old=>({mode,school:c.schools.some(x=>x.id===old.school)?old.school:c.schools[0]?.id??"",year:c.years.some(x=>x.id===old.year)?old.year:c.years.find(x=>x.is_current)?.id??"",level:c.levels.some(x=>String(x.id)===old.level)?old.level:String(c.levels[0]?.id??"")}));setOffset(0);}
+  catch(e){if(epoch.current===rev)setError(tariffError(e));}finally{if(epoch.current===rev)setLoading(false);}},[permitted,clear,mode]);
  const invalidate=useCallback(()=>{++epoch.current;},[]);
  useEffect(()=>{void bootstrap();return invalidate;},[bootstrap,invalidate]);
  useEffect(()=>{const listener=()=>{if(document.visibilityState==="hidden"){clear();setCtx(null);}else void bootstrap();};document.addEventListener("visibilitychange",listener);return()=>document.removeEventListener("visibilitychange",listener);},[bootstrap,clear]);
@@ -28,12 +31,13 @@ export default function SchoolTariffsPage(){
   try{const x=await tariffList(s,o);if(epoch.current===rev)setList(x);}catch(e){if(epoch.current===rev){setError(tariffError(e));if(scopeDenied(e)){clear();setCtx(null);}}}finally{if(epoch.current===rev)setLoading(false);}},[permitted,clear]);
  useEffect(()=>{if(ctx)void load(scope,offset);},[ctx,scope,offset,load]);
  const year=ctx?.years.find(y=>y.id===scope.year),canEdit=!!year?.is_current;
- function filter(key:keyof Scope,value:string){clear();setOffset(0);setScope(s=>({...s,[key]:value}));}
+ function filter(key:keyof Omit<Scope,"mode">,value:string){clear();setOffset(0);setScope(s=>({...s,[key]:value}));}
  async function open(id:string){setEditor(null);setConfirm(null);setReason("");setDetail(null);setError("");const rev=++epoch.current;setLoading(true);
-  try{const x=await tariffGet(id);if(epoch.current===rev)setDetail(x);}catch(e){if(epoch.current===rev){setError(tariffError(e));if(scopeDenied(e)){clear();setCtx(null);}}}finally{if(epoch.current===rev)setLoading(false);}}
+  try{const x=await tariffGet(id,mode);if(epoch.current===rev)setDetail(x);}catch(e){if(epoch.current===rev){setError(tariffError(e));if(scopeDenied(e)){clear();setCtx(null);}}}finally{if(epoch.current===rev)setLoading(false);}}
  const start=(clone=false)=>{setConfirm(null);setEditor({id:crypto.randomUUID(),revision:0,rows:clone&&detail?detail.tariff.items.map(feeDraft):[emptyFee()],reason:""});setError("");setMessage("");};
  const update=(i:number,patch:Partial<DraftFee>)=>setEditor(e=>e?{...e,rows:e.rows.map((r,k)=>k===i?{...r,...patch}:r)}:e);
- const validation=editor&&year?validateFees(editor.rows,year):null;
+ const validated=editor&&year?validateFees(editor.rows,year):null;
+ const validation=real&&validated&&!validated.error&&validated.items.some(i=>testFeeCode.test(i.code)||testFeeLabel.test(i.label))?{...validated,error:"Les frais de démonstration sont interdits dans le registre réel."}:validated;
  async function command(action:Action){
   if(busyRef.current||!canEdit)return;
   const isEdit=action==="create"||action==="edit",id=isEdit?editor?.id:detail?.tariff.id,revision=isEdit?editor?.revision:detail?.tariff.revision;
@@ -42,8 +46,8 @@ export default function SchoolTariffsPage(){
   const sig=JSON.stringify([scope,id,action,revision,items,why]);if(pending.current?.sig!==sig)pending.current={sig,op:crypto.randomUUID()};
   busyRef.current=true;setBusy(true);setError("");setMessage("");const rev=epoch.current;
   try{const x=await tariffCommand(scope,id,pending.current.op,action,revision,items,why);if(epoch.current!==rev)return;
-   pending.current=null;setEditor(null);setConfirm(null);setReason("");setMessage(action==="publish"?"Version TEST activée. Aucune créance générée.":"Opération enregistrée.");
-   const [l,dt]=await Promise.all([tariffList(scope,0),tariffGet(x.id)]);if(epoch.current===rev){setOffset(0);setList(l);setDetail(dt);}
+   pending.current=null;setEditor(null);setConfirm(null);setReason("");setMessage(action==="publish"?(real?"Version réelle activée. Aucune créance générée.":"Version TEST activée. Aucune créance générée."):"Opération enregistrée.");
+   const [l,dt]=await Promise.all([tariffList(scope,0),tariffGet(x.id,mode)]);if(epoch.current===rev){setOffset(0);setList(l);setDetail(dt);}
   }catch(e){if(epoch.current===rev){setError(tariffError(e));if(scopeDenied(e)){clear();setCtx(null);}}}finally{busyRef.current=false;setBusy(false);}}
  if(!permitted)return <Navigate to="/app" replace/>;
  const hasDraft=list?.rows.some(x=>x.state==="draft");
@@ -51,14 +55,14 @@ export default function SchoolTariffsPage(){
   <section className="rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 p-5 md:p-6">
    <p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Scolarité et finances</p><h1 className="text-2xl md:text-3xl font-bold text-slate-900 mt-1">Barèmes et frais de scolarité</h1>
    <p className="text-sm text-slate-600 mt-2">Paramétrez les frais, remises motivées et échéances par établissement, année et niveau. Aucun encaissement ni créance n'est créé ici.</p>
-   <span className="inline-block mt-3 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">Démonstration TEST — aucun tarif réel</span>
+   <span className="inline-block mt-3 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{real?"Registre financier réel":"Démonstration TEST — aucun tarif réel"}</span>{real&&<RealFinanceNavigation/>}
   </section>
   <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Périmètre du barème</h2><button className={btn} onClick={()=>void bootstrap()} disabled={busy}>Actualiser</button></div>
    <div className="grid gap-3 md:grid-cols-3 mt-3">
     <label className="text-sm">Établissement<select aria-label="Établissement" className={selectStyle} value={scope.school} onChange={e=>filter("school",e.target.value)} disabled={!ctx||busy}>{ctx?.schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     <label className="text-sm">Année scolaire<select aria-label="Année scolaire" className={selectStyle} value={scope.year} onChange={e=>filter("year",e.target.value)} disabled={!ctx||busy}>{ctx?.years.map(y=><option key={y.id} value={y.id}>{y.name}{y.is_current?" · Active":""}</option>)}</select></label>
     <label className="text-sm">Niveau<select aria-label="Niveau" className={selectStyle} value={scope.level} onChange={e=>filter("level",e.target.value)} disabled={!ctx||busy}>{ctx?.levels.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
-   </div>{ctx&&!ctx.schools.length&&<p className="text-sm text-slate-500 mt-3">Aucun établissement habilité.</p>}
+   </div>{ctx&&!ctx.schools.length&&<p className="text-sm text-slate-500 mt-3">{real?realScopeClosed:"Aucun établissement habilité."}</p>}
   </section>
   {error&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 p-3 text-sm">{error}</p>}{message&&<p role="status" className="rounded-xl bg-emerald-50 text-emerald-800 p-3 text-sm">{message}</p>}
   {loading&&<p className="text-sm text-slate-500">Chargement sécurisé…</p>}
@@ -80,7 +84,7 @@ export default function SchoolTariffsPage(){
    <h2 className="text-lg font-semibold">{editor.revision?"Modifier le brouillon":"Nouveau brouillon"}</h2>
    <p className="text-sm text-slate-500 my-2">Entrez les montants en FCFA. Pour chaque frais, les échéances doivent couvrir exactement le montant net.</p>
    {editor.rows.map((r,i)=><fieldset key={i} className="min-w-0 rounded-xl border border-slate-200 p-3 mt-4" disabled={busy}><legend className="font-semibold px-1">Frais {i+1}</legend><div className="grid sm:grid-cols-2 gap-3">
-    <label className="text-sm">Code du frais (TEST_)<input className={field} placeholder="TEST_SCOLARITE" value={r.code} onChange={e=>update(i,{code:e.target.value})} maxLength={40}/></label><label className="text-sm">Libellé du frais (TEST)<input className={field} placeholder="TEST Scolarité" value={r.label} onChange={e=>update(i,{label:e.target.value})} maxLength={120}/></label>
+    <label className="text-sm">{real?"Code du frais":"Code du frais (TEST_)"}<input className={field} placeholder={real?"SCOLARITE":"TEST_SCOLARITE"} value={r.code} onChange={e=>update(i,{code:e.target.value})} maxLength={40}/></label><label className="text-sm">{real?"Libellé du frais":"Libellé du frais (TEST)"}<input className={field} placeholder={real?"Scolarité":"TEST Scolarité"} value={r.label} onChange={e=>update(i,{label:e.target.value})} maxLength={120}/></label>
     <label className="text-sm">Montant brut (FCFA)<input className={field} inputMode="numeric" value={r.gross} onChange={e=>update(i,{gross:e.target.value})}/></label><label className="text-sm">Remise (FCFA)<input className={field} inputMode="numeric" value={r.discount} onChange={e=>update(i,{discount:e.target.value,discount_reason:e.target.value==="0"?"":r.discount_reason})}/></label>
     {Number(r.discount)>0&&<label className="text-sm sm:col-span-2">Motif de remise<input className={field} value={r.discount_reason} onChange={e=>update(i,{discount_reason:e.target.value})} maxLength={500}/></label>}
    </div><h3 className="font-semibold text-sm mt-4">Échéancier</h3>

@@ -27,6 +27,7 @@ import { useMessagingNotifications } from "@/features/messaging/hooks/useMessagi
 import schoolnetLogo from "@/assets/branding/schoolnet-logo.png";
 import { createPortal } from "react-dom";
 import { SCHOOL_LIFE_RELEASED } from "@/features/school-life/lib/schoolLifeRelease";
+import { REAL_FINANCE_AVAILABLE, realFinancePaths } from "@/features/school-finance/lib/financeMode";
 import { TARIFFS_RELEASED } from "@/features/school-finance/lib/tariffsRelease";
 import { tariffContext } from "@/features/school-finance/api/tariffsApi";
 import { CLAIMS_RELEASED } from "@/features/school-finance/lib/claimsRelease";
@@ -604,10 +605,11 @@ export default function DashboardLayout() {
             {SCHOOL_LIFE_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/observations">📝 Observations et encouragements</NavLink>}
             {INCIDENTS_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/incidents">📋 Incidents scolaires</NavLink>}
             {FOLLOWUP_RELEASED && !user.isDemo && <NavLink className={navItem} to="/app/school/life-followup">📊 Suivi de la vie scolaire</NavLink>}
-            {TARIFFS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-tariffs">💳 Barèmes scolaires</NavLink>}
-            {CLAIMS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-claims">💳 Créances et échéanciers</NavLink>}
-            {PAYMENTS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-payments">💳 Encaissements</NavLink>}
-            {FINANCIAL_CONTROL_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/financial-control">📊 Suivi financier</NavLink>}
+            {REAL_FINANCE_AVAILABLE && !user.isDemo && <NavLink className={navItem} to={realFinancePaths.tariffs}>💳 Finances réelles</NavLink>}
+            {TARIFFS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-tariffs">💳 Barèmes scolaires (TEST)</NavLink>}
+            {CLAIMS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-claims">💳 Créances et échéanciers (TEST)</NavLink>}
+            {PAYMENTS_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/fee-payments">💳 Encaissements (TEST)</NavLink>}
+            {FINANCIAL_CONTROL_RELEASED && !user.isDemo && financeNavigationAllowed && <NavLink className={navItem} to="/app/school/financial-control">📊 Suivi financier (TEST)</NavLink>}
             <NavLink className={navItem} to="/app/school/classes">🏫 Classes</NavLink>
             <NavLink className={navItem} to="/app/school/teachers">👩‍🏫 Enseignants</NavLink>
             <NavLink className={navItem} to="/app/school/students">🎓 Élèves</NavLink>
