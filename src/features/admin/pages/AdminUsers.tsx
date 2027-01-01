@@ -17,13 +17,7 @@ type AdminUserRow = {
   is_active: boolean;
 };
 
-type ClassOptionRow = {
-  id: string;
-  name: string;
-  school_year: string;
-};
-
-type RoleFilter = "all" | UserRole;
+type RoleFilter = "all" | UserRole | "school_admin";
 type StatusFilter = "all" | "active" | "disabled";
 
 type CreateUserForm = {
@@ -31,7 +25,6 @@ type CreateUserForm = {
   email: string;
   role: UserRole;
   phone: string;
-  className: string;
   password: string;
 };
 
@@ -40,18 +33,17 @@ const EMPTY_CREATE_USER_FORM: CreateUserForm = {
   email: "",
   role: "student",
   phone: "",
-  className: "",
   password: "",
 };
 
 const PAGE_SIZE = 10;
 
-function normalizeRole(role: string | null): UserRole | null {
+function normalizeRole(role: string | null): UserRole | "school_admin" | null {
   if (
     role === "admin" ||
     role === "teacher" ||
     role === "student" ||
-    role === "parent"
+    role === "parent" || role === "school_admin"
   ) {
     return role;
   }
@@ -60,7 +52,8 @@ function normalizeRole(role: string | null): UserRole | null {
 }
 
 function roleLabel(role: string | null) {
-  if (role === "admin") return "Administrateur";
+  if (role === "admin") return "Super Administrateur";
+  if (role === "school_admin") return "Responsable d’établissement";
   if (role === "teacher") return "Enseignant";
   if (role === "student") return "Apprenant";
   if (role === "parent") return "Parent / Tuteur";
@@ -70,6 +63,7 @@ function roleLabel(role: string | null) {
 
 function roleIcon(role: string | null) {
   if (role === "admin") return "🛠️";
+  if (role === "school_admin") return "🏫";
   if (role === "teacher") return "👩‍🏫";
   if (role === "student") return "🎓";
   if (role === "parent") return "👨‍👩‍👧";
@@ -81,6 +75,8 @@ function roleBadgeClass(role: string | null) {
   if (role === "admin") {
     return "bg-purple-50 text-purple-700 border-purple-200";
   }
+
+  if (role === "school_admin") return "bg-indigo-50 text-indigo-700 border-indigo-200";
 
   if (role === "teacher") {
     return "bg-blue-50 text-blue-700 border-blue-200";
@@ -182,11 +178,6 @@ export default function AdminUsers() {
   const [resettingPassword, setResettingPassword] =
     useState(false);
 
-  const [selectedClassId, setSelectedClassId] = useState("");
-
-  const [classOptions, setClassOptions] = useState<ClassOptionRow[]>([]);
-  const [classesLoading, setClassesLoading] = useState(false);
-  const [classesError, setClassesError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async (manualRefresh = false) => {
     try {
@@ -456,57 +447,12 @@ export default function AdminUsers() {
     resettingPassword,
   ]);
 
-  const loadClassOptions = useCallback(async () => {
-    try {
-      setClassesLoading(true);
-      setClassesError(null);
-
-      const { data, error: classesQueryError } = await supabase
-        .from("classes")
-        .select("id, name, school_year")
-        .order("school_year", { ascending: false })
-        .order("name", { ascending: true });
-
-      if (classesQueryError) {
-        throw classesQueryError;
-      }
-
-      setClassOptions((data ?? []) as ClassOptionRow[]);
-    } catch (err) {
-      console.error("[AdminUsers] loadClassOptions error:", err);
-
-      setClassOptions([]);
-      setClassesError(
-        "Impossible de charger les classes disponibles."
-      );
-    } finally {
-      setClassesLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (
-      !createUserOpen ||
-      createUserForm.role !== "student"
-    ) {
-      return;
-    }
-
-    void loadClassOptions();
-  }, [
-    createUserOpen,
-    createUserForm.role,
-    loadClassOptions,
-  ]);
-
   const closeCreateUserModal = useCallback(() => {
     if (creatingUser) return;
 
     setCreateUserOpen(false);
     setCreateUserError(null);
     setCreateUserForm(EMPTY_CREATE_USER_FORM);
-    setSelectedClassId("");
-    setClassesError(null);
   }, [creatingUser]);
 
   const handleCreateUser = useCallback(async () => {
@@ -548,10 +494,7 @@ export default function AdminUsers() {
             password,
             role: createUserForm.role,
             phone: phone || null,
-            class_id:
-              createUserForm.role === "student"
-                ? selectedClassId || null
-                : null,
+            class_id: null,
           },
         });
 
@@ -569,8 +512,7 @@ export default function AdminUsers() {
 
       setCreateUserForm(EMPTY_CREATE_USER_FORM);
       setCreateUserOpen(false);
-      setSelectedClassId("");
-
+  
       await loadUsers(true);
 
       setActionSuccess(
@@ -593,7 +535,6 @@ export default function AdminUsers() {
     createUserForm,
     creatingUser,
     loadUsers,
-    selectedClassId,
   ]);
 
   const stats = useMemo(() => {
@@ -603,6 +544,7 @@ export default function AdminUsers() {
       teacher: 0,
       student: 0,
       parent: 0,
+      school_admin: 0,
       active: 0,
       disabled: 0,
     };
@@ -839,7 +781,7 @@ export default function AdminUsers() {
           </div>
 
           <div className="mt-1 text-2xl font-semibold">
-            {stats.admin}
+            {stats.admin + stats.school_admin}
           </div>
         </div>
 
@@ -889,7 +831,8 @@ export default function AdminUsers() {
           {(
             [
               ["all", "Tous"],
-              ["admin", "Admins"],
+              ["admin", "Super Admins"],
+              ["school_admin", "Responsables d’établissement"],
               ["teacher", "Enseignants"],
               ["student", "Apprenants"],
               ["parent", "Parents"],
@@ -1289,17 +1232,9 @@ export default function AdminUsers() {
                       onChange={(event) => {
                       const role = event.target.value as UserRole;
 
-                      if (role !== "student") {
-                        setSelectedClassId("");
-                      }
-
                       setCreateUserForm((current) => ({
                         ...current,
                         role,
-                        className:
-                          role === "student"
-                            ? current.className
-                            : "",
                       }));
                     }}
                       disabled={creatingUser}
@@ -1334,53 +1269,9 @@ export default function AdminUsers() {
                 </div>
 
                 {createUserForm.role === "student" && (
-                  <div>
-                    <label className="mb-2 block text-sm font-medium text-gray-700">
-                      Classe
-                    </label>
-
-                    <select
-                      value={selectedClassId}
-                      onChange={(event) => {
-                        const classId = event.target.value;
-
-                        const selectedClass = classOptions.find(
-                          (item) => item.id === classId
-                        );
-
-                        setSelectedClassId(classId);
-
-                        setCreateUserForm((current) => ({
-                          ...current,
-                          className: selectedClass?.name ?? "",
-                        }));
-                      }}
-                      disabled={creatingUser || classesLoading}
-                      className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-50"
-                    >
-                      <option value="">
-                        {classesLoading
-                          ? "Chargement des classes..."
-                          : "Aucune classe pour le moment"}
-                      </option>
-
-                      {classOptions.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name} · {item.school_year}
-                        </option>
-                      ))}
-                    </select>
-
-                    {classesError ? (
-                      <p className="mt-1 text-xs text-red-600">
-                        {classesError}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-xs text-gray-400">
-                        Facultatif. Sélectionnez une classe existante de SchoolNet.
-                      </p>
-                    )}
-                  </div>
+                  <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">
+                    Le compte est créé sans affectation. Pour une admission libre, finalisez la demande d’inscription vérifiée après activation des comptes.
+                  </p>
                 )}
 
                 <div>

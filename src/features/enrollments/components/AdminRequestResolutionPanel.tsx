@@ -37,6 +37,9 @@ export type RequestResolution = {
   status?: string;
 };
 
+type SGGroup = { id: string | null; name: string; max_students: number; occupied: number };
+type SGPreview = { ready: boolean; reason: string | null; parent_id: string | null; student_id: string | null; access_mode?: "email" | "no_email"; level?: string; year?: string; groups?: SGGroup[]; proposal?: SGGroup };
+
 const inputClass =
   "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-950 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
@@ -84,6 +87,29 @@ export default function AdminRequestResolutionPanel({
   const [verificationNote, setVerificationNote] = useState("");
   const [linkExists, setLinkExists] = useState<boolean | null>(null);
   const [linkLoading, setLinkLoading] = useState(false);
+  const [sg, setSg] = useState<SGPreview | null>(null);
+  const [sgLoading, setSgLoading] = useState(false);
+  const [sgError, setSgError] = useState("");
+  const [sgMode, setSgMode] = useState(false);
+  const [sgClass, setSgClass] = useState("");
+  const refreshSG = useCallback(async (reloadUsers = false) => {
+    if (disabled || request.request_type !== "student_enrollment" || !["new","contacted"].includes(request.status)) return;
+    setSgLoading(true); setSgError(""); setSgMode(false); setSg(null);
+    try {
+      if (reloadUsers) {
+        const {data: refreshedUsers,error:refreshError}=await supabase.rpc("admin_list_users");
+        if(refreshError) throw refreshError;
+        setUsers((refreshedUsers ?? []) as UserChoice[]);
+      }
+      const {data,error:previewError} = await supabase.rpc("admin_sg_admission_preview", {p_request_id:request.id});
+      if (previewError) throw previewError;
+      const next = data as SGPreview;
+      setSg(next);
+      setSgClass(next.proposal?.id ?? "");
+    } catch(cause) { setSgError(errorMessage(cause)); }
+    finally { setSgLoading(false); }
+  },[disabled,request.id,request.request_type,request.status]);
+  useEffect(() => { void refreshSG(); }, [refreshSG]);
 
   const load = useCallback(async (cancelled: () => boolean) => {
     if (disabled) { setLoading(false); return; }
@@ -173,12 +199,13 @@ export default function AdminRequestResolutionPanel({
   const selectedParent = users.find((item) => item.id === parentId);
   const selectedStudent = users.find((item) => item.id === studentId);
   const selectedEnrollment = studentEnrollments.find((item) => item.enrollment_id === enrollmentId);
+  const sgReady = sgMode && sg?.ready === true && Boolean(sg.proposal) && sg.parent_id === parentId && sg.student_id === studentId && (!sgClass ? sg.proposal?.id === null : sg.groups?.some(group=>group.id===sgClass));
   const ready = !disabled && !loading && !saving && !error && !migrationPending && !resolution &&
     request.status !== "rejected" && Boolean(
       parentId && studentId && parentId !== studentId && selectedParent && selectedStudent
     ) &&
     selectedParent?.is_active !== false && selectedStudent?.is_active !== false &&
-    (request.request_type === "parent_access" || Boolean(selectedEnrollment)) &&
+    (request.request_type === "parent_access" || (sgMode ? sgReady : Boolean(selectedEnrollment))) &&
     linkExists !== null && !linkLoading && familyVerified &&
     verificationNote.trim().length >= 10 && verificationNote.trim().length <= 1000;
 
@@ -187,14 +214,20 @@ export default function AdminRequestResolutionPanel({
     if (!ready) return;
     if (!window.confirm(
       "Confirmer la verification de l'identite et du lien familial ?\n" +
-      "Cette action rattache definitivement la demande aux comptes selectionnes.",
+      (sgMode ? "Cette action crée une nouvelle inscription libre et finalise la demande. Aucun dossier existant ne sera modifié." : "Cette action rattache definitivement la demande aux comptes selectionnes."),
     )) return;
     setSaving(true);
     onBusyChange?.(true);
     setError(null);
     setSuccess(null);
     try {
-      const { data, error: rpcError } = await supabase.rpc(
+      const { data, error: rpcError } = sgMode
+        ? await supabase.rpc("admin_sg_admit", {
+          p_request_id: request.id, p_parent_id:parentId, p_student_id:studentId,
+          p_class_id:sgClass || null, p_new_name:sgClass ? null : sg?.proposal?.name,
+          p_verified:true, p_note:verificationNote.trim(),
+        })
+        : await supabase.rpc(
         "admin_finalize_public_enrollment_request", {
           p_request_id: request.id,
           p_parent_id: parentId,
@@ -254,6 +287,7 @@ export default function AdminRequestResolutionPanel({
             }
             setFamilyVerified(false);
             setLinkExists(null);
+            void refreshSG();
           }}
         />
         </div></details>
@@ -319,7 +353,7 @@ export default function AdminRequestResolutionPanel({
       ) : (
         <details className="rounded-xl border border-indigo-200 bg-white">
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm font-bold text-indigo-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
-            <span>Finalisation vérifiée — formulaire manuel</span>
+            <span>Finalisation vérifiée et admission {sg?.ready && !resolution ? "· Proposition prête" : ""}</span>
             <span className="text-xs font-normal text-indigo-700">
               {parentId ? "Parent présélectionné" : "Parent à sélectionner"} ·{" "}
               {studentId ? "Apprenant sélectionné" : "Apprenant à sélectionner"} · Ouvrir
@@ -390,7 +424,34 @@ export default function AdminRequestResolutionPanel({
                 Vérifiez l'identité et documentez la différence avant toute finalisation.
               </p>
             )}
-          {request.request_type === "student_enrollment" && (
+          {request.request_type === "student_enrollment" && ["new","contacted"].includes(request.status) && (
+            <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-bold text-blue-900">Admission SCHOOLNET Général</h4>
+                <button type="button" className="sn-btn-ghost" disabled={saving||sgLoading} onClick={()=>{setError(null);void refreshSG(true);}}>Actualiser la proposition</button>
+              </div>
+              {sgLoading && <p className="text-xs text-slate-600">Vérification des accès activés et des places…</p>}
+              {sgError && <p role="alert" className="text-xs text-red-800">{sgError}</p>}
+              {sg && <>
+                <p className="text-xs text-slate-700">{sg.access_mode==="no_email"?"Accès apprenant sans e-mail : ":"Accès apprenant : "}{sg.student_id?"activé":"activation requise"} · Parent : {sg.parent_id?"activé":"activation requise"}</p>
+                {sg.reason && <p role="status" className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{sg.reason}</p>}
+                {sg.ready && sg.proposal && <>
+                  <p className="text-sm font-medium text-slate-800">{sg.level} · {sg.year} — {sg.proposal.id ? "Classe proposée" : "Nouvelle classe proposée"} : <strong>{sg.proposal.name}</strong> ({sg.proposal.max_students-sg.proposal.occupied} places disponibles)</p>
+                  <button className="sn-btn-primary" type="button" disabled={saving} onClick={()=>{
+                    setParentId(sg.parent_id??""); setStudentId(sg.student_id??""); setEnrollmentId(""); setSgMode(true); setFamilyVerified(false);
+                  }}>{sgMode?"Comptes et admission libre sélectionnés":"Utiliser cette proposition"}</button>
+                  {sgMode && <label className="block text-xs font-semibold">Classe libre
+                    <select className={inputClass} value={sgClass} onChange={e=>{setSgClass(e.target.value);setFamilyVerified(false);}}>
+                      {sg.groups?.map(group=><option key={group.id} value={group.id??""}>{group.name} · {group.max_students-group.occupied} places</option>)}
+                      {sg.proposal.id===null && <option value="">Créer {sg.proposal.name} · 15 places</option>}
+                    </select>
+                  </label>}
+                </>}
+              </>}
+              {sgMode && <button className="sn-btn-ghost" type="button" onClick={()=>{setSgMode(false);setFamilyVerified(false);}}>Utiliser un dossier existant à la place</button>}
+            </section>
+          )}
+          {request.request_type === "student_enrollment" && !sgMode && (
             <label className="block text-xs font-semibold text-slate-700">
               Inscription annuelle de cet Apprenant *
               <select className={inputClass} value={enrollmentId}
@@ -404,7 +465,7 @@ export default function AdminRequestResolutionPanel({
               </select>
               {studentId && studentEnrollments.length === 0 && (
                 <span className="mt-1 block text-amber-700">
-                  Aucun dossier actif ou terminé : créez-en un dans Inscriptions.
+                  Aucun dossier actif ou terminé. Pour un apprenant libre, utilisez la proposition ci-dessus.
                 </span>
               )}
             </label>
@@ -422,11 +483,11 @@ export default function AdminRequestResolutionPanel({
               Je confirme avoir vérifié l'identité du responsable, son lien avec l'enfant
               et la correspondance des comptes sélectionnés.
               {request.request_type === "student_enrollment" &&
-                " Le dossier scolaire choisi concerne bien cet apprenant."}
+                (sgMode ? " Je confirme le niveau et la création de cette nouvelle inscription libre." : " Le dossier scolaire choisi concerne bien cet apprenant.")}
             </span>
           </label>
           <button type="submit" className="sn-btn-primary w-full" disabled={!ready}>
-            {saving ? "Finalisation…" : "✓ Finaliser et rattacher"}
+            {saving ? "Finalisation…" : sgMode ? "Inscrire et finaliser la demande" : "✓ Finaliser et rattacher"}
           </button>
           <p className="text-xs text-slate-500">
             Transaction atomique : un échec annule également la création éventuelle du lien familial.

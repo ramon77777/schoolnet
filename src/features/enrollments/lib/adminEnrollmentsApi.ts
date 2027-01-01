@@ -63,6 +63,7 @@ export type EnrollmentClass = {
   name: string;
   school_year_id: string | null;
   school_year: string;
+  learning_context?: "school" | "legacy_unclassified" | "free_group";
 };
 
 export type EnrollmentStudent = {
@@ -128,7 +129,7 @@ export async function getAdminEnrollmentCatalog(): Promise<EnrollmentCatalog> {
       .order("starts_on", { ascending: false }),
     supabase
       .from("classes")
-      .select("id, name, school_year_id, school_year")
+      .select("id, name, school_year_id, school_year, learning_context")
       .order("name", { ascending: true }),
     supabase
       .from("profiles")

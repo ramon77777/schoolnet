@@ -282,7 +282,7 @@ export default function AdminEnrollmentRequestPreflight({
     void (async () => {
       const [levels, classes, years] = await Promise.all([
         supabase.from("levels").select("id,name"),
-        supabase.from("classes").select("id,name,level_id,school_year"),
+        supabase.from("classes").select("id,name,level_id,school_year").eq("learning_context","free_group"),
         supabase.from("school_years").select("name,is_current"),
       ]);
       if (cancelled) return;
@@ -299,7 +299,7 @@ export default function AdminEnrollmentRequestPreflight({
           .map((level) => level.id),
       );
       const suggestedClasses = ((classes.data ?? []) as Class[])
-        .filter((item) => allowedLevelIds.has(item.level_id))
+        .filter((item) => allowedLevelIds.has(item.level_id) && ((years.data ?? []) as SchoolYear[]).some(y=>y.is_current && y.name===item.school_year))
         .sort((a, b) => a.school_year.localeCompare(b.school_year) || a.name.localeCompare(b.name));
 
       setCatalog({
@@ -531,7 +531,7 @@ export default function AdminEnrollmentRequestPreflight({
       {request.request_type === "student_enrollment" && (
         <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
           <p className="text-sm font-bold text-slate-900">
-            Classes existantes du niveau demandé : {request.requested_level || "à vérifier"}
+            Classes libres de l’année courante — niveau demandé : {request.requested_level || "à vérifier"}
           </p>
           {catalog.status === "loading" && (
             <p role="status" className="mt-2 text-xs text-slate-600">
@@ -545,8 +545,7 @@ export default function AdminEnrollmentRequestPreflight({
           )}
           {catalog.status === "ready" && catalog.classes.length === 0 && (
             <p className="mt-2 text-xs text-amber-800">
-              Aucune classe du niveau demandé n'a été trouvée. Vérifiez le niveau
-              et les classes disponibles avant de valider une affectation.
+              Aucune classe libre de ce niveau. Une nouvelle classe pourra être proposée lors de l’admission.
             </p>
           )}
           {catalog.status === "ready" && catalog.classes.length > 0 && (

@@ -1,5 +1,6 @@
 // src/features/admin/pages/AdminClasses.tsx
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AdminFreeGroups from "./AdminFreeGroups";
 import { supabase } from "@/lib/supabaseClient";
 
 const PAGE_SIZE = 10;
@@ -111,7 +112,7 @@ function getErrorMessage(error: unknown) {
   return "";
 }
 
-export default function AdminClasses() {
+function LegacyAdminClasses({ legacyOnly }: { legacyOnly: boolean }) {
   const [classes, setClasses] = useState<ClassView[]>([]);
   const [levels, setLevels] = useState<LevelRow[]>([]);
   const [schoolYears, setSchoolYears] = useState<SchoolYearRow[]>([]);
@@ -204,6 +205,7 @@ export default function AdminClasses() {
         supabase
           .from("classes")
           .select("id, level_id, name, school_year, school_year_id")
+          .eq("learning_context", "legacy_unclassified")
           .order("school_year", { ascending: false })
           .order("name", { ascending: true }),
 
@@ -862,6 +864,7 @@ export default function AdminClasses() {
 
 
   async function assignStudent() {
+    if (legacyOnly) return;
     if (
       !selectedClass ||
       assigningStudent ||
@@ -1055,7 +1058,7 @@ export default function AdminClasses() {
               {refreshing ? "Actualisation..." : "Actualiser"}
             </button>
 
-            <button
+            {!legacyOnly && <button
               type="button"
               className="sn-btn-primary sn-press"
               onClick={openCreateModal}
@@ -1067,7 +1070,7 @@ export default function AdminClasses() {
               }
             >
               + Nouvelle classe
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -1830,7 +1833,7 @@ export default function AdminClasses() {
                           type="button"
                           className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                           disabled={
-                            assigningTeacher ||
+                            legacyOnly || assigningTeacher ||
                             assigningStudent ||
                             Boolean(removingTeacherKey) ||
                             Boolean(removingStudentKey)
@@ -1852,11 +1855,11 @@ export default function AdminClasses() {
 
             <section>
               <div className="font-semibold text-gray-900">
-                Affecter un élève
+                Affectation historique (lecture seule)
               </div>
 
               <div className="mt-1 text-sm text-gray-500">
-                Sélectionnez un apprenant disponible pour l’année scolaire{" "}
+                Les nouvelles admissions passent par SCHOOLNET Général. Année scolaire{" "}
                 <span className="font-medium text-gray-700">
                   {selectedClass.schoolYear}
                 </span>
@@ -1895,7 +1898,7 @@ export default function AdminClasses() {
                         setStudentAssignmentSuccess(null);
                       }}
                       disabled={
-                        assigningTeacher ||
+                        legacyOnly || assigningTeacher ||
                         assigningStudent ||
                         Boolean(removingTeacherKey) ||
                         Boolean(removingStudentKey)
@@ -1917,7 +1920,7 @@ export default function AdminClasses() {
                       type="submit"
                       className="sn-btn-primary sn-press"
                       disabled={
-                        assigningTeacher ||
+                        legacyOnly || assigningTeacher ||
                         assigningStudent ||
                         Boolean(removingTeacherKey) ||
                         Boolean(removingStudentKey) ||
@@ -1953,4 +1956,11 @@ export default function AdminClasses() {
       )}
     </>
   );
+}
+export default function AdminClasses() {
+  const [legacy, setLegacy] = useState(false);
+  return <div className="space-y-5"><AdminFreeGroups />
+    <section className="sn-card p-4"><button className="sn-btn-ghost" type="button" onClick={() => setLegacy(v => !v)}>{legacy ? "Fermer" : "Ouvrir"} la gestion historique</button>
+    {legacy && <div className="mt-4 space-y-3"><p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Gestion des enseignants des anciennes classes ; inscriptions historiques en lecture seule ici. Pour une nouvelle admission libre, utilisez les demandes d’inscription.</p><LegacyAdminClasses legacyOnly /></div>}</section>
+  </div>;
 }

@@ -292,10 +292,11 @@ export default function AdminEnrollments() {
   const formClasses = useMemo(() => {
     const formYear = catalog.years.find((year) => year.id === form.yearId);
     return catalog.classes.filter(
-      (item) => item.school_year_id === form.yearId ||
-        (item.school_year_id === null && item.school_year === formYear?.name),
+      (item) => (item.school_year_id === form.yearId || (item.school_year_id === null && item.school_year === formYear?.name)) &&
+        (item.learning_context !== "free_group" || editingRow?.class_id === item.id) &&
+        (!editingRow || catalog.classes.find(c=>c.id===editingRow.class_id)?.learning_context !== "free_group" || item.id===editingRow.class_id),
     );
-  }, [catalog.classes, catalog.years, form.yearId]);
+  }, [catalog.classes, catalog.years, form.yearId, editingRow]);
 
   const matchingStudents = useMemo(() => {
     const term = studentSearch.trim().toLocaleLowerCase("fr");
@@ -555,7 +556,7 @@ export default function AdminEnrollments() {
             <span className="mb-1 block text-xs font-semibold text-slate-600">Classe</span>
             <select className="sn-input w-full" value={classFilter} onChange={(event) => setClassFilter(event.target.value)}>
               <option value="all">Toutes les classes</option>
-              {yearClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {yearClasses.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.learning_context === "free_group" ? "Libre" : item.learning_context === "school" ? "Établissement" : "Historique"}</option>)}
             </select>
           </label>
           <label className="block">
@@ -614,7 +615,7 @@ export default function AdminEnrollments() {
                     <StatusBadge status={row.status} />
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
-                    <div><span className="font-semibold text-slate-800">Classe</span><br />{row.class_name}</div>
+                    <div><span className="font-semibold text-slate-800">Classe</span><br />{row.class_name}<span className="block text-xs text-slate-500">{catalog.classes.find(c=>c.id===row.class_id)?.learning_context === "free_group" ? "Libre" : catalog.classes.find(c=>c.id===row.class_id)?.learning_context === "school" ? "Établissement" : "Historique"}</span></div>
                     <div><span className="font-semibold text-slate-800">Année</span><br />{row.school_year_name}</div>
                     <div><span className="font-semibold text-slate-800">Admission</span><br />{ADMISSION_LABELS[row.admission_type] ?? row.admission_type}</div>
                     <div><span className="font-semibold text-slate-800">Inscrit le</span><br />{formatDate(row.enrolled_on)}</div>
@@ -642,7 +643,7 @@ export default function AdminEnrollments() {
                         <div className="font-bold text-slate-900">{row.student_name ?? "Apprenant"}</div>
                         <div className="mt-1 font-mono text-xs text-slate-500">{row.enrollment_number || "—"}</div>
                       </td>
-                      <td className="px-5 py-4 text-slate-700">{row.class_name}</td>
+                      <td className="px-5 py-4 text-slate-700">{row.class_name}<span className="block text-xs text-slate-500">{catalog.classes.find(c=>c.id===row.class_id)?.learning_context === "free_group" ? "Libre" : catalog.classes.find(c=>c.id===row.class_id)?.learning_context === "school" ? "Établissement" : "Historique"}</span></td>
                       <td className="px-5 py-4 text-slate-700">{row.school_year_name}</td>
                       <td className="px-5 py-4 text-slate-600">{formatDate(row.enrolled_on)}</td>
                       <td className="px-5 py-4"><StatusBadge status={row.status} /></td>
@@ -737,8 +738,9 @@ export default function AdminEnrollments() {
                   <span className="mb-1 block text-sm font-semibold text-slate-700">Classe *</span>
                   <select className="sn-input w-full" required value={form.classId} onChange={(event) => updateForm("classId", event.target.value)}>
                     <option value="">Sélectionner une classe</option>
-                    {formClasses.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                    {formClasses.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.learning_context === "free_group" ? "Libre" : item.learning_context === "school" ? "Établissement" : "Historique"}</option>)}
                   </select>
+                  {!editingRow && <p className="mt-1 text-xs text-slate-500">Les nouvelles inscriptions libres se font depuis les demandes d’inscription vérifiées.</p>}
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-sm font-semibold text-slate-700">Date d'inscription *</span>
