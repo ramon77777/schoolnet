@@ -645,6 +645,7 @@ export default function DashboardLayout() {
             {canOpenR25Ui(user,"admin")&&<NavLink className={navItem} to="/app/admin/r25-publication-access">🔐 Habilitations des bulletins (test)</NavLink>}
             <NavLink className={navItem} to="/app/admin/school-invitations">✉ Invitations des écoles</NavLink>
             <NavLink className={navItem} to="/app/admin/classes">🏫 Classes</NavLink>
+            <NavLink className={navItem} to="/app/admin/subscriptions">💳 Offres et abonnements</NavLink>
             <NavLink className={navItem} to="/app/admin/live" > 🎥 Cours en direct</NavLink>
             <NavLink className={navItem} to="/app/admin/enrollment-requests">
               <span className="flex w-full items-center justify-between gap-3">

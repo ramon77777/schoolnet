@@ -15,6 +15,7 @@ import { ProtectedRoute, RoleGate } from "./guards";
 import AdminDashboard from "../features/admin/pages/AdminDashboard";
 import AdminUsers from "../features/admin/pages/AdminUsers";
 import AdminClasses from "../features/admin/pages/AdminClasses";
+import AdminSchoolnetSubscriptions from "@/features/admin/pages/AdminSchoolnetSubscriptions";
 import AdminContent from "../features/admin/pages/AdminContent";
 import AdminSettings from "../features/admin/pages/AdminSettings";
 import AdminSchoolYears from "@/features/admin/pages/AdminSchoolYears";
@@ -494,6 +495,7 @@ export const router = createBrowserRouter([
               { path: "admin/r25-publication-access", element: <R25PublicationGate role="admin" administration /> },
               { path: "admin/school-invitations", element: <AdminSchoolInvitations /> },
               { path: "admin/classes", element: <AdminClasses /> },
+              { path: "admin/subscriptions", element: <AdminSchoolnetSubscriptions /> },
               { path: "admin/live", element: <LiveSessionsPage />,},
               { path: "admin/enrollments", element: <AdminEnrollments />,},
               { path: "admin/year-rollover", element: <AdminYearRollover />,},

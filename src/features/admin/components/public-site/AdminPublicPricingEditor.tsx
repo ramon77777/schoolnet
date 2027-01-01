@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { supabase } from "@/lib/supabaseClient";
+import { schoolnetOfferProposals, isSafeOfferPath, type OfferAudience, type OfferProposal } from "@/features/admin/lib/schoolnetOfferProposals";
 
 import type {
   PublicPricingPlan,
@@ -17,6 +18,9 @@ type Props = {
 };
 
 type PricingForm = {
+  audience: OfferAudience;
+  maxLearners: number;
+  billingMonths: number;
   name: string;
   slug: string;
   eyebrow: string;
@@ -38,6 +42,7 @@ type PricingForm = {
 };
 
 const EMPTY_FORM: PricingForm = {
+  audience: "general", maxLearners: 1, billingMonths: 1,
   name: "",
   slug: "",
   eyebrow: "",
@@ -55,7 +60,7 @@ const EMPTY_FORM: PricingForm = {
   sortOrder: 10,
 
   isFeatured: false,
-  isVisible: true,
+  isVisible: false,
 };
 
 function getErrorMessage(
@@ -363,6 +368,7 @@ export default function AdminPublicPricingEditor({
     setEditingPlan(plan);
 
     setForm({
+      audience: plan.audience ?? "general", maxLearners: plan.max_learners ?? 1, billingMonths: plan.billing_months ?? 1,
       name: plan.name,
       slug: plan.slug,
 
@@ -433,7 +439,20 @@ export default function AdminPublicPricingEditor({
     setError(null);
   }
 
+  function openProposal(proposal: OfferProposal) {
+    const existing = plans.find(p => p.slug === proposal.slug);
+    if (existing) { openEdit(existing); return; }
+    setEditingPlan(null);
+    setForm({...EMPTY_FORM, name:proposal.name, slug:proposal.slug, description:proposal.description,
+      priceAmount:proposal.amount===null?"":String(proposal.amount), billingPeriod:proposal.period,
+      featuresText:proposal.features.join("\n"), audience:proposal.audience, maxLearners:proposal.maxLearners,
+      billingMonths:proposal.months, ctaLabel:proposal.audience==="discovery"?"Découvrir SCHOOLNET":"Demander cette offre",
+      ctaPath:proposal.audience==="discovery"?"/bibliotheque":"/contact", sortOrder:Math.max(0,...plans.map(p=>p.sort_order))+10});
+    setError(null); setSuccess(null); setShowEditor(true);
+  }
+
   async function savePlan() {
+    if (saving) return;
     const name =
       form.name.trim();
 
@@ -482,7 +501,13 @@ export default function AdminPublicPricingEditor({
         )
         .filter(Boolean);
 
+    if (!Number.isInteger(form.billingMonths) || form.billingMonths<1 || form.billingMonths>12 || !Number.isInteger(form.maxLearners) || form.maxLearners<1 || form.maxLearners>10 || (form.audience==="learner" && form.maxLearners!==1)) {
+      setError("Durée : 1 à 12 mois. Bénéficiaires : 1 à 10, et un seul pour une offre apprenant."); return;
+    }
+    if (!isSafeOfferPath(form.ctaPath.trim() || "/contact")) { setError("Destination : chemin interne ou adresse HTTP(S) valide requis."); return; }
+
     const payload = {
+      audience:form.audience, max_learners:form.maxLearners, billing_months:form.billingMonths,
       name,
       slug,
 
@@ -545,7 +570,7 @@ export default function AdminPublicPricingEditor({
           .eq(
             "id",
             editingPlan.id,
-          );
+          ).eq("updated_at", editingPlan.updated_at).select("id").single();
 
         if (updateError) {
           throw updateError;
@@ -745,6 +770,10 @@ export default function AdminPublicPricingEditor({
         `L’offre « ${name} » a été supprimée définitivement.`,
       );
     } catch (deleteError) {
+      if (deleteError && typeof deleteError === "object" && "code" in deleteError && deleteError.code === "23503") {
+        setError("Cette offre est utilisée par un abonnement. Masquez-la pour les nouvelles souscriptions et conservez son historique.");
+        return;
+      }
       setError(
         getErrorMessage(
           deleteError,
@@ -768,6 +797,13 @@ export default function AdminPublicPricingEditor({
 
   return (
     <>
+      <section className="sn-card mb-5 space-y-4 p-5" aria-label="Propositions d’offres SCHOOLNET">
+        <div><h2 className="text-lg font-bold text-slate-900">Propositions de départ</h2><p className="mt-1 text-sm text-slate-600">Ces tarifs sont des bases de travail à ajuster aux coûts d’enseignement et de vidéo. Choisissez un modèle, modifiez-le et enregistrez-le en brouillon ou publiez-le. Aucun paiement n’est déclenché.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{schoolnetOfferProposals.map(p=><article className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={p.slug}>
+          <h3 className="font-bold">{p.name}</h3><p className="mt-1 text-lg font-extrabold text-blue-700">{p.amount===null?"Sur devis":p.amount===0?"Gratuit":new Intl.NumberFormat("fr-FR").format(p.amount)+" FCFA"}</p>
+          {p.amount!==null && p.amount>0 && <p className="text-xs text-slate-500">{p.period}</p>}<p className="my-3 text-sm text-slate-600">{p.description}</p>
+          <button type="button" className="sn-btn-ghost text-sm" onClick={()=>openProposal(p)}>{plans.some(x=>x.slug===p.slug)?"Modifier l’offre existante":"Préparer ce modèle"}</button></article>)}</div>
+      </section>
       <section className="sn-card overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-gray-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
@@ -1120,6 +1156,14 @@ export default function AdminPublicPricingEditor({
             </div>
 
             <div className="space-y-5 px-6 py-6">
+              <div className="grid gap-3 rounded-xl bg-blue-50 p-4 sm:grid-cols-3">
+                <label className="text-sm font-semibold">Public visé<select className="sn-input mt-1 w-full" value={form.audience} onChange={e=>updateForm({audience:e.target.value as OfferAudience,maxLearners:e.target.value==="learner"?1:form.maxLearners})}>
+                  <option value="general">À préciser</option><option value="discovery">Découverte</option><option value="learner">Apprenant libre</option><option value="family">Famille</option><option value="school">Établissement</option>
+                </select></label>
+                <label className="text-sm font-semibold">Bénéficiaires maximum<input className="sn-input mt-1 w-full" type="number" min={1} max={10} disabled={form.audience!=="family"} value={form.maxLearners} onChange={e=>updateForm({maxLearners:Number(e.target.value)})}/></label>
+                <label className="text-sm font-semibold">Durée (mois)<input className="sn-input mt-1 w-full" type="number" min={1} max={12} value={form.billingMonths} onChange={e=>updateForm({billingMonths:Number(e.target.value)})}/></label>
+                <p className="text-xs text-slate-600 sm:col-span-3">Pour enregistrer un abonnement libre, publiez une offre « Apprenant libre » ou « Famille » avec un montant défini. La durée détermine sa date de fin ; adaptez aussi le libellé de période affiché.</p>
+              </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-sm font-semibold">

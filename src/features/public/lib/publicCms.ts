@@ -525,6 +525,9 @@ export async function loadPublicLibraryItems(): Promise<
 }
 
 export type PublicPricingPlan = {
+  audience?: "general" | "discovery" | "learner" | "family" | "school";
+  max_learners?: number;
+  billing_months?: number;
   id: string;
 
   name: string;
