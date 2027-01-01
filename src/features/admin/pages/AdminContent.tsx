@@ -1092,6 +1092,45 @@ export default function AdminContent() {
     }
   }
 
+  async function toggleResourceVisibility(resource: ResourceRow) {
+    if (resourceBusy || !manageCourse || resource.course_id !== manageCourse.id) return;
+
+    const nextVisibility: ResourceVisibility =
+      resource.visibility === "hidden" ? "public_to_course" : "hidden";
+    if (!window.confirm(
+      nextVisibility === "public_to_course"
+        ? `Rendre la ressource « ${resource.title} » visible aux apprenants autorisés de ce cours ?`
+        : `Masquer la ressource « ${resource.title} » aux apprenants de ce cours ?`,
+    )) return;
+
+    setResourceBusy(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const { data, error: updateError } = await supabase
+        .from("resources")
+        .update({ visibility: nextVisibility })
+        .eq("id", resource.id)
+        .eq("course_id", manageCourse.id)
+        .eq("visibility", resource.visibility)
+        .select("id")
+        .maybeSingle();
+
+      if (updateError) throw updateError;
+      if (!data) throw new Error("La ressource a changé ou n’est plus accessible. Actualisez le cours avant de réessayer.");
+
+      setSuccess(nextVisibility === "hidden"
+        ? `La ressource « ${resource.title} » est masquée.`
+        : `La ressource « ${resource.title} » est visible dans ce cours.`);
+      await loadContent(true);
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, "Impossible de modifier la visibilité de cette ressource."));
+    } finally {
+      setResourceBusy(false);
+    }
+  }
+
   async function removeResource(resource: ResourceRow) {
     if (resourceBusy) return;
 
@@ -1936,16 +1975,24 @@ export default function AdminContent() {
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            disabled={resourceBusy}
-                            onClick={() =>
-                              void removeResource(resource)
-                            }
-                            className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-50"
-                          >
-                            Supprimer
-                          </button>
+                          <div className="flex shrink-0 flex-col gap-2">
+                            <button
+                              type="button"
+                              disabled={resourceBusy}
+                              onClick={() => void toggleResourceVisibility(resource)}
+                              className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 disabled:opacity-50"
+                            >
+                              {resource.visibility === "hidden" ? "Rendre visible" : "Masquer"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={resourceBusy}
+                              onClick={() => void removeResource(resource)}
+                              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-50"
+                            >
+                              Supprimer
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );

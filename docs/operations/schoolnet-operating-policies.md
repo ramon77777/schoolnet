@@ -1,6 +1,6 @@
 # SCHOOLNET — propositions de modalités et de conservation
 
-Version de préparation du 1er janvier 2027, modifiable par le Super Administrateur. Nom d’exploitation : SCHOOLNET. Adresse et contacts officiels différés à la demande du propriétaire. Les offres payantes restent en brouillon. Ces propositions ne sont ni un encaissement, ni un remboursement, ni une instruction d’effacement des données.
+Version de préparation du 1er janvier 2027, modifiable par le Super Administrateur. **Propositions validées par le propriétaire le 1er janvier 2027**, comme base métier de paiement, d’annulation et de conservation. Cette validation est distincte des vérifications juridiques et de la mise en œuvre opérationnelle. Nom d’exploitation : SCHOOLNET. Adresse et contacts officiels différés à la demande du propriétaire. Les offres payantes restent en brouillon. Ces modalités ne sont ni un encaissement, ni un remboursement, ni une instruction d’effacement des données.
 
 ## Paiement et renouvellement proposés
 

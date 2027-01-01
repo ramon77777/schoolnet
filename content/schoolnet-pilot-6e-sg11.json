@@ -1,0 +1,24 @@
+{
+  "level": "6e",
+  "capacity": 3,
+  "teacherId": "d93e36b4-c161-4855-a825-8978ecd7b744",
+  "teacherName": "Yapi Bernard",
+  "subjectId": "b1b1bf50-7a05-4d24-b0f6-296d603703f8",
+  "subjectName": "Français",
+  "courseTitle": "Français — Compréhension de l’écrit — Pilote 6e",
+  "resourceTitle": "Séance 1 — Un livre retrouvé (à relire)",
+  "resourceUrl": "https://schoolnet-snowy.vercel.app/pilote/francais-6e-comprendre-un-recit.html",
+  "assessmentTitle": "Comprendre un récit court — Séance 1",
+  "storyTitle": "Un livre retrouvé",
+  "story": [
+    "Mercredi, avant le début des cours, Mariam entre dans la bibliothèque du collège. Sous une table, elle aperçoit un livre ouvert. Une petite carte portant le nom de Moussa dépasse entre les pages. Mariam referme doucement le livre et le pose sur le bureau de la bibliothécaire.",
+    "À la récréation, Moussa arrive, inquiet. Il devait rendre ce livre le jour même. La bibliothécaire lui explique ce qui s’est passé. Soulagé, il remercie Mariam et range la carte dans son sac. Avant de partir, il vérifie sa table pour ne rien oublier. Mariam sourit : le livre pourra maintenant être prêté à un autre élève."
+  ],
+  "questions": [
+    {"prompt": "Quand Mariam trouve-t-elle le livre ?", "choices": ["Avant le début des cours, mercredi.", "Pendant les cours, vendredi.", "À la sortie des classes, lundi."], "correct": 0},
+    {"prompt": "Quel indice permet de relier le livre à Moussa ?", "choices": ["Une photographie du collège.", "Une carte portant son nom.", "Une étiquette sur son sac."], "correct": 1},
+    {"prompt": "Pourquoi Moussa est-il inquiet ?", "choices": ["La bibliothèque est fermée.", "Il a oublié le nom de Mariam.", "Il doit rendre le livre ce jour-là."], "correct": 2},
+    {"prompt": "Dans « Soulagé, il remercie Mariam », qui désigne « il » ?", "choices": ["Moussa.", "Un autre élève.", "Le professeur."], "correct": 0},
+    {"prompt": "Quelle leçon Moussa semble-t-il avoir retenue ?", "choices": ["Il ne faut plus emprunter de livres.", "Il faut vérifier ses affaires avant de partir.", "Il faut laisser les livres sous les tables."], "correct": 1}
+  ]
+}
