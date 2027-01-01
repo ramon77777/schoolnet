@@ -47,7 +47,16 @@ corruption du registre, absence d'écriture et intégration côté page.
 Régression 1 215/1 215 tests locaux ; lint sans erreur (12 avertissements
 préexistants). Le workflow existant réutilise les fixtures PostgreSQL et
 les garde-fous SG-2/SG-3 pour vérifier le candidat SQL, sans secret ni DB
-hébergée. Les résultats CI seront consignés après exécution.
+hébergée. Qualification réussie : **4/4 jobs CI**, dont les dix contrôles
+SQL EXT-01 à EXT-10 et la requalification du circuit historique/Auth/Storage.
+[Run GitHub 53185730961](https://github.com/ramon77777/schoolnet/actions/runs/53185730961).
+Commit applicatif `f51bbae470fae3fd50a96adcdbe0069a3329af1d`,
+déploiement Vercel constaté READY (production, même SHA). Vérification
+production avant/après en lecture seule : empreintes des inscriptions,
+événements, affectations, année active, périmètre et ACL R2.5 identiques.
+Fonction de revue annuelle absente de production ; aucune migration appliquée.
+**EXT-A validé pour la préparation en lecture seule**, non pour une bascule.
+Pas de recette visuelle authentifiée du nouveau panneau dans ce cycle.
 
 ## Décisions nécessaires au sous-lot EXT-B
 
