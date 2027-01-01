@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/schoolnet-v9-lot5d-isolated.yml"
       - "scripts/lot5d/**"
+      - "src/features/enrollments/**"
+      - "src/features/admin/pages/AdminYearRollover.tsx"
       - "scripts/test-schoolnet-lot5d-*.mjs"
       - "server/lot5d/**"
       - "release-candidates/lot5d-year-recovery/production/**"
@@ -28,6 +30,7 @@ jobs:
         run: >-
           node --experimental-strip-types --test
           scripts/test-schoolnet-lot5d-year-recovery.mjs
+          scripts/test-schoolnet-lot5d-scoped-annual.mjs
           scripts/test-schoolnet-lot5d-recovery-transport.mjs
           server/lot5d/connection.test.mjs
           server/lot5d/handler.test.mjs
@@ -111,6 +114,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261118_schoolnet_lot5d_ab_consolidated_SANDBOX_ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_consolidated_postgresql17.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_v9_rollover_sg.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_scoped_annual_v9.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20270101_schoolnet_lot5d_scoped_annual_review_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_scoped_annual_v9.sql
 
   recovery-managed-release:
     name: V9 - candidat DDL, roles geres, Auth et Storage

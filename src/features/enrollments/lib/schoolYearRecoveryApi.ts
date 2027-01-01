@@ -8,7 +8,7 @@ export async function readRolloverRegister(): Promise<Register> {
     supabase.from("school_years")
       .select("id,name,starts_on,ends_on,is_current", { count: "exact" }),
     supabase.from("classes")
-      .select("id,name,level_id,school_year_id,school_year,school_id,learning_context", { count: "exact" })
+      .select("id,name,level_id,school_year_id,school_year,school_id,learning_context,max_students", { count: "exact" })
       .order("name"),
     supabase.from("levels").select("id,name,order_index", { count: "exact" }),
     supabase.rpc("get_admin_student_enrollments", {

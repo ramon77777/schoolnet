@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/auth/AuthProvider";
+import ScopedAnnualRolloverPanel from "@/features/enrollments/components/ScopedAnnualRolloverPanel";
 import YearRecoveryPanel from "@/features/enrollments/components/YearRecoveryPanel";
 import { localRecoverySubmit } from "@/features/enrollments/lib/schoolYearRecoveryLocal";
 import { readRolloverRegister } from "@/features/enrollments/lib/schoolYearRecoveryApi";
@@ -67,10 +68,13 @@ export default function AdminYearRollover() {
 
 function RegisterView({ refresh }: { refresh: () => void }) {
   const [view, setView] = useState<View | null>(null);
+  const [register, setRegister] = useState<Register | null>(null);
+  const [annualPreview, setAnnualPreview] = useState(false);
   useEffect(() => {
     let live = true;
     void readRolloverRegister().then(register => {
       if (!live) return;
+      setRegister(register);
       const review = reviewYears(register, new Date().toISOString().slice(0, 10));
       setView(review.kind === "forward" ? { kind: "forward", register } : review);
     }).catch(() => {
@@ -79,7 +83,15 @@ function RegisterView({ refresh }: { refresh: () => void }) {
     return () => { live = false; };
   }, []);
   if (!view) return <p role="status">Contrôle des années et des inscriptions…</p>;
-  if (view.kind !== "forward") return <YearRecoveryPanel review={view} refresh={refresh} submit={localRecoverySubmit()} />;
+  const mixedRegister = register?.classes.some(c => c.learning_context !== "legacy_unclassified" || c.school_id !== null);
+  if (register && (annualPreview || (view.kind === "forward" && mixedRegister))) {
+    return <ScopedAnnualRolloverPanel register={register} refresh={refresh} back={view.kind === "forward" && mixedRegister ? undefined : () => setAnnualPreview(false)} />;
+  }
+  if (view.kind !== "forward") return <>
+    {register && <div className="mx-auto max-w-6xl px-4 pt-4"><button type="button" onClick={() => setAnnualPreview(true)}
+      className="rounded-md border px-3 py-2 text-sm font-medium">Préparer l'année suivante · simulation</button></div>}
+    <YearRecoveryPanel review={view} refresh={refresh} submit={localRecoverySubmit()} />
+  </>;
   return <ForwardYearRollover catalog={view.register} refresh={refresh} />;
 }
 

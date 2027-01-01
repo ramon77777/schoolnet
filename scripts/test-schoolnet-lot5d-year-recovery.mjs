@@ -144,7 +144,7 @@ test("La reprise n’utilise que les lectures du registre et aucun stockage navi
 test("La page réinitialise le registre par session et sépare la reprise du passage normal",()=>{
   const s=source("admin/pages/AdminYearRollover.tsx");
   assert.match(s,/user\.role !== "admin" \|\| user\.isDemo/);assert.match(s,/key=\{user\.id .*revision\}/);
-  assert.match(s,/if \(view\.kind !== "forward"\) return <YearRecoveryPanel/);
+  assert.match(s,/if \(view\.kind !== "forward"\) return <>/);assert.match(s,/<YearRecoveryPanel review=\{view\}/);
   assert.ok(s.indexOf("return <ForwardYearRollover")<s.indexOf("await getRolloverRecords("));
   assert.doesNotMatch(s,/getAdminEnrollmentCatalog\(|getAdminEnrollments\(/);
 });

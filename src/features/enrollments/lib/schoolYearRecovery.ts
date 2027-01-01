@@ -5,7 +5,7 @@ export type Year = {
 export type Level = { id: number; name: string; order_index: number };
 export type Group = {
   id: string; name: string; level_id: number; school_id: string | null;
-  school_year: string; school_year_id: string | null; learning_context: string;
+  school_year: string; school_year_id: string | null; learning_context: string; max_students?: number | null;
 };
 export type Registration = {
   enrollment_id: string; student_id: string; school_year_id: string; class_id: string;
