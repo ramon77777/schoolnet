@@ -2,6 +2,8 @@
 
 Version éditoriale du 1er janvier 2027. Nom d’exploitation fourni par le propriétaire : **SCHOOLNET**. Adresse et coordonnées officielles à compléter. Ce dossier prépare une décision commerciale ; il ne déclenche aucune souscription ni ouverture générale.
 
+Complément SG-10 : `schoolnet-operating-policies.md` précise les propositions chiffrées de paiement, d’annulation, de remboursement et de conservation, désormais éditables dans **Site public → Modalités et conservation**. Elles restent à valider avant application.
+
 ## Catalogue préparé
 
 | Formule | Base de préparation | Bénéficiaires | Contenu à convenir | État préparé |

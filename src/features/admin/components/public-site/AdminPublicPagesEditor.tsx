@@ -48,7 +48,9 @@ function nullableText(value: string | null) {
   return cleanValue.length > 0 ? cleanValue : null;
 }
 
-export default function AdminPublicPagesEditor() {
+type Props = { slugs?: readonly string[]; heading?: string; description?: string };
+
+export default function AdminPublicPagesEditor({ slugs, heading, description }: Props = {}) {
   const [pages, setPages] = useState<PublicPage[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -66,9 +68,11 @@ export default function AdminPublicPagesEditor() {
     setSuccess(null);
 
     try {
-      const { data, error: loadError } = await supabase
+      let query = supabase
         .from("public_pages")
         .select("*");
+      if (slugs) query = query.in("slug", [...slugs]);
+      const { data, error: loadError } = await query;
 
       if (loadError) {
         throw loadError;
@@ -79,8 +83,9 @@ export default function AdminPublicPagesEditor() {
 
       const sortedPages = [...loadedPages].sort(
         (a, b) => {
-          const indexA = PAGE_ORDER.indexOf(a.slug);
-          const indexB = PAGE_ORDER.indexOf(b.slug);
+          const order = slugs ?? PAGE_ORDER;
+          const indexA = order.indexOf(a.slug);
+          const indexB = order.indexOf(b.slug);
 
           const safeA =
             indexA === -1
@@ -108,7 +113,7 @@ export default function AdminPublicPagesEditor() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [slugs]);
 
   useEffect(() => {
     void loadPages();
@@ -253,13 +258,11 @@ export default function AdminPublicPagesEditor() {
       <div className="flex flex-col gap-4 border-b border-gray-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <div className="text-lg font-semibold text-gray-900">
-            📄 Éditeur des pages publiques
+            {heading ?? "📄 Éditeur des pages publiques"}
           </div>
 
           <p className="mt-1 text-sm text-gray-500">
-            Modifiez les textes et la visibilité
-            des pages de la vitrine SchoolNet,
-            de l’aide et des informations d’utilisation.
+            {description ?? "Modifiez les textes et la visibilité des pages de la vitrine SchoolNet, de l’aide et des informations d’utilisation."}
           </p>
         </div>
 
@@ -451,6 +454,7 @@ export default function AdminPublicPagesEditor() {
                 <textarea
                   rows={3}
                   value={page.intro ?? ""}
+                  aria-label={`Introduction — ${pageLabel}`}
                   onChange={(event) =>
                     updatePage(
                       page.slug,
@@ -470,7 +474,8 @@ export default function AdminPublicPagesEditor() {
                 </label>
 
                 <textarea
-                  rows={5}
+                  rows={slugs ? 12 : 5}
+                  aria-label={`Contenu — ${pageLabel}`}
                   value={page.body ?? ""}
                   onChange={(event) =>
                     updatePage(

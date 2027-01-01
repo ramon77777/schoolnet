@@ -4,6 +4,8 @@
 
 Mise à jour SG-9 : le propriétaire a retenu **SCHOOLNET** comme nom d’exploitation. Cinq pages sont harmonisées et trois formules payantes sont enregistrées en brouillon. L’adresse reste à compléter. Voir `schoolnet-general-offers.md` pour les formules et les modalités proposées avant validation.
 
+Complément SG-10 : modalités de paiement, d’annulation et durées de conservation proposées dans `schoolnet-operating-policies.md`, modifiables via l’onglet **Modalités et conservation** de l’administration du site public. Aucune suppression ni opération financière n’est activée.
+
 ## 1. Informations publiques et contacts
 
 Dans **Site public → Pages**, relire l’aide, la confidentialité et les règles d’utilisation. Compléter l’identité juridique et l’adresse de l’exploitant, le responsable des traitements, la procédure pour les demandes relatives aux données, les durées de conservation par catégorie, les informations sur les prestataires et les transferts éventuels. Vérifier les formalités applicables auprès de l’autorité compétente. Consigner le nom du validateur, la date et les textes retenus.

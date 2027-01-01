@@ -5,7 +5,7 @@ import { isExampleContact } from "@/features/public/lib/contactDetails";
 import { informationPages } from "@/features/public/lib/informationPages";
 
 type Snapshot = { pages: number; officialContacts: boolean; offers: number; draftOffers: number };
-type Props = { onEdit: (tab: "pages" | "contact") => void };
+type Props = { onEdit: (tab: "pages" | "contact" | "policies") => void };
 
 export default function AdminPublicOpeningPanel({ onEdit }: Props) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -53,7 +53,8 @@ export default function AdminPublicOpeningPanel({ onEdit }: Props) {
         <p className="mt-2 text-sm text-slate-600">{snapshot.officialContacts ? "E-mail et téléphone renseignés. Vérifier leur fonctionnement avant lancement." : "À compléter : les coordonnées absentes ou d’exemple ne constituent pas une assistance opérationnelle."}</p>
         <button type="button" className="mt-3 font-semibold text-blue-700" onClick={() => onEdit("contact")}>Modifier les coordonnées →</button></div>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-semibold">Informations et confidentialité — validation à consigner</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-700">Compléter l’identité de l’exploitant, les contacts, les durées de conservation et les informations sur les prestataires et transferts. Faire relire les textes et vérifier les formalités applicables avant l’ouverture.</p></div>
+        <p className="mt-2 text-sm leading-6 text-slate-700">Relire les durées proposées, compléter l’adresse et les contacts, puis vérifier les informations sur les prestataires, les transferts et les formalités applicables avant l’ouverture.</p>
+        <button type="button" className="mt-3 font-semibold text-blue-700" onClick={() => onEdit("policies")}>Adapter les modalités et la conservation →</button></div>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-semibold">Offres et paiements — décision à consigner</h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">{snapshot.offers} offre(s) visible(s) et {snapshot.draftOffers} brouillon(s) à relire. Confirmer le contenu, les tarifs, le calendrier, les moyens de paiement et les conditions d’annulation avant toute souscription payante. Le suivi d’abonnement reste administratif.</p>
         <Link className="mt-3 inline-block font-semibold text-blue-700" to="/app/admin/subscriptions">Gérer les offres et abonnements →</Link></div>

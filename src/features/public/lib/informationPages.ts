@@ -6,6 +6,8 @@ export const informationPages = [
 
 export type InformationSlug = typeof informationPages[number]["slug"];
 
+export const operatingPolicyPages = ["conditions-utilisation", "confidentialite"] as const;
+
 /** Plain text sections: CMS text is rendered by React, never interpreted as HTML. */
 export function splitInformationSections(body: string | null) {
   const sections: Array<{ title: string | null; text: string }> = [];
