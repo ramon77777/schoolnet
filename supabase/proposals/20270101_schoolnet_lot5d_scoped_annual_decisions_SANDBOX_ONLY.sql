@@ -198,8 +198,8 @@ BEGIN
    IF old_version=0 OR d.source_year_id<>e.school_year_id OR d.source_class_id<>c.id OR d.student_id<>e.student_id
      OR d.school_id IS DISTINCT FROM c.school_id OR d.learning_context<>c.learning_context
      OR NOT schoolnet_private.annual_target_ok_v9(c.id,p_target,d.decision,d.target_class_id)
-     OR NOT CASE WHEN c.learning_context='school' THEN schoolnet_private.annual_school_admin_v9(d.proposed_by,c.school_id)
-             ELSE schoolnet_private.annual_central_v9(d.proposed_by) END
+     OR NOT (CASE WHEN c.learning_context='school' THEN schoolnet_private.annual_school_admin_v9(d.proposed_by,c.school_id)
+             ELSE schoolnet_private.annual_central_v9(d.proposed_by) END)
    THEN RAISE EXCEPTION 'Proposition à renouveler' USING ERRCODE='22023'; END IF;
    IF p_action='approve' AND d.state='proposed' THEN d.state:='approved'; d.approved_by:=a;
    ELSIF p_action='confirm' AND d.state='proposed' THEN d.state:='family_confirmed'; d.family_by:=a;
@@ -233,11 +233,11 @@ BEGIN
    (d.state IS DISTINCT FROM 'approved' OR d.source_year_id IS DISTINCT FROM p_source OR d.source_class_id IS DISTINCT FROM c.id
     OR d.student_id IS DISTINCT FROM e.student_id OR d.learning_context IS DISTINCT FROM c.learning_context OR d.school_id IS DISTINCT FROM c.school_id
     OR NOT schoolnet_private.annual_source_ok_v9(e.id,p_target)
-    OR NOT CASE WHEN c.learning_context='school'
+    OR NOT (CASE WHEN c.learning_context='school'
       THEN schoolnet_private.annual_school_admin_v9(d.proposed_by,c.school_id) AND schoolnet_private.annual_school_admin_v9(d.approved_by,c.school_id)
       WHEN c.learning_context='free_group'
       THEN schoolnet_private.annual_central_v9(d.proposed_by) AND schoolnet_private.annual_central_v9(d.approved_by) AND schoolnet_private.annual_family_v9(d.family_by,e.student_id)
-      ELSE schoolnet_private.annual_central_v9(d.proposed_by) AND schoolnet_private.annual_central_v9(d.approved_by) END))
+      ELSE schoolnet_private.annual_central_v9(d.proposed_by) AND schoolnet_private.annual_central_v9(d.approved_by) END)))
  OR EXISTS(SELECT 1 FROM schoolnet_private.annual_rollover_decisions_v9 d WHERE d.target_year_id=p_target AND NOT EXISTS(
     SELECT 1 FROM public.student_enrollments e WHERE e.id=d.source_enrollment_id AND e.school_year_id=p_source AND e.status::text='active'))
  THEN RAISE EXCEPTION 'Décisions ou habilitations à vérifier' USING ERRCODE='22023'; END IF;
