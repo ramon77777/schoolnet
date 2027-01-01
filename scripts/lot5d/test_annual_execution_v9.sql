@@ -37,6 +37,9 @@ BEGIN
  SELECT plan INTO p FROM extd_plan; h:=p->>'plan_digest';
  IF p->>'source_count'<>'5' OR p->>'re_enroll'<>'2' OR p->>'repeat'<>'2' OR p->>'leave'<>'1' OR h !~ '^[0-9a-f]{64}$'
  THEN RAISE EXCEPTION 'Plan incorrect %',p; END IF;
+ PERFORM set_config('TimeZone','America/New_York',true);
+ IF (schoolnet_private.annual_execution_plan_v9(sy,ty)->>'plan_digest') IS DISTINCT FROM h THEN RAISE EXCEPTION 'Empreinte dépendante du fuseau'; END IF;
+ PERFORM set_config('TimeZone','UTC',true);
  BEGIN PERFORM schoolnet_private.finalize_lot5d_scoped_annual_v9(sy,ty,'2026-2027',a,op,repeat('0',64)); RAISE EXCEPTION 'Empreinte incorrecte acceptée'; EXCEPTION WHEN serialization_failure THEN NULL; END;
  BEGIN PERFORM schoolnet_private.finalize_lot5d_scoped_annual_v9(sy,ty,'2027-2028',a,op,h); RAISE EXCEPTION 'Confirmation incorrecte acceptée'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN
@@ -93,6 +96,7 @@ BEGIN
  OR EXISTS(SELECT * FROM public.school_years EXCEPT ALL SELECT * FROM extd_years)
  OR EXISTS(SELECT 1 FROM public.school_year_rollover_runs) OR EXISTS(SELECT 1 FROM public.school_year_rollover_audit)
  OR EXISTS(SELECT 1 FROM public.schoolnet_school_assignment_events) OR EXISTS(SELECT 1 FROM public.schoolnet_school_audit)
+ OR EXISTS(SELECT 1 FROM schoolnet_private.s4e1_authority_events)
  OR EXISTS(SELECT 1 FROM schoolnet_private.annual_execution_receipts_v9) OR EXISTS(SELECT 1 FROM schoolnet_private.annual_sg_permits_v9)
  THEN RAISE EXCEPTION 'Écriture partielle après erreur'; END IF;
  RAISE NOTICE 'PASS EXT-D06 erreur injectée après écritures, annulation atomique complète';
@@ -148,6 +152,11 @@ BEGIN
   RAISE EXCEPTION 'Autre empreinte acceptée'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN DELETE FROM schoolnet_private.annual_execution_receipts_v9; RAISE EXCEPTION 'Journal effaçable'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RAISE NOTICE 'PASS EXT-D10 même clé même reçu, deuxième clé refusée, reçu immuable';
+ IF (SELECT count(*) FROM schoolnet_private.s4e1_authority_events)<>2
+ OR NOT EXISTS(SELECT 1 FROM schoolnet_private.s4e1_authority_events WHERE kind='year' AND object_id=sy)
+ OR NOT EXISTS(SELECT 1 FROM schoolnet_private.s4e1_authority_events WHERE kind='year' AND object_id=ty)
+ THEN RAISE EXCEPTION 'Invalider exactement les deux années du calendrier pédagogique'; END IF;
+ RAISE NOTICE 'PASS EXT-D16 déclencheur S4-E.1 réel : deux invalidations et aucun événement résiduel après erreur';
 END $$;
 ROLLBACK;
 DO $$ BEGIN
@@ -155,6 +164,7 @@ DO $$ BEGIN
  OR EXISTS(SELECT 1 FROM public.school_year_rollover_runs) OR EXISTS(SELECT 1 FROM schoolnet_private.annual_execution_receipts_v9)
  OR EXISTS(SELECT 1 FROM schoolnet_private.annual_rollover_decisions_v9) OR EXISTS(SELECT 1 FROM public.schoolnet_school_assignment_events)
  OR EXISTS(SELECT 1 FROM schoolnet_private.annual_sg_permits_v9)
+ OR EXISTS(SELECT 1 FROM schoolnet_private.s4e1_authority_events)
  THEN RAISE EXCEPTION 'Fixture non annulée'; END IF;
  RAISE NOTICE 'PASS EXT-D11 données transactionnelles fictives nettoyées';
 END $$;

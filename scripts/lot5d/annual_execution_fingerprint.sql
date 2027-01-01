@@ -21,6 +21,7 @@ SELECT encode(sha256(convert_to(jsonb_build_object(
  'sg_intents',(SELECT jsonb_agg(to_jsonb(x) ORDER BY transaction_id) FROM schoolnet_private.sg_admission_intents x),
  'sg_permits',(SELECT jsonb_agg(to_jsonb(x) ORDER BY transaction_id) FROM schoolnet_private.annual_sg_permits_v9 x),
  'year_permits',(SELECT jsonb_agg(to_jsonb(x) ORDER BY tx_id) FROM schoolnet_private.lot5d_year_switch_permits x),
+ 'pedagogical_epoch',(SELECT jsonb_agg(to_jsonb(x) ORDER BY event_id) FROM schoolnet_private.s4e1_authority_events x),
  'teachers',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM public.schoolnet_school_teacher_subject_assignments x),
  'auth',(SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM auth.users x)
 )::text,'UTF8')),'hex');

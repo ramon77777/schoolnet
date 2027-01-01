@@ -63,7 +63,7 @@ $patch$;
 -- snapshots), the source registry/catalog and the central actor. The hash is
 -- a stale-plan check, never an authorization token.
 CREATE FUNCTION schoolnet_private.annual_execution_plan_v9(p_source uuid,p_target uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog SET TimeZone='UTC' AS $$
 DECLARE summary jsonb; evidence jsonb; digest text;
 BEGIN
  IF current_database()<>'schoolnet_lot5d_ci' OR NOT schoolnet_private.annual_central_v9(auth.uid()) OR NOT public.is_admin()
@@ -73,7 +73,8 @@ BEGIN
   LEFT JOIN schoolnet_private.annual_rollover_decision_events_v9 v ON v.source_enrollment_id=d.source_enrollment_id AND v.target_year_id=d.target_year_id AND v.version=d.version
   JOIN public.classes c ON c.id=d.source_class_id JOIN public.profiles p ON p.id=d.student_id
   WHERE d.source_year_id=p_source AND d.target_year_id=p_target
-  AND (v.snapshot IS DISTINCT FROM to_jsonb(d) OR v.actor_id IS DISTINCT FROM d.approved_by
+  AND ((v.snapshot-'updated_at') IS DISTINCT FROM (to_jsonb(d)-'updated_at')
+    OR (v.snapshot->>'updated_at')::timestamptz IS DISTINCT FROM d.updated_at OR v.actor_id IS DISTINCT FROM d.approved_by
     OR v.action IS DISTINCT FROM CASE WHEN d.learning_context='free_group' THEN 'verify' ELSE 'approve' END
     OR d.version<>(SELECT count(*) FROM schoolnet_private.annual_rollover_decision_events_v9 a WHERE a.source_enrollment_id=d.source_enrollment_id AND a.target_year_id=d.target_year_id)
     OR (p.class_name IS NOT NULL AND p.class_name<>c.name)
