@@ -6,15 +6,18 @@ DO $$ BEGIN
   RAISE EXCEPTION 'Base de recette jetable requise';
  END IF;
 END $$;
-CREATE ROLE anon NOLOGIN;
-CREATE ROLE authenticated NOLOGIN;
-CREATE ROLE service_role NOLOGIN;
-CREATE SCHEMA auth;
+-- The Auth-enabled CI variant initializes these roles/schema before GoTrue.
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+END $$;
+CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA schoolnet_private;
 CREATE TYPE public.user_role AS ENUM ('admin','teacher','student','parent','school_admin');
 CREATE TYPE public.student_enrollment_status AS ENUM
   ('draft','active','withdrawn','completed','cancelled');
-CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $uid$
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $uid$
   SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid
 $uid$;
 
