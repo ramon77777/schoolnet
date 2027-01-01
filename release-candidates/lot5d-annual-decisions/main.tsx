@@ -17,7 +17,7 @@ async function invoke(token:string,name:string,args:Record<string,unknown>){
  if(!r.ok)throw Object.assign(Error(r.status===401?"Session expirée ou révoquée. Reconnectez-vous.":r.status===403?"Accès refusé.":r.status===409?"Décision modifiée : actualisez.":r.status===422?"Décision ou préparation à vérifier.":"Service de recette indisponible."),{status:r.status});
  return r.json() as Promise<unknown>;
 }
-function App(){
+export default function App(){
  const [session,setSession]=useState<Session|null>(null);
  const [email,setEmail]=useState("");const [password,setPassword]=useState("");
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);

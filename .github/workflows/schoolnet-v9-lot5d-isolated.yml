@@ -38,6 +38,10 @@ jobs:
           server/lot5d/connection.test.mjs
           server/lot5d/handler.test.mjs
           release-candidates/lot5d-year-recovery/production/connection.test.mjs
+      - name: Controle statique du candidat annuel
+        run: |
+          node_modules/.bin/eslint release-candidates/lot5d-annual-decisions/main.tsx release-candidates/lot5d-annual-decisions/vite.config.ts
+          node_modules/.bin/tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --jsx react-jsx --strict --skipLibCheck --allowSyntheticDefaultImports release-candidates/lot5d-annual-decisions/main.tsx release-candidates/lot5d-annual-decisions/vite.config.ts
   recovery-sql:
     runs-on: ubuntu-latest
     timeout-minutes: 10
