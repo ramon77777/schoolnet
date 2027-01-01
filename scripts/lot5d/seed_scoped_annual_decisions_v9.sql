@@ -20,7 +20,7 @@ BEGIN
  (parent_a,'parent','Parent fictif A',NULL,ARRAY[fr]),(parent_b,'parent','Parent fictif B',NULL,ARRAY[fr2]),(parent_fake,'parent','Parent sans preuve',NULL,ARRAY[fr]),
  (stu,'student','Élève fictif A','6e A','{}'),(stu_b,'student','Élève fictif B','6e B','{}'),
  (fr,'student','Élève fictif SG A','6e libre','{}'),(fr2,'student','Élève fictif SG B','6e libre','{}');
- INSERT INTO auth.users SELECT id,now(),now(),NULL FROM public.profiles;
+ INSERT INTO auth.users(id,email_confirmed_at,last_sign_in_at,banned_until) SELECT id,now(),now(),NULL FROM public.profiles;
  INSERT INTO public.schoolnet_schools VALUES(sa,'active'),(sb,'active');
  INSERT INTO public.schoolnet_school_memberships VALUES(sa,sa_agent,'school_admin','active',NULL),(sb,sb_agent,'school_admin','active',NULL),
  (sa,stu,'student','active',NULL),(sb,stu_b,'student','active',NULL);

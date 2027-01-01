@@ -355,6 +355,21 @@ jobs:
           export SCHOOLNET_CHROME_PATH="$(command -v google-chrome || command -v chromium)"
           test -n "$SCHOOLNET_CHROME_PATH"
           node scripts/lot5d/annual_browser_v9.mjs
-      - name: Arret du service Auth jetable
+      - name: Recette finale du catalogue et du volume fictif
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261118_schoolnet_lot5d_ab_consolidated_SANDBOX_ONLY.sql
+          bash scripts/lot5d/install_annual_execution_fixture.sh
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_annual_preprod_catalog_v9.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20270101_schoolnet_lot5d_scoped_annual_execution_SANDBOX_ONLY.sql
+          node scripts/lot5d/annual_preprod_v9.mjs
+      - name: Arret du service Auth et destruction de la base jetable
         if: always()
-        run: docker rm -f schoolnet-annual-auth || true
+        env:
+          PG_SERVICE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker rm -f schoolnet-annual-auth || true
+          docker exec "$PG_SERVICE_CONTAINER" dropdb -U postgres --if-exists --force schoolnet_lot5d_ci
+          test "$(docker exec "$PG_SERVICE_CONTAINER" psql -U postgres -d postgres -X -qAt -c "SELECT count(*) FROM pg_database WHERE datname='schoolnet_lot5d_ci'")" = 0
+          echo "PASS PREPROD 09 base fictive détruite"

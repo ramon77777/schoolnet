@@ -55,6 +55,7 @@ CREATE FUNCTION schoolnet_private.annual_actor_active_v9(p_actor uuid,p_role tex
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
  SELECT EXISTS(SELECT 1 FROM public.profiles p JOIN auth.users u ON u.id=p.id
   WHERE p.id=p_actor AND p.role::text=p_role AND u.last_sign_in_at IS NOT NULL
+    AND u.deleted_at IS NULL AND NOT u.is_anonymous
     AND coalesce(u.banned_until,'-infinity'::timestamptz)<=now())
 $$;
 CREATE FUNCTION schoolnet_private.annual_school_admin_v9(p_actor uuid,p_school uuid) RETURNS boolean
