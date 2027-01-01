@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {createHmac,randomUUID} from "node:crypto";
 import {execFileSync} from "node:child_process";
 import pg from "pg";
-import {createHandler} from "./handler.mjs";
+import {createHandler} from "../../../server/lot5d/handler.mjs";
 const origin="http://127.0.0.1:5173", auth="http://127.0.0.1:9999", rest="http://127.0.0.1:54321";
 
 const sql=q=>execFileSync("psql",["-X","-qAt","-v","ON_ERROR_STOP=1","-c",q],{encoding:"utf8",timeout:15000}).trim();
