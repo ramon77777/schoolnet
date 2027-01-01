@@ -17,6 +17,8 @@ bash scripts/lot5d/install_v9_sg_guards_fixture.sh
 psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_scoped_annual_v9.sql
 psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_scoped_annual_decisions_v9.sql
 bash scripts/lot5d/install_annual_execution_fixture.sh
+# Match the production school name used by the read-only class planner.
+psql -X -v ON_ERROR_STOP=1 -c 'ALTER TABLE public.schoolnet_schools ADD COLUMN name text NOT NULL'
 # Simulate broader platform defaults and existing public/private R2.5 ACL.
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 CREATE ROLE annual_extra_probe_ci NOLOGIN;
@@ -52,5 +54,13 @@ psql -X -qAt -f scripts/lot5d/dormant_annual_fingerprint_v9.sql > "$work/final"
 cmp "$work/before" "$work/final"
 echo "PASS DORMANT 07 duplicate install refused, existing footprint preserved"
 psql -X -qAt -v ON_ERROR_STOP=1 -f "$d/sql/00-catalog-and-class-plan-READONLY.sql" > "$work/class-plan"
-grep -q '"target_year": "2026-2027"' "$work/class-plan"
+python3 - "$work/class-plan" <<'PYPLAN'
+import json,sys
+p=json.load(open(sys.argv[1]))
+assert p["source_year"]=="2025-2026" and p["target_year"]=="2026-2027"
+assert p["historic_active"]==0 and p["candidate_installed"] is True
+assert len(p["targets"])==2 and all(t["active_dossiers"]==1 for t in p["targets"])
+assert {t["decision"]:t["target_level"] for t in p["targets"]}=={"repeat":"6e","re_enroll":"5e"}
+assert {t["decision"]:t["existing_target_classes"] for t in p["targets"]}=={"repeat":["6e B"],"re_enroll":["5e A"]}
+PYPLAN
 echo "PASS DORMANT 08 actual read-only class planner"
