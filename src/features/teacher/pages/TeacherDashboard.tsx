@@ -1,3 +1,4 @@
+import { readCourseMemberships } from "@/lib/courseMemberships";
 import {
   useCallback,
   useEffect,
@@ -252,10 +253,7 @@ export default function TeacherDashboard() {
         progressResult,
         assessmentsResult,
       ] = await Promise.all([
-        supabase
-          .from("course_enrollments")
-          .select("course_id, student_id")
-          .in("course_id", courseIds),
+        readCourseMemberships({courses:courseIds}),
 
         supabase
           .from("student_progress")

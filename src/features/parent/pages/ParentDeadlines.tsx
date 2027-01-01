@@ -1,3 +1,4 @@
+import { readCourseMemberships } from "@/lib/courseMemberships";
 import {
   useCallback,
   useEffect,
@@ -359,13 +360,7 @@ export default function ParentDeadlines() {
         const {
           data: enrollmentData,
           error: enrollmentError,
-        } = await supabase
-          .from("course_enrollments")
-          .select("course_id")
-          .eq(
-            "student_id",
-            selectedChildId,
-          );
+        } = await readCourseMemberships({students:[selectedChildId]});
 
         if (enrollmentError) {
           throw enrollmentError;

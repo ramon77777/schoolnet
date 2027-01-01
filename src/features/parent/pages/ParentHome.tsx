@@ -1,3 +1,4 @@
+import { readCourseMemberships } from "@/lib/courseMemberships";
 import {
   useCallback,
   useEffect,
@@ -525,13 +526,7 @@ function FamilyDashboard() {
         const {
           data: enrollmentRows,
           error: enrollmentError,
-        } = await supabase
-          .from("course_enrollments")
-          .select("course_id")
-          .eq(
-            "student_id",
-            selectedChildId,
-          );
+        } = await readCourseMemberships({students:[selectedChildId]});
 
         if (enrollmentError) {
           throw enrollmentError;

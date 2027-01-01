@@ -1,3 +1,4 @@
+import { readCourseMemberships } from "@/lib/courseMemberships";
 import {
   useCallback,
   useEffect,
@@ -560,17 +561,7 @@ function LegacyParentResults() {
         const {
           data: enrollmentData,
           error: enrollmentError,
-        } = await supabase
-          .from(
-            "course_enrollments",
-          )
-          .select(
-            "course_id, student_id",
-          )
-          .in(
-            "student_id",
-            childIds,
-          );
+        } = await readCourseMemberships({students:childIds});
 
         if (enrollmentError) {
           throw enrollmentError;
