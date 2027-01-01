@@ -55,16 +55,11 @@ export default function StudentCourseDetail() {
       setLoading(true);
       setError(null);
 
-      const enrollment = await supabase
-        .from("course_enrollments")
-        .select("course_id")
-        .eq("course_id", courseId)
-        .eq("student_id", user.id)
-        .maybeSingle();
-
-      if (enrollment.error) throw enrollment.error;
-      if (!enrollment.data) {
-        setError("Vous n’êtes pas inscrit à ce cours.");
+      const { data: allowed, error: accessError } = await supabase.rpc("can_access_course", { course_uuid: courseId });
+      if (accessError) throw accessError;
+      if (!allowed) {
+        setCourse(null); setSections([]); setResources([]);
+        setError("Ce cours n’est pas accessible avec votre inscription actuelle.");
         return;
       }
 

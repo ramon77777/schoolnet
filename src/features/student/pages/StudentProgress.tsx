@@ -1,3 +1,4 @@
+import { readStudentCourseCatalog } from "@/features/student/lib/studentCourseCatalog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -148,10 +149,7 @@ export default function StudentProgress() {
         // -----------------------------------------------------
         // 1. Cours auxquels l'élève est réellement inscrit
         // -----------------------------------------------------
-        const { data: enrollmentData, error: enrollmentError } = await supabase
-          .from("course_enrollments")
-          .select("course_id")
-          .eq("student_id", user.id);
+        const { data: enrollmentData, error: enrollmentError } = await readStudentCourseCatalog();
 
         if (enrollmentError) throw enrollmentError;
 

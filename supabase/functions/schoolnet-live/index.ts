@@ -359,6 +359,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const profile = profileResult.data;
     const session = sessionResult.data as SessionRow | null;
     if (!profile || !session) throw new ApiError(404, 'Seance introuvable.');
+    // Free classes reuse the course authorization, including revoked assignments.
+    const { data: group, error: groupError } = await admin.from('classes')
+      .select('learning_context').eq('id', session.class_id).maybeSingle();
+    if (groupError || !group) throw new ApiError(503, 'Verification de la classe indisponible.');
+    if (group.learning_context === 'free_group') {
+      const caller = createClient(supabaseUrl, publicKey, {
+        ...clientOptions, global: { headers: { Authorization: `Bearer ${match[1]}` } },
+      });
+      const { data: allowed, error: accessError } = await caller.rpc('can_access_course', { course_uuid: session.course_id });
+      if (accessError) throw new ApiError(503, 'Verification du cours indisponible.');
+      if (allowed !== true) throw new ApiError(403, 'Votre affectation ou inscription ne donne plus acces a ce cours.');
+    }
     if (session.status !== 'scheduled' && session.status !== 'live') {
       throw new ApiError(409, 'Cette seance ne peut plus etre rejointe.');
     }

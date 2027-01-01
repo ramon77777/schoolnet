@@ -94,7 +94,7 @@ test("S4B2-UX 14 - l'acces officiel conserve la RPC et l'isolation serveur",()=>
 });
 test("S4B2-UX 15 - cours libres et progression V1 preserves",()=>{
   const page=source("src/features/student/pages/StudentCourses.tsx");
-  for(const name of ["course_enrollments","student_progress","onOpen","CourseCard","progress_percent"]){
+  for(const name of ["readStudentCourseCatalog","student_progress","onOpen","CourseCard","progress_percent"]){
     assert.match(page,new RegExp(name));
   }
   assert.match(page,/navigate\(\x60\/app\/student\/courses\/\$\{course.id\}\x60\)/);

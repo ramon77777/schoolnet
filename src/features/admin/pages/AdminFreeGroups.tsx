@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import AdminFreePedagogy from "./AdminFreePedagogy";
 import { supabase } from "@/lib/supabaseClient";
 import {getAdminEnrollments,type AdminEnrollment} from "@/features/enrollments/lib/adminEnrollmentsApi";
 
@@ -102,6 +103,7 @@ export default function AdminFreeGroups() {
         {groups.map(g=><tr key={g.id} className="border-b border-slate-100"><td className="p-3 font-semibold"><button type="button" disabled={rosterLoading} onClick={()=>void showRoster(g)} className="text-blue-700 underline">{g.name}</button></td><td className="p-3">{g.school_year}</td><td className="p-3"><p>{g.occupied} / {g.max_students}</p><progress className="mt-1 w-24 accent-blue-600" max={g.max_students} value={g.occupied}/></td><td className="p-3">{g.max_students-g.occupied}</td><td className="p-3">{editing===g.id?<div className="flex gap-2"><input aria-label="Nouvelle capacité" className="sn-input w-20" type="number" min={Math.max(1,g.occupied)} max={100} value={editCapacity} onChange={e=>setEditCapacity(e.target.value)}/><button type="button" className="sn-btn-primary" disabled={busy} onClick={()=>void changeCapacity(g)}>Enregistrer</button><button type="button" className="sn-btn-ghost" onClick={()=>setEditing(null)}>Annuler</button></div>:<button type="button" className="sn-btn-ghost" disabled={busy||g.school_year_id!==current?.id} onClick={()=>{setEditing(g.id);setEditCapacity(String(g.max_students));}}>Modifier</button>}</td></tr>)}
         </tbody></table></div>}
       </section>
+      <AdminFreePedagogy groups={groups} currentYearId={current?.id} />
       {rosterLoading && <p role="status" className="text-sm text-slate-600">Chargement des inscriptions de la classe…</p>}
       {roster && <section className="sn-card p-5 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Inscrits · {roster.group.name} · {roster.group.school_year}</h2><button type="button" className="sn-btn-ghost" onClick={()=>setRoster(null)}>Fermer</button></div>
         {roster.rows.length ? <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr><th className="p-2">Apprenant</th><th className="p-2">N° d’inscription</th><th className="p-2">Statut</th></tr></thead><tbody>{roster.rows.map(r=><tr key={r.enrollment_id} className="border-t"><td className="p-2">{r.student_name}</td><td className="p-2">{r.enrollment_number}</td><td className="p-2">{({active:"Actif",draft:"Brouillon",completed:"Terminé",withdrawn:"Retiré",cancelled:"Annulé"})[r.status]}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-600">Aucun inscrit.</p>}

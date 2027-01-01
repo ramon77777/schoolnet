@@ -169,7 +169,7 @@ export async function getTeacherAttendanceClasses(
   const rows = (data ?? []) as TeacherClassRow[];
 
   const legacy = rows
-    .map((row) => {
+    .map((row): TeacherAttendanceClass | null => {
       const classRow = normalizeRelation(row.classes);
 
       if (!classRow || classRow.learning_context === "school") {
@@ -182,6 +182,7 @@ export async function getTeacherAttendanceClasses(
         schoolYear: classRow.school_year,
         levelId: classRow.level_id,
         assignmentRole: row.assignment_role,
+        learningContext: classRow.learning_context === "free_group" ? "free_group" as const : undefined,
       } satisfies TeacherAttendanceClass;
     })
     .filter(

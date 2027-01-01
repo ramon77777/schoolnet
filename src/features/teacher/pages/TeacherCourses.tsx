@@ -28,6 +28,7 @@ type ClassRow = {
   id: string;
   name: string;
   school_year: string | null;
+  learning_context: string;
 };
 
 type LevelRow = {
@@ -164,7 +165,7 @@ export default function TeacherCourses() {
           )
           .eq("teacher_id", user.id),
 
-        supabase.from("classes").select("id, name, school_year").order("name", { ascending: true }),
+        supabase.from("classes").select("id, name, school_year, learning_context").order("name", { ascending: true }),
 
         supabase.from("levels").select("id, name").order("id", { ascending: true }),
       ]);
@@ -381,9 +382,10 @@ export default function TeacherCourses() {
               >
                 <option value="">Aucune classe</option>
                 {classes.map((row) => (
-                  <option key={row.id} value={row.id}>
+                  <option key={row.id} value={row.id} disabled={row.learning_context === "free_group"}>
                     {row.name}
                     {row.school_year ? ` (${row.school_year})` : ""}
+                    {row.learning_context === "free_group" ? " · affectation par l’administration" : ""}
                   </option>
                 ))}
               </select>

@@ -263,18 +263,7 @@ export default function TeacherCourseDetail() {
           .eq("course_id", courseId)
           .order("created_at", { ascending: false }),
 
-        supabase
-          .from("course_enrollments")
-          .select(
-            `
-            student_id,
-            profiles (
-              id,
-              full_name
-            )
-          `
-          )
-          .eq("course_id", courseId),
+        supabase.rpc("schoolnet_teacher_course_roster", { p_course: courseId }),
 
         supabase
           .from("student_progress")

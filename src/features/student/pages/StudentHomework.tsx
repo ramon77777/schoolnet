@@ -1,3 +1,4 @@
+import { readStudentCourseCatalog } from "@/features/student/lib/studentCourseCatalog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
@@ -119,10 +120,7 @@ export default function StudentHomework() {
       setLoading(true);
       setError(null);
 
-      const { data: enrollmentsData, error: enrollmentsError } = await supabase
-        .from("course_enrollments")
-        .select("course_id")
-        .eq("student_id", user.id);
+      const { data: enrollmentsData, error: enrollmentsError } = await readStudentCourseCatalog();
 
       if (enrollmentsError) throw enrollmentsError;
 

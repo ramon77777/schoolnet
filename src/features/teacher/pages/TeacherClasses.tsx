@@ -65,7 +65,7 @@ function ClassWorkspace({ teacherId }: { teacherId: string }) {
             onClick={() => setSelectedId(item.id)}>
             <span className="block font-semibold">{item.name}</span>
             <span className="block text-sm">{[item.schoolName, item.schoolYear].filter(Boolean).join(" · ") || "Année non renseignée"}</span>
-            <span className="mt-1 block text-xs">{item.learningContext === "school" ? "Classe officielle" : "Classe complémentaire"}</span>
+            <span className="mt-1 block text-xs">{item.learningContext === "school" ? "Classe officielle" : item.learningContext === "free_group" ? "SCHOOLNET Général · Classe libre" : "Classe complémentaire"}</span>
           </button>)}
         </section>
         {selected && <ClassDetails key={selected.id + "|" + revision} teacherId={teacherId} item={selected} />}

@@ -25,7 +25,7 @@ export type TeacherAttendanceClass = {
     schoolYear: string | null;
     levelId: number;
     assignmentRole: TeacherAssignmentRole;
-    learningContext?: "school";
+    learningContext?: "school" | "free_group";
     schoolName?: string;
 };
 

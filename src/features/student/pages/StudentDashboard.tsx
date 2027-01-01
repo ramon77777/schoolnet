@@ -1,3 +1,4 @@
+import { readStudentCourseCatalog } from "@/features/student/lib/studentCourseCatalog";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -273,10 +274,7 @@ export default function StudentDashboard() {
           enrollmentsResult,
           progressResult,
         ] = await Promise.all([
-          supabase
-            .from("course_enrollments")
-            .select("course_id")
-            .eq("student_id", user.id),
+          readStudentCourseCatalog(),
 
           supabase
             .from("student_progress")

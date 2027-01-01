@@ -29,6 +29,7 @@ async function scenario(options = {}) {
       v1Tables.push(table);
       const rows = {
         profiles: { id: userId, role: "teacher", full_name: "Test" },
+        classes: { learning_context: options.free ? "free_group" : "legacy_unclassified" },
         live_sessions: { id, course_id: id, class_id: id, teacher_id: userId, status: "live", starts_at: start, ends_at: end },
         class_teachers: { class_id: id }, course_teachers: { course_id: id },
         courses: { id, class_id: id, created_by: userId, status: "active" },
@@ -43,6 +44,12 @@ async function scenario(options = {}) {
       auth: { async getUser(jwt) { assert.equal(jwt, "caller-token"); return { data: { user: { id: userId } }, error: null }; } },
       async rpc(name, args) {
         assert.equal(config.global.headers.Authorization, "Bearer caller-token");
+        if (name === "can_access_course") {
+          assert.equal(options.free, true);
+          assert.equal(args.course_uuid, id);
+          rpcCalls.push(args);
+          return { data: !options.freeDenied, error: options.freeError ? {message:"unavailable"} : null };
+        }
         assert.equal(name, "schoolnet_school_live_admit");
         rpcCalls.push(args);
         assert.equal(args.p_id, id);
@@ -118,6 +125,17 @@ assert.equal(legacy.data.room_url, "https://schoolnet-live.daily.co/" + legacyRo
 assert.equal(legacy.rpcCalls.length, 0);
 assert.equal(legacy.requests.at(-1).body.properties.eject_at_token_exp, true);
 console.log("PASS: historical request unchanged");
+const free = await scenario({ legacy: true, free: true });
+assert.equal(free.status, 200);
+assert.equal(free.rpcCalls.length, 1);
+console.log("PASS: free course authorization checked with caller JWT");
+for (const options of [{freeDenied:true},{freeError:true}]) {
+  const denied = await scenario({legacy:true,free:true,...options});
+  assert.equal(denied.status, options.freeError ? 503 : 403);
+  assert.equal(denied.requests.length,0);
+  assert.equal(denied.data.meeting_token,undefined);
+  console.log("PASS: free course rejection before provider access",JSON.stringify(options));
+}
 
 // Exercise actual browser API client code with a mocked Supabase transport.
 const browserSource = readFileSync("src/features/live/lib/liveApi.ts","utf8");

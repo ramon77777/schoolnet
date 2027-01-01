@@ -1,3 +1,4 @@
+import { readStudentCourseCatalog } from "@/features/student/lib/studentCourseCatalog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -117,22 +118,7 @@ export default function StudentCourses() {
       setError(null);
 
       const [enrollmentsResult, progressResult] = await Promise.all([
-        supabase
-          .from("course_enrollments")
-          .select(
-            `
-            course_id,
-            courses (
-              id,
-              title,
-              description,
-              status,
-              created_at,
-              updated_at
-            )
-          `
-          )
-          .eq("student_id", user.id),
+        readStudentCourseCatalog(),
 
         supabase
           .from("student_progress")
