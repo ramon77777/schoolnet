@@ -373,3 +373,45 @@ jobs:
           docker exec "$PG_SERVICE_CONTAINER" dropdb -U postgres --if-exists --force schoolnet_lot5d_ci
           test "$(docker exec "$PG_SERVICE_CONTAINER" psql -U postgres -d postgres -X -qAt -c "SELECT count(*) FROM pg_database WHERE datname='schoolnet_lot5d_ci'")" = 0
           echo "PASS PREPROD 09 base fictive détruite"
+
+  annual-dormant-package:
+    name: V9 - paquet annuel dormant (sans activation)
+    if: github.ref == 'refs/heads/feature/schoolnet-v9-lot5d-ext-b-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_ci"
+          --health-interval 5s
+          --health-timeout 6s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: schoolnet_lot5d_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualifier le DDL dormant et les ACL
+        run: |
+          set -euo pipefail
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          bash scripts/lot5d/dormant_annual_recipe_v9.sh
+      - name: Destruction de la base de recette
+        if: always()
+        env:
+          PG_SERVICE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_SERVICE_CONTAINER" dropdb -U postgres --if-exists --force schoolnet_lot5d_ci
+          test "$(docker exec "$PG_SERVICE_CONTAINER" psql -U postgres -d postgres -X -qAt -c "SELECT count(*) FROM pg_database WHERE datname='schoolnet_lot5d_ci'")" = 0
+          echo "PASS DORMANT 09 base fictive détruite"
