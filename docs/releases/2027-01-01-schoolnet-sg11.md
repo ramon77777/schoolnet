@@ -1,5 +1,7 @@
 # SCHOOLNET Général — SG-11 : classe pilote réelle préparée
 
+**Clôture technique confirmée le 1er janvier 2027.** Le propriétaire a précisé que le projet est encore en développement : aucune présence d’élèves réels ni séance réelle n’est requise pour clôturer ce module. Nouvelle recette isolée réussie : 71 contrôles SQL intégrés puis ROLLBACK, 90 tests Node/TypeScript et 23 scénarios vidéo simulés. Le nettoyage du bac à sable est confirmé ; aucune écriture sur l’environnement principal pendant cette clôture. Les étapes avec de véritables participants mentionnées ci-dessous concernent le futur lancement, après finalisation des modules.
+
 ## Résultat
 
 Création en production d’une classe libre **6e A**, année **2026-2027**, capacité **3**, effectif **0**. Affectation existante réutilisée pour **Yapi Bernard**, matière centrale **Français**, cours **Français — Compréhension de l’écrit — Pilote 6e**. Le choix du niveau et de l’enseignant a été confirmé par le propriétaire ; le Français est la proposition de départ retenue.

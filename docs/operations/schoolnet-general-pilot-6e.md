@@ -1,6 +1,8 @@
-# SCHOOLNET Général — préparation de la classe pilote réelle
+# SCHOOLNET Général — classe pilote et clôture technique
 
-État au 1er janvier 2027 : classe et cours préparés en production. Le propriétaire a choisi la **6e**, une capacité initiale de **trois nouveaux apprenants** et **Yapi Bernard**. Le Français proposé est retenu pour cette préparation. Aucune première séance réelle n’a encore eu lieu.
+État au 1er janvier 2027 : **module SG-11 clôturé techniquement** après la recette isolée décrite ci-dessous. La classe et le cours sont préparés sur l’environnement technique existant. Le propriétaire a choisi la **6e**, une capacité initiale de **trois places** et **Yapi Bernard** ; le Français proposé est retenu.
+
+Le propriétaire a précisé que SCHOOLNET est encore en développement : les modules sont terminés, testés avec des données fictives isolées, puis clôturés avant de passer au suivant. La présence de véritables élèves, une confirmation de disponibilité de l’enseignant ou une séance avec des familles ne conditionnent pas cette clôture. Les demandes de participants et de créneau formulées pendant la préparation sont retirées. L’ouverture aux utilisateurs interviendra après la finalisation des modules.
 
 ## Configuration effective
 
@@ -41,7 +43,9 @@ La [fiche de lecture](https://schoolnet-snowy.vercel.app/pilote/francais-6e-comp
 
 Les durées sont des propositions, sans réservation de calendrier. Un horaire réel sera fixé avec l’enseignant et les familles. Le sujet permet d’évaluer les usages de la plateforme ; il ne constitue pas une évaluation scolaire officielle.
 
-## Parcours restant à réaliser avec les participants
+## Parcours d’exploitation différés au lancement
+
+Cette liste prépare l’utilisation future. Elle ne constitue pas un reliquat bloquant du développement SG-11 et ne nécessite aucune action des familles pendant la phase actuelle.
 
 | Parcours | Préparation / résultat attendu | Statut |
 | --- | --- | --- |
@@ -60,7 +64,11 @@ Ne pas utiliser ni finaliser une ancienne demande pour compléter artificielleme
 
 Le récit et les questions sont dans `content/schoolnet-pilot-6e-sg11.json`. Réponses attendues : avant les cours mercredi ; la carte portant le nom de Moussa ; le livre à rendre le jour même ; « il » désigne Moussa ; vérifier ses affaires avant de partir. Les questions peuvent être adaptées dans l’éditeur existant. Conserver le statut **Brouillon** jusqu’à la validation de l’enseignant et au choix du moment de passation.
 
-## Vérifications de préparation
+## Vérifications et clôture technique
+
+Après clarification du mode de travail, la recette intégrée SG-2/3 → SG-7 a été rejouée dans **schoolnet-auth-sandbox** : **71 contrôles SQL réussis** (34 admissions et 37 contrôles de la chaîne pédagogique/familiale), puis annulation complète. Elle couvre les comptes fictifs avec et sans e-mail, la capacité des classes, les ressources visibles/masquées, les brouillons, les remises, la correction, la publication des résultats, les droits familiaux, les révocations, l’emploi du temps et la programmation vidéo sans appel au fournisseur.
+
+**90 tests Node/TypeScript** et **23 scénarios vidéo simulés** sont également réussis. Le contrôle après annulation retrouve les 21 profils initiaux du bac à sable, aucun compte de recette SG-2/3 ou SG-7 et aucune table temporaire persistante du registre ou des tarifs. Aucune écriture n’a été exécutée sur l’environnement principal pendant cette clôture. Les tests ne prétendent pas démontrer une séance humaine réelle, la livraison d’un e-mail ou une qualification de charge exhaustive ; ces limites ne sont pas des prétextes pour attendre de vrais élèves avant de poursuivre les modules.
 
 La même préparation a d’abord été exécutée puis intégralement annulée dans une transaction, sans envoi externe. Les **38 contrôles** ont réussi avant l’installation, puis lors de l’installation atomique. Ils couvrent les prérequis, les outils d’affectation existants, le contenu préparé, les droits SQL de l’enseignant choisi et l’absence d’accès pour un autre enseignant.
 
@@ -70,4 +78,4 @@ Six contrôles de visibilité ont été exécutés puis annulés : publication e
 
 Le script `supabase/seeds/sg11_pilot_preparation.sql` est conservé avec une annulation finale par défaut et refuse de créer une seconde classe pilote. **Ne pas le rejouer après installation.** Utiliser `supabase/verification/sg11_pilot_readonly.sql` pour l’état courant.
 
-L’ouverture générale reste soumise aux autres éléments de `schoolnet-general-opening.md`, notamment les contacts opérationnels et la récupération vérifiée. La validation métier des modalités SG-10 est enregistrée ; elle ne déclenche ni prélèvement, ni remboursement, ni suppression de données.
+Les autres éléments de `schoolnet-general-opening.md`, notamment les contacts opérationnels et la récupération vérifiée, restent des préparatifs du futur lancement. Ils ne remettent pas en attente la clôture technique SG-11. La validation métier des modalités SG-10 est enregistrée ; elle ne déclenche ni prélèvement, ni remboursement, ni suppression de données.

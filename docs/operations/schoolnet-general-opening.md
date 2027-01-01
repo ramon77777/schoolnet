@@ -1,12 +1,14 @@
 # SCHOOLNET Général — préparation de la décision d’ouverture
 
-État au 1er janvier 2027 : préparation technique publiée ; ouverture générale et lancement payant à décider après les validations ci-dessous. Ce document est un support d’exploitation, sans modification des dossiers existants.
+État au 1er janvier 2027 : **SCHOOLNET est en phase de développement**. Chaque module se clôture après son développement et ses tests sur des données fictives isolées, puis le travail passe au module suivant. Le propriétaire a confirmé que de véritables élèves ou établissements ne sont pas nécessaires à ces clôtures.
+
+Ce document prépare l’exploitation future, après finalisation des modules. Les informations et essais opérationnels ci-dessous ne sont pas une demande immédiate de recrutement ni des conditions de poursuite du développement. L’ouverture générale et le lancement payant restent à décider à cette étape future. Les dossiers existants sont préservés.
 
 Mise à jour SG-9 : le propriétaire a retenu **SCHOOLNET** comme nom d’exploitation. Cinq pages sont harmonisées et trois formules payantes sont enregistrées en brouillon. L’adresse reste à compléter. Voir `schoolnet-general-offers.md` pour les formules et les modalités proposées avant validation.
 
 Complément SG-10 : modalités de paiement, d’annulation et durées de conservation proposées dans `schoolnet-operating-policies.md`, modifiables via l’onglet **Modalités et conservation** de l’administration du site public. Aucune suppression ni opération financière n’est activée.
 
-Complément SG-11 : le propriétaire a validé les propositions SG-10 et choisi la 6e avec Yapi Bernard pour le pilote. La classe libre **6e A**, limitée à trois places et encore vide, et son cours de Français sont préparés en production. Support masqué et quiz en brouillon ; aucun apprenant inscrit ni séance créée. Voir `schoolnet-general-pilot-6e.md` pour la configuration et la fiche de recette réelle restant à réaliser.
+Complément SG-11 : le propriétaire a validé les propositions SG-10 et choisi la 6e avec Yapi Bernard pour le pilote. La classe libre **6e A**, limitée à trois places et encore vide, et son cours de Français sont préparés sur l’environnement technique existant. Support masqué et quiz en brouillon ; aucun apprenant inscrit ni séance créée. **SG-11 est clôturé techniquement** ; voir `schoolnet-general-pilot-6e.md` pour les preuves de tests et la fiche d’exploitation différée.
 
 ## 1. Informations publiques et contacts
 
@@ -28,7 +30,9 @@ Restaurer dans une cible **isolée**, en évitant les envois, tâches planifiée
 
 À ce stade, aucune restauration indépendante récente n’a été exécutée : les archives privées et la connexion PostgreSQL requises ne sont pas disponibles dans l’atelier. Les simulations de sauvegarde existantes et les recettes transactionnelles ne prouvent pas la récupération de la production.
 
-## 4. Première classe réelle
+## 4. Première classe après finalisation des modules
+
+À organiser lors du lancement aux utilisateurs. En développement, la recette du module utilise les comptes fictifs du bac à sable ; elle est clôturée après réussite des tests, sans attendre ces participants réels.
 
 Obtenir les nouvelles admissions explicitement autorisées, puis affecter une classe libre, les matières, enseignants et créneaux avec les écrans existants. Vérifier à effectif limité la réception des instructions d’activation, l’accès apprenant, le rattachement parent, une ressource, un devoir, une correction publiée et une séance vidéo à plusieurs participants. Vérifier aussi le retrait d’un accès de test autorisé. Une simulation vidéo ne remplace pas cette séance réelle.
 
