@@ -15,8 +15,10 @@ import AdminPublicTaxonomiesEditor from "@/features/admin/components/public-site
 import AdminPublicPricingEditor from "@/features/admin/components/public-site/AdminPublicPricingEditor";
 import AdminPublicAboutEditor from "@/features/admin/components/public-site/AdminPublicAboutEditor";
 import AdminPublicContactEditor from "@/features/admin/components/public-site/AdminPublicContactEditor";
+import AdminPublicOpeningPanel from "@/features/admin/components/public-site/AdminPublicOpeningPanel";
 
 type TabKey =
+  | "opening"
   | "home"
   | "navigation"
   | "pages"
@@ -58,6 +60,12 @@ const tabs: Array<{
   description: string;
 }> = [
   {
+    key: "opening",
+    label: "Préparer l’ouverture",
+    icon: "🚀",
+    description: "Informations publiques, assistance et validations nécessaires au lancement.",
+  },
+  {
     key: "home",
     label: "Accueil",
     icon: "🏠",
@@ -76,7 +84,7 @@ const tabs: Array<{
     label: "Pages",
     icon: "📄",
     description:
-      "Bibliothèque, niveaux, tarifs, à propos et contact.",
+      "Pages principales, aide à l’inscription, confidentialité et règles d’utilisation.",
   },
   {
     key: "library",
@@ -140,7 +148,7 @@ function getErrorMessage(
 
 export default function AdminPublicSite() {
   const [activeTab, setActiveTab] =
-    useState<TabKey>("home");
+    useState<TabKey>("opening");
 
   const [counts, setCounts] =
     useState<CmsCounts>(EMPTY_COUNTS);
@@ -483,7 +491,7 @@ export default function AdminPublicSite() {
           </div>
         </div>
 
-        <div className="p-5 sm:p-6">
+        {activeTab !== "opening" && <div className="p-5 sm:p-6">
           <div className="grid gap-5 lg:grid-cols-[1.6fr_0.9fr]">
             <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between gap-4">
@@ -585,8 +593,10 @@ export default function AdminPublicSite() {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
       </section>
+
+      {activeTab === "opening" && <AdminPublicOpeningPanel onEdit={setActiveTab} />}
 
       {activeTab === "home" && (
         <AdminPublicHomeEditor />

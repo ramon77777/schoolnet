@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { supabase } from "@/lib/supabaseClient";
+import { getContactHref } from "@/features/public/lib/contactDetails";
 
 type ContactItem = {
   id: string;
@@ -127,38 +128,7 @@ function buildHref(
   value: string,
   href: string
 ) {
-  const manualHref = href.trim();
-
-  if (manualHref) {
-    return manualHref;
-  }
-
-  const cleanValue = value.trim();
-
-  if (
-    !cleanValue ||
-    cleanValue.toLowerCase() ===
-      "à renseigner"
-  ) {
-    return null;
-  }
-
-  if (itemType === "email") {
-    return `mailto:${cleanValue}`;
-  }
-
-  if (itemType === "phone") {
-    const phone = cleanValue.replace(
-      /[^\d+]/g,
-      ""
-    );
-
-    return phone
-      ? `tel:${phone}`
-      : null;
-  }
-
-  return null;
+  return getContactHref({ item_type: itemType, value, href });
 }
 
 export default function AdminPublicContactEditor({

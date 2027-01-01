@@ -269,6 +269,11 @@ export default function PublicEnrollmentRequest() {
               <div className="sn-enroll-note">
                 Le formulaire transmet uniquement une demande. Apr&egrave;s v&eacute;rification, l'administration utilise les adresses e-mail fournies pour cr&eacute;er les comptes autoris&eacute;s.
               </div>
+              <p className="text-xs leading-6 text-slate-600">
+                Avant d’envoyer : <a href="/aide-inscription" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">aide à l’inscription</a>,{" "}
+                <a href="/confidentialite" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">confidentialité</a> et{" "}
+                <a href="/conditions-utilisation" target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">règles d’utilisation</a> (nouvel onglet).
+              </p>
               <label className="sn-enroll-consent">
                 <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-blue-600" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                 <span>Je confirme &ecirc;tre parent ou tuteur habilit&eacute; et j'autorise SCHOOLNET &agrave; utiliser ces informations pour examiner ma demande.</span>

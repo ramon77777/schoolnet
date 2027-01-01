@@ -7,6 +7,7 @@ import {
 
 import { supabase } from "@/lib/supabaseClient";
 import type { PublicPage } from "@/features/public/lib/publicCms";
+import { informationPages } from "@/features/public/lib/informationPages";
 
 const PAGE_ORDER = [
   "bibliotheque",
@@ -14,6 +15,7 @@ const PAGE_ORDER = [
   "tarifs",
   "a-propos",
   "contact",
+  ...informationPages.map(page => page.slug),
 ];
 
 const PAGE_LABELS: Record<string, string> = {
@@ -22,6 +24,7 @@ const PAGE_LABELS: Record<string, string> = {
   tarifs: "Tarifs",
   "a-propos": "À propos",
   contact: "Contact",
+  ...Object.fromEntries(informationPages.map(page => [page.slug, page.label])),
 };
 
 function getErrorMessage(
@@ -255,8 +258,8 @@ export default function AdminPublicPagesEditor() {
 
           <p className="mt-1 text-sm text-gray-500">
             Modifiez les textes et la visibilité
-            des cinq pages principales de la
-            vitrine SchoolNet.
+            des pages de la vitrine SchoolNet,
+            de l’aide et des informations d’utilisation.
           </p>
         </div>
 
@@ -481,6 +484,7 @@ export default function AdminPublicPagesEditor() {
                   placeholder="Texte complémentaire de la page…"
                   className="w-full resize-y rounded-xl border border-gray-200 px-4 py-3 text-sm leading-6 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                 />
+                <p className="mt-2 text-xs text-gray-500">Pour les pages d’aide, de confidentialité et d’utilisation : commencez un titre de section par ## puis ajoutez votre texte. Le contenu reste du texte simple.</p>
               </div>
             </article>
           );

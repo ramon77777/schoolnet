@@ -116,6 +116,8 @@ import PublicLevels from "../features/public/pages/PublicLevels";
 import PublicPricing from "../features/public/pages/PublicPricing";
 import PublicAbout from "../features/public/pages/PublicAbout";
 import PublicContact from "../features/public/pages/PublicContact";
+import PublicInformationPage from "@/features/public/pages/PublicInformationPage";
+import { informationPages } from "@/features/public/lib/informationPages";
 import PublicEnrollmentRequest from "@/features/public/pages/PublicEnrollmentRequest";
 import MessagingPage from "../features/messages/pages/MessagingPage";
 import ClassFeedPage from "@/features/class-posts/pages/ClassFeedPage";
@@ -147,6 +149,7 @@ export const router = createBrowserRouter([
       { path: "tarifs", element: <PublicPricing /> },
       { path: "a-propos", element: <PublicAbout /> },
       { path: "contact", element: <PublicContact /> },
+      ...informationPages.map(page => ({ path: page.slug, element: <PublicInformationPage slug={page.slug} /> })),
       { path: "inscription", element: <PublicEnrollmentRequest /> },
       { path: "verifier-document", element: <VerifySchoolDocumentPage /> },
     ],

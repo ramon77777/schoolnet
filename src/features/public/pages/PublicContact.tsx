@@ -5,6 +5,7 @@ import {
 
 import PublicPageContent from "@/features/public/components/PublicPageContent";
 import { supabase } from "@/lib/supabaseClient";
+import { getContactHref, isExampleContact } from "@/features/public/lib/contactDetails";
 
 type ContactItem = {
   id: string;
@@ -17,43 +18,6 @@ type ContactItem = {
   icon: string | null;
   sort_order: number;
 };
-
-function getContactHref(
-  item: ContactItem
-) {
-  if (item.href?.trim()) {
-    return item.href.trim();
-  }
-
-  const value = item.value.trim();
-
-  if (!value || value.toLowerCase() === "à renseigner") {
-    return null;
-  }
-
-  if (
-    item.item_type === "email" &&
-    value
-  ) {
-    return `mailto:${value}`;
-  }
-
-  if (
-    item.item_type === "phone" &&
-    item.value.trim()
-  ) {
-    const phone = item.value.replace(
-      /[^\d+]/g,
-      ""
-    );
-
-    return phone
-      ? `tel:${phone}`
-      : null;
-  }
-
-  return null;
-}
 
 function ContactItems() {
   const [items, setItems] = useState<
@@ -161,6 +125,10 @@ function ContactItems() {
             <div className="mt-2 break-words text-xl font-black text-slate-950">
               {item.value}
             </div>
+
+            {isExampleContact(item) && (
+              <p className="mt-3 text-sm font-semibold text-amber-700">Coordonnée d’exemple — ne pas utiliser pour nous joindre.</p>
+            )}
 
             {item.description && (
               <p className="mt-3 leading-7 text-slate-500">
