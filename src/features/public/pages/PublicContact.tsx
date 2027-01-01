@@ -25,11 +25,17 @@ function getContactHref(
     return item.href.trim();
   }
 
+  const value = item.value.trim();
+
+  if (!value || value.toLowerCase() === "à renseigner") {
+    return null;
+  }
+
   if (
     item.item_type === "email" &&
-    item.value.trim()
+    value
   ) {
-    return `mailto:${item.value.trim()}`;
+    return `mailto:${value}`;
   }
 
   if (

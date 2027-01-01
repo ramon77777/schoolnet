@@ -6,6 +6,8 @@ Les lectures parent du tableau de bord, des échéances et des résultats inclue
 
 La correction et la publication d'une copie de classe libre vérifient aussi l'affectation actuelle de l'enseignant, y compris dans les anciennes RPC privilégiées. Un ancien auteur ne conserve pas le droit de corriger après désaffectation. Les protections existantes contre l'auto-attribution de notes par l'apprenant sont conservées.
 
+Le contrôle visuel du site public a aussi révélé un lien automatique vers une adresse e-mail « À renseigner ». La page Contact reprend désormais la garde déjà présente dans l'éditeur administratif : une valeur vide ou « À renseigner » ne crée aucun lien de contact.
+
 Migration installée : `20270101130416_schoolnet_sg7_family_course_catalog.sql`. Cette livraison ne modifie ni le périmètre R2.5, ni la tarification publique, ni la gestion des établissements.
 
 ## Recette et limites des preuves
@@ -44,7 +46,7 @@ La recette technique est validée dans le périmètre ci-dessus. L'ouverture gé
 
 | Point opérationnel | État constaté / suite nécessaire |
 | --- | --- |
-| URL principale | Production Vercel à vérifier sur le commit de cette livraison |
+| URL principale | Commit SG-7 `8630202518d8c3e8060fe234c0e9484fecae0152` prêt en production Vercel ; alias `schoolnet-snowy.vercel.app` vérifié |
 | Demandes publiques | Parcours déjà disponible ; validation administrative conservée |
 | Première classe libre avec admissions de production | Aucune classe libre actuellement ; aucune demande existante finalisée pour les tests |
 | Offres payantes | Modèles proposés dans l'administration ; tarifs de départ non publiés automatiquement |
