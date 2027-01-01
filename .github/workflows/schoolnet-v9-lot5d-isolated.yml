@@ -2,7 +2,7 @@ name: SCHOOLNET V9 - Qualification isolee 5.D
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/schoolnet-v9-lot5d-ext-b-20270101]
     paths:
       - ".github/workflows/schoolnet-v9-lot5d-isolated.yml"
       - "scripts/lot5d/**"
@@ -31,6 +31,7 @@ jobs:
           node --experimental-strip-types --test
           scripts/test-schoolnet-lot5d-year-recovery.mjs
           scripts/test-schoolnet-lot5d-scoped-annual.mjs
+          scripts/test-schoolnet-lot5d-scoped-annual-decisions.mjs
           scripts/test-schoolnet-lot5d-recovery-transport.mjs
           server/lot5d/connection.test.mjs
           server/lot5d/handler.test.mjs
@@ -117,6 +118,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_scoped_annual_v9.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20270101_schoolnet_lot5d_scoped_annual_review_SANDBOX_ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_scoped_annual_v9.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_scoped_annual_decisions_v9.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20270101_schoolnet_lot5d_scoped_annual_decisions_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_scoped_annual_decisions_v9.sql
 
   recovery-managed-release:
     name: V9 - candidat DDL, roles geres, Auth et Storage
