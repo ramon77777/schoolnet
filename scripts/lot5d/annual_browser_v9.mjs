@@ -81,16 +81,23 @@ try{
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  const visible=async locator=>locator.waitFor({state:"visible",timeout:20000});
  const card=name=>page.getByRole("article").filter({has:page.getByRole("heading",{name,exact:true})});
+ let browserToken=null;
  async function enter(user,role){
   await page.goto(origin);await visible(page.getByRole("heading",{name:"Connexion à la recette"}));
   await page.getByLabel("Adresse e-mail").fill(user.email);
   await page.getByLabel("Mot de passe").fill(fixturePassword);
+  const loginResponse=page.waitForResponse(r=>r.url().includes("/auth/v1/token?grant_type=password")&&r.request().method()==="POST");
   await page.getByRole("button",{name:"Se connecter"}).click();
+  const authResult=await loginResponse;assert.ok(authResult.ok(),"browser login");browserToken=(await authResult.json()).access_token;
   await visible(page.getByText(role,{exact:true}));
   await visible(page.getByRole("heading",{name:"Préparation des réinscriptions"}));
  }
  async function leave(){
-  await page.getByRole("button",{name:"Déconnexion"}).click();await visible(page.getByRole("heading",{name:"Connexion à la recette"}));
+  const logoutResponse=page.waitForResponse(r=>r.url().includes("/auth/v1/logout?scope=local")&&r.request().method()==="POST");
+  await page.getByRole("button",{name:"Déconnexion"}).click();
+  assert.ok((await logoutResponse).ok(),"browser logout");
+  await visible(page.getByRole("heading",{name:"Connexion à la recette"}));
+  await denied(browserToken,"annual_bootstrap_v9",{},401);browserToken=null;
  }
  async function proposal(name,decision,klass){
   const item=card(name);await visible(item);

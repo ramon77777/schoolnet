@@ -40,7 +40,7 @@ function App(){
   finally{setPassword("");setBusy(false);}
  }
  async function logout(){if(!session)return;setBusy(true);
-  try{await fetch("/auth/v1/logout?scope=local",{method:"POST",headers:{authorization:"Bearer "+session.token},cache:"no-store",signal:AbortSignal.timeout(8000)});}
+  try{const r=await fetch("/auth/v1/logout?scope=local",{method:"POST",headers:{authorization:"Bearer "+session.token},cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("Révocation distante non confirmée.");}
   catch{setError("Session locale fermée. La révocation distante doit être vérifiée.");}
   finally{setSession(null);setEmail("");setPassword("");setBusy(false);}
  }
