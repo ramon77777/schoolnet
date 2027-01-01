@@ -34,6 +34,7 @@ jobs:
           scripts/test-schoolnet-lot5d-scoped-annual.mjs
           scripts/test-schoolnet-lot5d-scoped-annual-decisions.mjs
           scripts/test-schoolnet-lot5d-annual-gateway.mjs
+          scripts/test-schoolnet-lot5d-annual-execution.mjs
           scripts/test-schoolnet-lot5d-recovery-transport.mjs
           server/lot5d/connection.test.mjs
           server/lot5d/handler.test.mjs
@@ -127,6 +128,17 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_scoped_annual_decisions_v9.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20270101_schoolnet_lot5d_scoped_annual_decisions_SANDBOX_ONLY.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_scoped_annual_decisions_v9.sql
+      - name: EXT-D - bascule transactionnelle isolee et restauration
+        if: github.ref == 'refs/heads/feature/schoolnet-v9-lot5d-ext-b-20270101'
+        env:
+          PG_SERVICE_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/lot5d/install_annual_execution_fixture.sh
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20270101_schoolnet_lot5d_scoped_annual_execution_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_annual_execution_v9.sql
+          bash scripts/lot5d/annual_execution_concurrency_postgresql17.sh
 
   recovery-managed-release:
     name: V9 - candidat DDL, roles geres, Auth et Storage
