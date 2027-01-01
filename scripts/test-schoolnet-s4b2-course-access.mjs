@@ -112,7 +112,11 @@ test("S4-B.2 19 - parcours officiels et libres reunis sans fusion des donnees",(
  assert.match(routes,/path: "student\/school-courses\/:courseId"/);
  assert.match(routes,/Navigate to="\/app\/student\/courses\?tab=official" replace/);
  assert.match(courses,/<StudentSchoolCourses onCatalogLoaded=\{onOfficialLoaded\}/);
- assert.match(courses,/course_enrollments/);
+ assert.match(courses,/readStudentCourseCatalog\(\)/);
+ const catalog=read("src/features/student/lib/studentCourseCatalog.ts");
+ assert.match(catalog,/supabase\.rpc\("schoolnet_student_course_catalog"\)/);
+ assert.doesNotMatch(catalog,/\.from\(/);
+ assert.match(read("supabase/migrations/20270101091257_schoolnet_sg4_sg5_free_pedagogy.sql"),/public\.course_enrollments ce WHERE ce\.course_id=co\.id AND ce\.student_id=auth\.uid\(\)/);
  assert.match(menu,/to="\/app\/student\/courses"/);
  assert.doesNotMatch(menu,/to="\/app\/student\/school-courses"/);
  assert.match(detail,/to="\/app\/student\/courses\?tab=official"/);

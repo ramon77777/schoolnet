@@ -63,7 +63,9 @@ test("B4 : navigateur sans SELECT direct des notes officielles",()=>{
   assert.match(officialComponent,/student\/school-courses/);
 });
 test("B4 : conservation V1, pas de faux calcul de moyenne trimestrielle",()=>{
-  assert.match(page,/course_enrollments/);
+  assert.match(page,/readStudentCourseCatalog\(\)/);
+  assert.doesNotMatch(page,/\.from\("course_enrollments"\)/);
+  assert.match(read("src/features/student/lib/studentCourseCatalog.ts"),/supabase\.rpc\("schoolnet_student_course_catalog"\)/);
   assert.match(page,/student_progress/);
   assert.match(page,/homework_submissions/);
   assert.doesNotMatch(page,/student_period_averages/);

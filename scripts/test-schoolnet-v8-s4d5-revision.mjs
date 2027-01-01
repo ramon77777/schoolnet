@@ -78,7 +78,16 @@ test("S4-D.5: UI reuses existing school_admin lab and never modifies scores",()=
  assert.match(router,/isS4D3LLocalLab/);
  assert.match(router,/isS4D3LLabRequested/);
  assert.doesNotMatch(ui,/\.update\(|\.insert\(|\.upsert\(|\.delete\(/);
- assert.doesNotMatch(ui,/publication_executed|publish_admin_report_card/);
+ // Later S4-D.7/D.8 added guarded publication controls to this same local lab.
+ // Audit labels are allowed; the revision page must still never write grades
+ // or invoke the administrative publisher directly.
+ assert.match(ui,/<SchoolBulletinLabPublicationControls/);
+ assert.match(ui,/const ready=localOK&&!loading&&Boolean\(viewer\)/);
+ assert.match(ui,/\{ready&&viewer&&<>/);
+ const publicationControls=read("src/features/official-documents/components/SchoolBulletinLabPublicationControls.tsx");
+ assert.match(publicationControls,/const valid=isS4D8LocalLabEnabled\(\)&&viewer\.role==="school_admin"&&\s*viewer\.isDemo===false/);
+ assert.match(publicationControls,/if\(!valid\)return null/);
+ assert.doesNotMatch(ui,/publish_admin_report_card|transitionS4D8Publication/);
 });
 
 test("S4-D.5: bootstrap uses fresh local instance and CI tests real JWT",()=>{

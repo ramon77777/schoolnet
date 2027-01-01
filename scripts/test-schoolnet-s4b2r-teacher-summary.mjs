@@ -95,7 +95,11 @@ test("S4B2-R 16 - compteurs ressources / effectifs V1 distincts",()=>{
  assert.match(page,/Élèves de la classe officielle/);
  assert.match(page,/Inscriptions individuelles \(V1\)/);
  assert.match(page,/Progression V1/);
- assert.match(page,/course_enrollments/);
+ assert.match(page,/supabase\.rpc\("schoolnet_teacher_course_roster", \{ p_course: courseId \}\)/);
+ assert.doesNotMatch(page,/\.from\("course_enrollments"\)/);
+ const roster=read("supabase/migrations/20270101091257_schoolnet_sg4_sg5_free_pedagogy.sql");
+ assert.match(roster,/auth\.uid\(\) IS NULL OR NOT coalesce\(public\.can_manage_course\(p_course\),false\)/);
+ assert.match(roster,/NOT schoolnet_private\.sg_free_course\(p_course\) AND EXISTS\(SELECT 1 FROM public\.course_enrollments ce WHERE ce\.course_id=p_course AND ce\.student_id=p\.id\)/);
  assert.match(page,/student_progress/);
 });
 test("S4B2-R 17 - SQL: uniquement 2 fonctions, droit teacher cote serveur",()=>{
