@@ -6,6 +6,7 @@ import {
 import { Link } from "react-router-dom";
 
 import PublicPageContent from "@/features/public/components/PublicPageContent";
+import { isSafeOfferPath } from "@/features/admin/lib/schoolnetOfferProposals";
 
 import {
   loadPublicPricingPlans,
@@ -53,9 +54,10 @@ function PlanButton({
 }: {
   plan: PublicPricingPlan;
 }) {
-  const path =
+  const candidate =
     plan.cta_path?.trim() ||
     "/contact";
+  const path = isSafeOfferPath(candidate) ? candidate : "/aide-inscription";
 
   const label =
     plan.cta_label?.trim() ||
@@ -179,11 +181,11 @@ export default function PublicPricing() {
                 </strong>
 
                 <span className="text-sm text-blue-100">
-                  offre
+                  formule
                   {plans.length > 1
                     ? "s"
                     : ""}{" "}
-                  disponible
+                  présentée
                   {plans.length > 1
                     ? "s"
                     : ""}
@@ -199,6 +201,12 @@ export default function PublicPricing() {
               </p>
             </div>
           )}
+
+          <nav aria-label="Comprendre les offres" className="mt-5 flex flex-wrap justify-center gap-4 text-sm font-semibold text-blue-700">
+            <Link to="/aide-inscription">Comment s’inscrire</Link>
+            <Link to="/conditions-utilisation">Règles et modalités</Link>
+            <Link to="/confidentialite">Confidentialité</Link>
+          </nav>
 
           {error && (
             <div className="mt-8 rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">

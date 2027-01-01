@@ -3,9 +3,7 @@ import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const seed = read('supabase/seeds/sg8_public_opening.sql').replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
 console.log(`BEGIN;
-CREATE TABLE public.public_pages (slug text PRIMARY KEY,nav_title text,eyebrow text,title text,intro text,body text,is_visible boolean DEFAULT true);
-CREATE TABLE public.public_contact_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),item_key text UNIQUE,item_type text,label text,value text,href text);
-CREATE TABLE public.public_footer_links (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),group_key text,group_title text,label text,path text,group_sort_order int,link_sort_order int,is_visible boolean DEFAULT true);
+${read('tests/sg8/cms-fixture.sql')}
 CREATE TEMP TABLE sg8_checks(label text);
 CREATE FUNCTION pg_temp.sg8_ok(ok boolean,label text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'SG8 failed: %',label; END IF;

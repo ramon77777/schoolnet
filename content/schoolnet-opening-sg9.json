@@ -1,0 +1,191 @@
+{
+  "pages": [
+    {
+      "slug": "aide-inscription",
+      "before": {
+        "nav_title": "Aide à l’inscription",
+        "eyebrow": "Bien démarrer",
+        "title": "S’inscrire et rejoindre sa classe",
+        "intro": "Le formulaire public transmet une demande à SCHOOLNET. L’administration vérifie le dossier avant de confirmer les comptes et les accès.",
+        "body": "## Qui peut envoyer une demande ?\nUn parent ou tuteur habilité peut demander l’inscription d’un apprenant ou un accès parent. Choisissez le type de demande correspondant à votre besoin. Si un compte existe déjà, utilisez la connexion ou la récupération du mot de passe pour éviter les doublons.\n\n## Quelles informations préparer ?\nRenseignez l’identité de l’apprenant, son niveau et les coordonnées demandées du parent ou tuteur. Les champs facultatifs peuvent rester vides. N’ajoutez pas de document d’identité, de mot de passe ou d’information médicale dans le message libre.\n\n## L’apprenant n’a pas d’adresse e-mail\nSon adresse personnelle est facultative sur la demande. L’administration peut préparer un accès adapté après vérification. Le parent ou tuteur doit renseigner une adresse e-mail personnelle accessible afin de recevoir les instructions autorisées.\n\n## Après l’envoi\nUn message à l’écran confirme la réception. L’administration examine la demande et organise, si elle est acceptée, la création ou le rattachement des comptes. L’envoi du formulaire ne garantit ni une admission immédiate ni une place dans une classe. Ne transmettez jamais un code d’activation à une autre personne.\n\n## Comment les classes sont-elles organisées ?\nLes apprenants inscrits directement à SCHOOLNET, hors établissement partenaire, rejoignent des classes libres selon leur niveau, les matières proposées et les places disponibles. Le terme « libre » décrit ce mode d’inscription : il ne signifie pas que toutes les prestations sont gratuites. Le planning et les accès pédagogiques sont confirmés par l’administration.\n\n## Offres et abonnements\nConsultez les tarifs publics et demandez confirmation du contenu de l’offre, du prix et des modalités avant tout paiement. Les propositions peuvent être ajustées par SCHOOLNET. Un abonnement enregistré suit une période convenue ; il ne constitue pas, à lui seul, une preuve de paiement.\n\n## Besoin d’aide ?\nConsultez la page Contact pour les moyens de joindre SCHOOLNET. Les coordonnées portant la mention « exemple » ne sont pas opérationnelles. Si vous êtes déjà connecté, vous pouvez utiliser la messagerie disponible dans votre espace pour joindre votre interlocuteur habilité."
+      },
+      "after": {
+        "nav_title": "Aide à l’inscription",
+        "eyebrow": "Bien démarrer",
+        "title": "S’inscrire et rejoindre sa classe",
+        "intro": "Une demande, une vérification, puis des accès confirmés : voici les étapes pour rejoindre SCHOOLNET.",
+        "body": "## Choisir la bonne demande\nUn parent ou tuteur habilité peut demander l’admission d’un apprenant ou un accès parent pour suivre un enfant déjà inscrit. Si vous avez déjà un compte, connectez-vous ou utilisez la récupération du mot de passe avant d’envoyer une nouvelle demande.\n\n## Préparer les informations utiles\nRenseignez l’identité et le niveau de l’apprenant ainsi que les coordonnées personnelles demandées du parent ou tuteur. Les informations complémentaires sont facultatives. N’ajoutez pas de document d’identité, de mot de passe ni d’information médicale dans le message libre.\n\n## Un accès sans e-mail personnel pour l’apprenant\nL’adresse e-mail de l’apprenant est facultative sur la demande. Après vérification, l’administration peut préparer un accès adapté. Le parent ou tuteur renseigne sa propre adresse e-mail accessible pour recevoir les instructions autorisées. Un code d’activation reste confidentiel.\n\n## Après l’envoi\nLe message affiché à l’écran confirme la réception de la demande. L’administration examine le dossier, vérifie les rattachements et confirme les accès autorisés. L’envoi ne réserve pas automatiquement une place et ne déclenche pas un paiement. Attendez la réponse avant de renvoyer la même demande.\n\n## Rejoindre une classe\nLes apprenants inscrits directement à SCHOOLNET, hors établissement partenaire, rejoignent des classes dites libres selon le niveau, les matières et les places disponibles. Le terme « libre » désigne ce mode d’inscription ; il ne signifie pas que toutes les prestations sont gratuites. La classe, les enseignants et le planning sont confirmés par l’administration.\n\n## Choisir son accompagnement\nDécouverte concerne les contenus publics. Pour un accompagnement individuel ou familial, SCHOOLNET précise les bénéficiaires, les matières, les séances prévues, les dates et le prix avant tout accord. Chaque enfant conserve son propre compte et son parcours. Un regroupement familial suppose que les rattachements aient été vérifiés.\n\n## Renouveler ou demander une modification\nUne nouvelle période d’accompagnement doit être confirmée. Pour changer de formule, de bénéficiaire ou demander une annulation, adressez-vous à votre interlocuteur SCHOOLNET. Les conditions et les éventuelles conséquences financières sont précisées avant un accord payant, en respectant les droits applicables.\n\n## Obtenir de l’aide\nConsultez Contact pour les coordonnées officielles une fois renseignées. Les coordonnées d’exemple ne sont pas opérationnelles. Si vous êtes connecté, utilisez la messagerie disponible dans votre espace pour joindre un interlocuteur habilité."
+      }
+    },
+    {
+      "slug": "conditions-utilisation",
+      "before": {
+        "nav_title": "Règles d’utilisation",
+        "eyebrow": "Utiliser SCHOOLNET",
+        "title": "Règles d’utilisation de SCHOOLNET",
+        "intro": "Version de préparation présentant le fonctionnement actuel. Les informations sur l’exploitant et les conditions commerciales définitives doivent être complétées et validées avant l’ouverture générale.",
+        "body": "## Accéder à la plateforme\nLes contenus publics sont accessibles depuis la vitrine. Les espaces apprenant, parent, enseignant et administration nécessitent un compte autorisé. Une demande publique ne crée pas automatiquement une inscription, une classe ou un accès à tous les cours. Les services disponibles dépendent des affectations confirmées.\n\n## Comptes et mineurs\nLe parent ou tuteur fournit des informations exactes et n’agit que pour les enfants qu’il est habilité à représenter. Chaque utilisateur conserve ses identifiants et codes d’activation confidentiels. Il signale les erreurs de rattachement ou les accès inhabituels à l’administration. Ne partagez pas votre compte.\n\n## Échanges, ressources et séances\nRespectez les personnes, les consignes pédagogiques et les droits sur les documents. Ne publiez pas de contenu illicite, humiliant ou sans autorisation. Ne diffusez pas de données personnelles, de copies d’élèves, de captures ou d’enregistrements d’autres participants sans autorisation appropriée. Les activités et corrections relèvent des personnes habilitées.\n\n## Offres et paiements\nLes tarifs affichés peuvent comprendre des offres gratuites, des montants à confirmer ou des prestations sur devis. Avant une souscription payante, SCHOOLNET doit confirmer le service, les bénéficiaires, les dates, le prix, le moyen de paiement ainsi que les conditions d’annulation ou de remboursement applicables. Le registre d’abonnements est un suivi administratif : son activation n’atteste pas un encaissement. Aucun paiement ne doit être envoyé à une coordonnée d’exemple.\n\n## Disponibilité et accompagnement\nLes cours et séances sont organisés selon le planning communiqué. En cas de problème de connexion ou de contenu, utilisez la messagerie de votre espace ou les coordonnées officielles de Contact une fois renseignées. Vérifiez vos propres accès, votre connexion et les permissions du navigateur. Ne transmettez jamais un mot de passe à l’assistance.\n\n## Informations à finaliser\nL’exploitant doit compléter son identité, les contacts officiels, les conditions commerciales et les procédures d’assistance avant l’ouverture générale. Ces règles d’information n’ajoutent pas une acceptation contractuelle automatique au formulaire d’inscription. Les dispositions définitives feront l’objet d’une validation distincte."
+      },
+      "after": {
+        "nav_title": "Règles d’utilisation",
+        "eyebrow": "Utiliser SCHOOLNET",
+        "title": "Utiliser SCHOOLNET et préparer son adhésion",
+        "intro": "SCHOOLNET présente ici les règles des comptes, des échanges et des accompagnements. L’adresse de l’exploitant et les conditions commerciales sont à compléter avant l’ouverture générale.",
+        "body": "## Accès et admission\nLes contenus de la vitrine et de la bibliothèque publique peuvent être consultés librement. Les espaces connectés nécessitent un compte autorisé. Une demande d’admission est examinée par l’administration ; elle ne crée pas automatiquement une inscription ni un accès à tous les cours.\n\n## Comptes et responsabilité du parent\nLe parent ou tuteur fournit des informations exactes et agit uniquement pour les enfants qu’il est habilité à représenter. Chaque utilisateur garde ses identifiants et codes d’activation confidentiels. Les erreurs de rattachement ou les accès inhabituels doivent être signalés à l’administration. Sur un appareil partagé, déconnectez-vous après utilisation.\n\n## Activités, ressources et échanges\nRespectez les personnes, les consignes pédagogiques et les droits sur les documents. Ne partagez pas de contenu illicite, humiliant ou sans autorisation. Ne diffusez pas de données personnelles, de copies d’élèves, de captures ou d’enregistrements d’autres participants sans autorisation appropriée. Les corrections et la publication des résultats relèvent des personnes habilitées.\n\n## Périmètre des accompagnements\nLa présentation d’une formule décrit un accompagnement à organiser avec SCHOOLNET. Les bénéficiaires, les matières, les enseignants, le nombre de séances, le planning et les dates sont confirmés avant un accord payant. Un abonnement familial concerne les enfants nommément rattachés au même parent, dans la limite convenue. Une formule ne vaut pas accès illimité à tous les niveaux ni à toutes les séances.\n\n## Prix, paiement et renouvellement\nAvant toute souscription payante, SCHOOLNET communique par écrit le montant total, la devise, les éventuels frais, les moyens de paiement autorisés et les conditions applicables. Ne payez jamais sur la base de coordonnées d’exemple. L’enregistrement ou l’activation administrative d’un abonnement n’est pas une preuve d’encaissement. Le renouvellement nécessite une nouvelle confirmation ; ce parcours n’effectue aucun prélèvement automatique.\n\n## Modification, annulation et incident\nVous pouvez demander une modification de formule ou de bénéficiaire, ou signaler un empêchement. Les conditions d’annulation, de report et de remboursement doivent être communiquées avant l’accord payant, sans écarter les droits obligatoires applicables. En cas de séance interrompue ou non assurée, signalez l’incident à votre interlocuteur SCHOOLNET pour convenir de la suite. Aucun délai de réponse ni résultat pédagogique ne sont garantis par cette page.\n\n## Assistance et informations personnelles\nUtilisez la messagerie de votre espace ou les coordonnées officielles de Contact dès leur mise à disposition. Ne communiquez pas votre mot de passe à l’assistance. La page Confidentialité décrit les informations traitées et les éléments restant à compléter pour l’ouverture générale.\n\n## Mentions de lancement à compléter\nLe service est exploité sous le nom SCHOOLNET. Son adresse, les coordonnées officielles, les modalités de paiement et les conditions commerciales définitives doivent être renseignées et validées avant le lancement général. Cette page d’information ne crée pas une commande ni une acceptation contractuelle automatique lors de l’envoi du formulaire."
+      }
+    },
+    {
+      "slug": "confidentialite",
+      "before": {
+        "nav_title": "Confidentialité",
+        "eyebrow": "Vos informations",
+        "title": "Confidentialité et données personnelles",
+        "intro": "Informations en préparation pour l’ouverture générale. L’identité juridique de l’exploitant, les contacts officiels, les durées de conservation et les modalités détaillées des prestataires restent à compléter et à valider par SCHOOLNET.",
+        "body": "## Pourquoi SCHOOLNET utilise ces informations\nLes informations du formulaire servent à examiner la demande, identifier l’apprenant et le parent ou tuteur, vérifier les rattachements, préparer les comptes autorisés et organiser l’accès aux services. L’espace connecté utilise ensuite les données nécessaires au suivi pédagogique et administratif des utilisateurs habilités.\n\n## Informations concernées\nSelon le parcours : identité et niveau de l’apprenant, genre lorsqu’il est demandé, nom et qualité du parent ou tuteur, coordonnées de contact et message facultatif. Après admission, le service peut traiter les affectations de classe, travaux remis, évaluations, résultats, échanges et informations administratives des abonnements. Les services techniques traitent aussi des informations de connexion et de sécurité. Ne communiquez pas d’informations sans lien avec votre demande.\n\n## Personnes pouvant consulter les données\nLes demandes sont examinées par l’administration habilitée. Les accès connectés dépendent du rôle et des affectations : un parent accède aux informations autorisées des enfants qui lui sont rattachés ; les enseignants interviennent dans leur périmètre pédagogique ; les responsables habilités assurent le suivi administratif. Ces données ne sont pas destinées à la bibliothèque ou aux pages publiques.\n\n## Services techniques et séances vidéo\nLe service utilise Vercel pour l’application, Supabase pour les comptes, la base et les documents, Cloudflare Turnstile contre les demandes automatisées et Daily pour les séances vidéo. Ces prestataires peuvent traiter les informations techniques nécessaires au service utilisé. La liste complète des traitements, leurs localisations, les garanties contractuelles et les éventuels transferts internationaux doivent être précisés avant l’ouverture générale. La caméra et le microphone dépendent de vos autorisations dans le navigateur.\n\n## Connexion et stockage dans le navigateur\nUn stockage local maintient la session de connexion. Le contrôle antirobot peut traiter des informations techniques du navigateur. Sur un appareil partagé, déconnectez-vous après utilisation et ne mémorisez pas vos accès. Consultez les réglages du navigateur pour gérer le stockage local et les permissions caméra ou microphone.\n\n## Conservation et demandes relatives aux données\nLes durées par catégorie de données, les règles d’archivage et la procédure de suppression doivent être arrêtées et publiées avant l’ouverture générale. Aucune purge des dossiers n’est déclenchée par la publication de cette page. Vous pouvez demander des informations sur les traitements, l’accès ou la rectification de vos données, et exercer les autres droits applicables auprès du responsable du traitement. Une vérification d’identité et du lien avec l’enfant peut être nécessaire.\n\n## Responsable et contact à compléter\nL’administration SCHOOLNET doit renseigner l’identité juridique et l’adresse de l’exploitant, le contact pour les demandes relatives aux données et la procédure de traitement de ces demandes. Les coordonnées d’exemple de la page Contact ne permettent pas d’exercer ces droits : elles seront remplacées avant le lancement général. Cette version de préparation ne vaut pas validation de conformité ni accomplissement des formalités requises."
+      },
+      "after": {
+        "nav_title": "Confidentialité",
+        "eyebrow": "Vos informations",
+        "title": "Confidentialité et données personnelles",
+        "intro": "SCHOOLNET explique ici à quoi servent vos informations, qui peut les consulter et comment préparer une demande relative à vos données. L’adresse de l’exploitant, les durées de conservation et le contact officiel restent à compléter avant l’ouverture générale.",
+        "body": "## Les usages de vos informations\nSCHOOLNET utilise les informations de la demande pour examiner le dossier, identifier l’apprenant et son parent ou tuteur, vérifier les rattachements et préparer les comptes autorisés. Après admission, les données nécessaires servent à organiser les classes et les activités, suivre les résultats et assurer les échanges et le suivi administratif.\n\n## Les informations concernées\nLa demande peut comporter l’identité et le niveau de l’apprenant, le genre lorsqu’il est demandé, l’identité et la qualité du parent ou tuteur, ses coordonnées et un message facultatif. Les espaces connectés peuvent contenir les affectations de classe, travaux remis, évaluations, résultats, échanges et périodes d’abonnement. Des informations techniques de connexion et de sécurité sont également traitées. Limitez vos messages aux informations utiles à votre demande.\n\n## Des accès selon les rôles\nL’administration habilitée examine les demandes. Un parent consulte les informations autorisées des enfants qui lui sont rattachés ; un enseignant intervient dans le périmètre pédagogique qui lui est affecté ; les responsables habilités assurent le suivi administratif. Les données scolaires et les demandes d’admission ne sont pas destinées aux pages publiques.\n\n## Les services techniques\nVercel héberge l’application. Supabase gère les comptes, les données et les documents. Cloudflare Turnstile contribue à protéger le formulaire contre les demandes automatisées. Daily permet les séances vidéo. Ces services peuvent traiter les informations nécessaires à leur fonctionnement. La liste complète des traitements, leurs localisations, les garanties et les transferts éventuels doivent être précisés par l’exploitant avant l’ouverture générale.\n\n## Connexion, caméra et microphone\nLe navigateur conserve des informations de session pour maintenir la connexion. Le contrôle antirobot peut traiter des informations techniques du navigateur. La caméra et le microphone nécessitent les permissions du navigateur pour les activités concernées. Sur un appareil partagé, déconnectez-vous et ne mémorisez pas vos accès. Les réglages du navigateur permettent de gérer le stockage et les permissions.\n\n## Conservation\nLes durées détaillées et les règles d’archivage doivent être fixées pour chaque catégorie avant l’ouverture générale, en fonction des finalités et des obligations applicables. Elles ne sont pas encore publiées. La préparation de ces textes ne modifie ni ne supprime les dossiers existants.\n\n## Vos demandes relatives aux données\nVous pouvez demander des informations sur les traitements, l’accès ou la rectification de vos données, et exercer les autres droits applicables auprès du responsable du traitement. Une vérification d’identité et, pour un enfant, de votre habilitation peut être nécessaire. Évitez de transmettre une pièce d’identité par un message non prévu à cet effet ; attendez les indications du responsable.\n\n## Responsable et contact\nLe service est exploité sous le nom SCHOOLNET. Son adresse, le contact et la procédure pour les demandes relatives aux données doivent être complétés avant l’ouverture générale. Les coordonnées d’exemple de Contact ne permettent pas d’exercer ces droits. Elles seront remplacées avant l’ouverture générale. Les éléments manquants et les formalités applicables restent à valider ; cette page ne vaut pas constat de conformité."
+      }
+    },
+    {
+      "slug": "contact",
+      "before": {
+        "nav_title": "Contact",
+        "eyebrow": "Nous contacter",
+        "title": "Contact",
+        "intro": "Besoin d'informations sur SchoolNet, l'adhésion ou le fonctionnement de la plateforme ?",
+        "body": null
+      },
+      "after": {
+        "nav_title": "Contact",
+        "eyebrow": "Nous contacter",
+        "title": "Contact",
+        "intro": "Une question sur l’inscription, les offres ou votre espace ? Retrouvez ici les moyens de joindre SCHOOLNET.",
+        "body": "Pour une nouvelle admission ou un accès parent, consultez l’aide à l’inscription. Si vous avez déjà un compte, connectez-vous pour utiliser votre espace et la messagerie disponible.\n\nLes coordonnées ci-dessous portant la mention « exemple » seront remplacées avant l’ouverture générale. Elles ne permettent pas de joindre l’assistance ou d’effectuer un paiement. Ne transmettez jamais votre mot de passe ni un code d’activation."
+      }
+    },
+    {
+      "slug": "tarifs",
+      "before": {
+        "nav_title": "Tarifs",
+        "eyebrow": "Adhésion",
+        "title": "Des tarifs clairs et adaptés",
+        "intro": "Découvrez les différentes offres SchoolNet et leurs conditions d'adhésion.",
+        "body": null
+      },
+      "after": {
+        "nav_title": "Tarifs",
+        "eyebrow": "Formules SCHOOLNET",
+        "title": "Des formules adaptées à votre accompagnement",
+        "intro": "Découvrez les contenus publics et préparez l’accompagnement d’un apprenant, d’une famille ou d’un établissement.",
+        "body": "La formule Découverte donne accès aux contenus publics. Les autres accompagnements sont étudiés après vérification des besoins, du niveau et des places disponibles. Une demande d’information ou d’admission ne vaut pas souscription.\n\nAvant tout accord payant, SCHOOLNET confirme par écrit les bénéficiaires, les matières, le planning, les dates, le montant total et les conditions applicables. Les coordonnées d’exemple ne doivent servir à aucun paiement.\n\nLe suivi d’un abonnement est administratif. Le renouvellement nécessite une nouvelle confirmation ; aucun prélèvement automatique n’est réalisé par ce parcours."
+      }
+    }
+  ],
+  "offers": [
+    {
+      "slug": "decouverte",
+      "before": {
+        "name": "Découverte",
+        "eyebrow": "Pour commencer",
+        "description": "Une formule permettant de découvrir les principaux services publics de SchoolNet.",
+        "features": [
+          "Accès aux ressources publiques",
+          "Consultation des niveaux scolaires",
+          "Découverte de la plateforme"
+        ],
+        "cta_label": "Découvrir SchoolNet",
+        "cta_path": "/bibliotheque",
+        "audience": "general",
+        "billing_period": "Gratuit"
+      },
+      "after": {
+        "name": "Découverte",
+        "eyebrow": "Pour commencer",
+        "description": "Explorez les ressources publiques et les niveaux proposés par SCHOOLNET.",
+        "features": [
+          "Bibliothèque publique",
+          "Présentation des niveaux scolaires",
+          "Informations sur l’inscription"
+        ],
+        "cta_label": "Explorer la bibliothèque",
+        "cta_path": "/bibliotheque",
+        "audience": "discovery",
+        "billing_period": "Gratuit"
+      }
+    },
+    {
+      "slug": "famille",
+      "before": {
+        "name": "Famille",
+        "eyebrow": "Élèves et parents",
+        "description": "Une formule destinée au suivi scolaire et aux services numériques proposés aux familles.",
+        "features": [
+          "Espace élève",
+          "Espace parent",
+          "Suivi des évaluations",
+          "Accès aux devoirs et ressources",
+          "Notifications scolaires"
+        ],
+        "cta_label": "Nous contacter",
+        "cta_path": "/contact",
+        "audience": "general",
+        "billing_period": "Tarif à définir"
+      },
+      "after": {
+        "name": "Famille",
+        "eyebrow": "Élèves et parents",
+        "description": "Préparez le suivi d’un ou plusieurs enfants avec des comptes distincts et un accès parent vérifié. Le périmètre et le prix sont confirmés avant tout accord.",
+        "features": [
+          "Un espace par apprenant admis",
+          "Accès du parent aux enfants rattachés",
+          "Ressources et devoirs des cours affectés",
+          "Consultation des résultats publiés",
+          "Accompagnement défini avec SCHOOLNET"
+        ],
+        "cta_label": "Préparer une demande familiale",
+        "cta_path": "/aide-inscription",
+        "audience": "general",
+        "billing_period": "Sur proposition"
+      }
+    },
+    {
+      "slug": "etablissement",
+      "before": {
+        "name": "Établissement",
+        "eyebrow": "Écoles et structures éducatives",
+        "description": "Une offre adaptée aux établissements souhaitant centraliser la gestion et le suivi pédagogique.",
+        "features": [
+          "Gestion des utilisateurs",
+          "Gestion des classes",
+          "Gestion des années scolaires",
+          "Suivi pédagogique",
+          "Administration centralisée"
+        ],
+        "cta_label": "Demander des informations",
+        "cta_path": "/contact",
+        "audience": "general",
+        "billing_period": "Sur devis"
+      },
+      "after": {
+        "name": "Établissement",
+        "eyebrow": "Écoles et structures éducatives",
+        "description": "Une organisation définie avec chaque établissement partenaire selon ses effectifs, ses classes et ses besoins.",
+        "features": [
+          "Gestion des utilisateurs et des classes",
+          "Organisation des années scolaires",
+          "Suivi pédagogique selon le périmètre convenu",
+          "Accompagnement au démarrage à définir"
+        ],
+        "cta_label": "Préparer un partenariat",
+        "cta_path": "/contact",
+        "audience": "school",
+        "billing_period": "Sur devis"
+      }
+    }
+  ]
+}

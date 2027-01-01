@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { isExampleContact } from "@/features/public/lib/contactDetails";
 import { informationPages } from "@/features/public/lib/informationPages";
 
-type Snapshot = { pages: number; officialContacts: boolean; offers: number };
+type Snapshot = { pages: number; officialContacts: boolean; offers: number; draftOffers: number };
 type Props = { onEdit: (tab: "pages" | "contact") => void };
 
 export default function AdminPublicOpeningPanel({ onEdit }: Props) {
@@ -19,7 +19,7 @@ export default function AdminPublicOpeningPanel({ onEdit }: Props) {
       const [pages, contacts, offers] = await Promise.all([
         supabase.from("public_pages").select("slug,title,body,is_visible").in("slug", informationPages.map(page => page.slug)),
         supabase.from("public_contact_items").select("item_type,value,href,is_visible").in("item_type", ["email", "phone"]),
-        supabase.from("public_pricing_plans").select("id", { count: "exact", head: true }).eq("is_visible", true),
+        supabase.from("public_pricing_plans").select("is_visible"),
       ]);
       if (pages.error || contacts.error || offers.error) throw new Error("Chargement incomplet");
       setSnapshot({
@@ -27,7 +27,8 @@ export default function AdminPublicOpeningPanel({ onEdit }: Props) {
         officialContacts: ["email", "phone"].every(type => (contacts.data ?? []).some(item =>
           item.item_type === type && item.is_visible && item.value?.trim() &&
           item.value.trim().toLowerCase() !== "à renseigner" && !isExampleContact(item))),
-        offers: offers.count ?? 0,
+        offers: (offers.data ?? []).filter(offer => offer.is_visible).length,
+        draftOffers: (offers.data ?? []).filter(offer => !offer.is_visible).length,
       });
     } catch {
       setError(true);
@@ -54,7 +55,7 @@ export default function AdminPublicOpeningPanel({ onEdit }: Props) {
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-semibold">Informations et confidentialité — validation à consigner</h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">Compléter l’identité de l’exploitant, les contacts, les durées de conservation et les informations sur les prestataires et transferts. Faire relire les textes et vérifier les formalités applicables avant l’ouverture.</p></div>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-semibold">Offres et paiements — décision à consigner</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-700">{snapshot.offers} offre(s) visible(s). Confirmer le contenu, les tarifs, le calendrier, les moyens de paiement et les conditions d’annulation avant toute souscription payante. Le suivi d’abonnement reste administratif.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-700">{snapshot.offers} offre(s) visible(s) et {snapshot.draftOffers} brouillon(s) à relire. Confirmer le contenu, les tarifs, le calendrier, les moyens de paiement et les conditions d’annulation avant toute souscription payante. Le suivi d’abonnement reste administratif.</p>
         <Link className="mt-3 inline-block font-semibold text-blue-700" to="/app/admin/subscriptions">Gérer les offres et abonnements →</Link></div>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h3 className="font-semibold">Sauvegarde et restauration — preuve à consigner</h3>
         <p className="mt-2 text-sm leading-6 text-slate-700">Vérifier une sauvegarde récente de la base et des documents, puis une restauration dans une cible isolée. La publication du code ne valide pas la récupération des données.</p></div>

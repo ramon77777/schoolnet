@@ -446,8 +446,8 @@ export default function AdminPublicPricingEditor({
     setForm({...EMPTY_FORM, name:proposal.name, slug:proposal.slug, description:proposal.description,
       priceAmount:proposal.amount===null?"":String(proposal.amount), billingPeriod:proposal.period,
       featuresText:proposal.features.join("\n"), audience:proposal.audience, maxLearners:proposal.maxLearners,
-      billingMonths:proposal.months, ctaLabel:proposal.audience==="discovery"?"Découvrir SCHOOLNET":"Demander cette offre",
-      ctaPath:proposal.audience==="discovery"?"/bibliotheque":"/contact", sortOrder:Math.max(0,...plans.map(p=>p.sort_order))+10});
+      billingMonths:proposal.months, ctaLabel:proposal.ctaLabel,
+      ctaPath:proposal.ctaPath, sortOrder:Math.max(0,...plans.map(p=>p.sort_order))+10});
     setError(null); setSuccess(null); setShowEditor(true);
   }
 
@@ -798,11 +798,18 @@ export default function AdminPublicPricingEditor({
   return (
     <>
       <section className="sn-card mb-5 space-y-4 p-5" aria-label="Propositions d’offres SCHOOLNET">
-        <div><h2 className="text-lg font-bold text-slate-900">Propositions de départ</h2><p className="mt-1 text-sm text-slate-600">Ces tarifs sont des bases de travail à ajuster aux coûts d’enseignement et de vidéo. Choisissez un modèle, modifiez-le et enregistrez-le en brouillon ou publiez-le. Aucun paiement n’est déclenché.</p></div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{schoolnetOfferProposals.map(p=><article className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={p.slug}>
-          <h3 className="font-bold">{p.name}</h3><p className="mt-1 text-lg font-extrabold text-blue-700">{p.amount===null?"Sur devis":p.amount===0?"Gratuit":new Intl.NumberFormat("fr-FR").format(p.amount)+" FCFA"}</p>
-          {p.amount!==null && p.amount>0 && <p className="text-xs text-slate-500">{p.period}</p>}<p className="my-3 text-sm text-slate-600">{p.description}</p>
-          <button type="button" className="sn-btn-ghost text-sm" onClick={()=>openProposal(p)}>{plans.some(x=>x.slug===p.slug)?"Modifier l’offre existante":"Préparer ce modèle"}</button></article>)}</div>
+        <div><h2 className="text-lg font-bold text-slate-900">Formules de lancement</h2><p className="mt-1 text-sm text-slate-600">Modifiez une formule enregistrée ou préparez un modèle. Les montants proposés restent à valider avec le contenu des cours, les coûts et les conditions commerciales avant publication. Aucun paiement n’est déclenché.</p>
+          <p className="mt-2 text-sm text-slate-600">Les prestations sont organisées par les affectations de classe et le planning convenu. Le tarif ne limite pas automatiquement les fonctionnalités pédagogiques.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{schoolnetOfferProposals.map(p=>{
+          const existing = plans.find(plan=>plan.slug===p.slug);
+          const amount = existing ? (existing.price_amount===null?null:Number(existing.price_amount)) : p.amount;
+          return <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={p.slug}>
+            <h3 className="font-bold">{existing?.name ?? p.name}</h3><p className="mt-1 text-lg font-extrabold text-blue-700">{amount===null?(existing?.billing_period || "Sur devis"):amount===0?"Gratuit":new Intl.NumberFormat("fr-FR").format(amount)+" "+(existing?.currency === "XOF" || !existing ? "FCFA" : existing.currency)}</p>
+            {amount!==null && amount>0 && <p className="text-xs text-slate-500">{existing?.billing_period ?? p.period}</p>}<p className="my-3 text-sm text-slate-600">{existing ? existing.description : p.description}</p>
+            <p className="mb-3 text-xs font-semibold text-slate-500">{existing?(existing.is_visible?"Offre publiée":"Brouillon enregistré"):"Modèle à préparer"}</p>
+            <button type="button" className="sn-btn-ghost text-sm" onClick={()=>openProposal(p)}>{existing?"Modifier l’offre existante":"Préparer ce modèle"}</button>
+          </article>;
+        })}</div>
       </section>
       <section className="sn-card overflow-hidden">
         <div className="flex flex-col gap-4 border-b border-gray-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">

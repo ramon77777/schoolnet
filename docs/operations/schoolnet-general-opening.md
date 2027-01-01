@@ -2,6 +2,8 @@
 
 État au 1er janvier 2027 : préparation technique publiée ; ouverture générale et lancement payant à décider après les validations ci-dessous. Ce document est un support d’exploitation, sans modification des dossiers existants.
 
+Mise à jour SG-9 : le propriétaire a retenu **SCHOOLNET** comme nom d’exploitation. Cinq pages sont harmonisées et trois formules payantes sont enregistrées en brouillon. L’adresse reste à compléter. Voir `schoolnet-general-offers.md` pour les formules et les modalités proposées avant validation.
+
 ## 1. Informations publiques et contacts
 
 Dans **Site public → Pages**, relire l’aide, la confidentialité et les règles d’utilisation. Compléter l’identité juridique et l’adresse de l’exploitant, le responsable des traitements, la procédure pour les demandes relatives aux données, les durées de conservation par catégorie, les informations sur les prestataires et les transferts éventuels. Vérifier les formalités applicables auprès de l’autorité compétente. Consigner le nom du validateur, la date et les textes retenus.
