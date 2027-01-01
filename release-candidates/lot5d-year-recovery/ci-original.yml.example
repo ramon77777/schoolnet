@@ -1,0 +1,646 @@
+name: SCHOOLNET - Recette isolee de reprise 5.D
+on:
+  push:
+    branches:
+      - feature/schoolnet-lot5d-a-securisation-20261118
+    paths:
+      - '.github/workflows/schoolnet-lot5d-recovery-isolated.yml'
+      - 'scripts/lot5d/*recovery*'
+      - 'scripts/test-schoolnet-lot5d-recovery-*.mjs'
+      - 'src/features/enrollments/**/*Recovery*'
+      - 'src/features/admin/pages/AdminYearRollover.tsx'
+      - 'release-candidates/lot5d-year-recovery/**'
+      - 'supabase/proposals/*recovery*_SANDBOX_ONLY.sql'
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recette PostgreSQL privee et ephemere
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_recovery_postgresql17.sql
+          bash scripts/lot5d/recovery_concurrency_postgresql17.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Recette de simulation et contrats existants
+        run: node --test scripts/test-schoolnet-lot5d-year-recovery.mjs
+
+  recovery-auth:
+    name: Recuperation - vraie session Auth et HTTP isoles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+      SCHOOLNET_RECOVERY_GATEWAY: disposable-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Tests et compilation du candidat interface
+        run: |
+          npm ci --no-audit --no-fund
+          node --test scripts/test-schoolnet-lot5d-recovery-transport.mjs
+          npm run build
+      - name: Preparer uniquement la base jetable
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            test -z "$(printenv "$k" || true)"
+          done
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
+      - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE schoolnet_lot5d_recovery_ci SET search_path TO auth, public"
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          docker run --detach --name schoolnet-recovery-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci?search_path=auth,public \
+            -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=false \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:9999/health > /dev/null
+          test "$(psql -X -qAt -c "SELECT to_regclass('auth.identities') IS NOT NULL AND to_regclass('auth.sessions') IS NOT NULL AND to_regclass('identities') IS NOT NULL")" = t
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
+      - name: Tester Auth HTTP GoTrue, transport interface et transaction
+        run: node --test scripts/test-schoolnet-lot5d-recovery-auth.mjs
+      - name: Diagnostic Auth local en cas d echec
+        if: failure()
+        run: docker logs --tail 60 schoolnet-recovery-auth 2>&1 || true
+      - name: Arreter le conteneur Auth jetable
+        if: always()
+        run: docker rm -f schoolnet-recovery-auth || true
+
+  recovery-browser:
+    name: Recuperation - navigateur Chromium et catalogue reel
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+      SCHOOLNET_RECOVERY_GATEWAY: disposable-ci
+      SCHOOLNET_RECOVERY_BROWSER: catalog-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Installer et preparer la base Auth jetable
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            test -z "$(printenv "$k" || true)"
+          done
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'fixture_rest_only'; GRANT anon,authenticated TO authenticator; CREATE SCHEMA auth;"
+          npm ci --no-audit --no-fund
+      - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE schoolnet_lot5d_recovery_ci SET search_path TO auth, public"
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          docker run --detach --name schoolnet-recovery-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci?search_path=auth,public \
+            -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=false \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:9999/health > /dev/null
+          test "$(psql -X -qAt -c "SELECT to_regclass('auth.identities') IS NOT NULL AND to_regclass('auth.sessions') IS NOT NULL AND to_regclass('identities') IS NOT NULL")" = t
+          echo "BROWSER_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Reconstruire le perimetre du catalogue et les droits limites
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_catalog.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_permissions.sql
+      - name: Demarrer PostgREST local
+        run: |
+          set -euo pipefail
+          docker run --detach --name schoolnet-recovery-rest --network host \
+            -e PGRST_DB_URI=postgres://authenticator:fixture_rest_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET="$BROWSER_JWT_SECRET" -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3000 \
+            postgrest/postgrest:v12.2.3
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/ > /dev/null
+      - name: Recette interface complete dans Chromium
+        run: |
+          set -euo pipefail
+          export BROWSER_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node scripts/lot5d/recovery_browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schoolnet-recovery-browser-proof
+          path: |
+            ${{ runner.temp }}/schoolnet-browser-proof/confirmation.png
+            ${{ runner.temp }}/schoolnet-browser-proof/results.json
+          if-no-files-found: ignore
+      - name: Diagnostic local
+        if: failure()
+        run: |
+          docker logs --tail 50 schoolnet-recovery-auth 2>&1 || true
+          docker logs --tail 50 schoolnet-recovery-rest 2>&1 || true
+      - name: Arret des conteneurs jetables
+        if: always()
+        run: docker rm -f schoolnet-recovery-auth schoolnet-recovery-rest || true
+
+  recovery-main-overlay:
+    name: Recuperation - code production fixe et correctif cible
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+      SCHOOLNET_RECOVERY_GATEWAY: disposable-ci
+      SCHOOLNET_RECOVERY_BROWSER: catalog-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c2b5bb20f0cf7846277adda61ce1a75b5006fb99
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: .lot5d-candidate
+          persist-credentials: false
+      - name: Appliquer seulement le correctif cible sur main de production
+        run: |
+          bash .lot5d-candidate/release-candidates/lot5d-year-recovery/prepare-main-overlay.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Installer et preparer la base Auth jetable
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            test -z "$(printenv "$k" || true)"
+          done
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'fixture_rest_only'; GRANT anon,authenticated TO authenticator; CREATE SCHEMA auth;"
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE schoolnet_lot5d_recovery_ci SET search_path TO auth, public"
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          docker run --detach --name schoolnet-recovery-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci?search_path=auth,public \
+            -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=false \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:9999/health > /dev/null
+          test "$(psql -X -qAt -c "SELECT to_regclass('auth.identities') IS NOT NULL AND to_regclass('auth.sessions') IS NOT NULL AND to_regclass('identities') IS NOT NULL")" = t
+          echo "BROWSER_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Reconstruire le perimetre du catalogue et les droits limites
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_catalog.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_permissions.sql
+      - name: Demarrer PostgREST local
+        run: |
+          set -euo pipefail
+          docker run --detach --name schoolnet-recovery-rest --network host \
+            -e PGRST_DB_URI=postgres://authenticator:fixture_rest_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci \
+            -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET="$BROWSER_JWT_SECRET" -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3000 \
+            postgrest/postgrest:v12.2.3
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/ > /dev/null
+      - name: Recette interface complete dans Chromium
+        run: |
+          set -euo pipefail
+          export BROWSER_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node scripts/lot5d/recovery_browser.mjs
+      - name: Qualifier entree Vercel et verrou npm sur main exact
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$(git rev-parse HEAD)" = c2b5bb20f0cf7846277adda61ce1a75b5006fb99
+          d=.lot5d-candidate/release-candidates/lot5d-year-recovery/production
+          mkdir -p api/lot5d server/lot5d
+          cp "$d"/handler.mjs "$d"/connection.mjs "$d"/vercel.mjs "$d"/connection.test.mjs server/lot5d/
+          printf '%s\n' 'export {default} from "../../server/lot5d/vercel.mjs";' > api/lot5d/recovery.mjs
+          npm install --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund pg@8.16.3
+          git diff -- package.json package-lock.json > "$RUNNER_TEMP/lot5d-production-dependencies.patch"
+          echo LOT5D_LOCK_BEGIN
+          cat "$RUNNER_TEMP/lot5d-production-dependencies.patch"
+          echo LOT5D_LOCK_END
+          npm ci --no-audit --no-fund
+          npm run build
+          node --test server/lot5d/connection.test.mjs
+          node --input-type=module -e 'import entry from "./api/lot5d/recovery.mjs"; process.env.VERCEL_ENV="preview"; if((await entry.fetch(new Request("https://schoolnet-snowy.vercel.app/api/lot5d/recovery"))).status!==404)process.exit(1)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schoolnet-lot5d-production-dependency-patch
+          path: ${{ runner.temp }}/lot5d-production-dependencies.patch
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: schoolnet-recovery-main-overlay-proof
+          path: |
+            ${{ runner.temp }}/schoolnet-browser-proof/confirmation.png
+            ${{ runner.temp }}/schoolnet-browser-proof/results.json
+          if-no-files-found: ignore
+      - name: Diagnostic local
+        if: failure()
+        run: |
+          docker logs --tail 50 schoolnet-recovery-auth 2>&1 || true
+          docker logs --tail 50 schoolnet-recovery-rest 2>&1 || true
+      - name: Arret des conteneurs jetables
+        if: always()
+        run: docker rm -f schoolnet-recovery-auth schoolnet-recovery-rest || true
+
+  recovery-release:
+    name: Reprise - passerelle pg et Supabase Storage reels
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+      SCHOOLNET_RECOVERY_GATEWAY: disposable-ci
+      SCHOOLNET_RECOVERY_BROWSER: catalog-ci
+      SCHOOLNET_RELEASE_RECIPE: disposable-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Installer et preparer la base Auth jetable
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            test -z "$(printenv "$k" || true)"
+          done
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'fixture_rest_only'; GRANT anon,authenticated TO authenticator; CREATE SCHEMA auth;"
+          npm install --prefix release-candidates/lot5d-year-recovery/production --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE schoolnet_lot5d_recovery_ci SET search_path TO auth, public"
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          docker run --detach --name schoolnet-recovery-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci?search_path=auth,public \
+            -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=false \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:9999/health > /dev/null
+          test "$(psql -X -qAt -c "SELECT to_regclass('auth.identities') IS NOT NULL AND to_regclass('auth.sessions') IS NOT NULL AND to_regclass('identities') IS NOT NULL")" = t
+          echo "BROWSER_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Reconstruire le perimetre du catalogue et les droits limites
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_catalog.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_session_gateway_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_permissions.sql
+
+      - name: Demarrer le vrai service Storage avec des fichiers ephemeres
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE service_role BYPASSRLS;"
+          docker run --detach --name schoolnet-recovery-storage --network host \
+            -e DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci \
+            -e AUTH_JWT_SECRET="$BROWSER_JWT_SECRET" -e AUTH_JWT_ALGORITHM=HS256 -e DB_INSTALL_ROLES=true \
+            -e SERVER_PORT=5000 -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/var/lib/storage \
+            -e GLOBAL_S3_BUCKET=schoolnet-fixture -e STORAGE_S3_BUCKET=schoolnet-fixture \
+            -e TENANT_ID=schoolnet-fixture -e REGION=local -e FILE_SIZE_LIMIT=10485760 \
+            -e STORAGE_PUBLIC_URL=http://127.0.0.1:5000 -e ENABLE_IMAGE_TRANSFORMATION=false \
+            supabase/storage-api:v1.98.7
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5000/status > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5000/status > /dev/null
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_release_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_storage_SANDBOX_ONLY.sql
+      - name: Recette HTTP du fichier binaire et de la passerelle pg
+        run: node release-candidates/lot5d-year-recovery/production/recipe.mjs
+      - name: Diagnostic local
+        if: failure()
+        run: |
+          docker logs --tail 50 schoolnet-recovery-auth 2>&1 || true
+          docker logs --tail 60 schoolnet-recovery-storage 2>&1 || true
+      - name: Arret des conteneurs jetables
+        if: always()
+        run: docker rm -f schoolnet-recovery-auth schoolnet-recovery-storage || true
+
+  recovery-managed-release:
+    name: Reprise - candidat DDL, roles geres et Storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: lot5d_ci_platform
+          POSTGRES_PASSWORD: platform_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lot5d_ci_platform -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+      SCHOOLNET_RECOVERY_GATEWAY: disposable-ci
+      SCHOOLNET_RECOVERY_BROWSER: catalog-ci
+      SCHOOLNET_RELEASE_RECIPE: disposable-ci
+      SCHOOLNET_MANAGED_RECIPE: managed-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Installer et preparer la base Auth jetable
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            test -z "$(printenv "$k" || true)"
+          done
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          PGUSER=lot5d_ci_platform PGPASSWORD=platform_fixture_only psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE postgres LOGIN SUPERUSER PASSWORD 'schoolnet_fixture_only'; ALTER DATABASE schoolnet_lot5d_recovery_ci OWNER TO postgres;"
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'fixture_rest_only'; GRANT anon,authenticated TO authenticator; CREATE SCHEMA auth;"
+          npm install --prefix release-candidates/lot5d-year-recovery/production --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pg@8.16.3
+      - name: Demarrer le vrai Supabase Auth GoTrue sur la base de recette
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE postgres IN DATABASE schoolnet_lot5d_recovery_ci SET search_path TO auth, public"
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          docker run --detach --name schoolnet-recovery-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+            -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_DB_DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci?search_path=auth,public \
+            -e GOTRUE_JWT_SECRET="$secret" -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+            -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED=false \
+            supabase/gotrue:v2.199.0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9999/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:9999/health > /dev/null
+          test "$(psql -X -qAt -c "SELECT to_regclass('auth.identities') IS NOT NULL AND to_regclass('auth.sessions') IS NOT NULL AND to_regclass('identities') IS NOT NULL")" = t
+          echo "BROWSER_JWT_SECRET=$secret" >> "$GITHUB_ENV"
+      - name: Reconstruire le perimetre du catalogue et les droits limites
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_browser_catalog.sql
+
+
+      - name: Demarrer le vrai service Storage avec des fichiers ephemeres
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE service_role BYPASSRLS;"
+          docker run --detach --name schoolnet-recovery-storage --network host \
+            -e DATABASE_URL=postgres://postgres:schoolnet_fixture_only@127.0.0.1:5432/schoolnet_lot5d_recovery_ci \
+            -e AUTH_JWT_SECRET="$BROWSER_JWT_SECRET" -e AUTH_JWT_ALGORITHM=HS256 -e DB_INSTALL_ROLES=true \
+            -e SERVER_PORT=5000 -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/var/lib/storage \
+            -e GLOBAL_S3_BUCKET=schoolnet-fixture -e STORAGE_S3_BUCKET=schoolnet-fixture \
+            -e TENANT_ID=schoolnet-fixture -e REGION=local -e FILE_SIZE_LIMIT=10485760 \
+            -e STORAGE_PUBLIC_URL=http://127.0.0.1:5000 -e ENABLE_IMAGE_TRANSFORMATION=false \
+            supabase/storage-api:v1.98.7
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:5000/status > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5000/status > /dev/null
+          # Emulate the real managed owners. Never run this fixture on the hosted DB.
+          psql -X -v ON_ERROR_STOP=1 -f release-candidates/lot5d-year-recovery/production/managed-roles-fixture.sql
+          d=release-candidates/lot5d-year-recovery/production
+          python3 "$d/build-release-sql.py"
+          git diff --exit-code -- "$d/sql/01-application-DORMANT.sql" "$d/sql/02-storage-policies-OWNER-ONLY.sql"
+          if psql -X -v ON_ERROR_STOP=1 -f "$d/sql/01-application-DORMANT.sql"; then echo "Unauthorised install accepted"; exit 1; fi
+          PGOPTIONS="-c schoolnet.lot5d_install_authorization=reviewed-dormant-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/01-application-DORMANT.sql"
+          test "$(psql -X -qAt -c "SELECT NOT rolcanlogin FROM pg_roles WHERE rolname='lot5d_recovery_gateway'")" = t
+          test "$(psql -X -qAt -c "SELECT NOT schoolnet_private.lot5d_storage_guard_ready()")" = t
+          if PGOPTIONS="-c schoolnet.lot5d_storage_authorization=reviewed-storage-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/02-storage-policies-OWNER-ONLY.sql"; then echo "Managed owner check failed"; exit 1; fi
+          # Only the disposable superuser may switch to the managed owner for CI.
+          PGUSER=lot5d_ci_platform PGPASSWORD=platform_fixture_only PGOPTIONS="-c role=supabase_storage_admin -c schoolnet.lot5d_storage_authorization=reviewed-storage-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/02-storage-policies-OWNER-ONLY.sql"
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE schoolnet_private.lot5d_ci_before_acl AS SELECT oid,rolname FROM pg_roles WHERE rolname NOT LIKE 'pg_%' AND rolname<>'lot5d_recovery_gateway' AND has_schema_privilege(oid,'public','USAGE');"
+          PGOPTIONS="-c schoolnet.lot5d_acl_authorization=reviewed-acl-v1" psql -X -v ON_ERROR_STOP=1 -f "$d/sql/03-gateway-isolation-REVIEW-SEPARATELY.sql"
+          test "$(psql -X -qAt -c "SELECT NOT has_schema_privilege('lot5d_recovery_gateway','public','USAGE') AND has_schema_privilege('authenticated','public','USAGE') AND has_schema_privilege('anon','public','USAGE') AND has_schema_privilege('service_role','public','USAGE') AND NOT EXISTS (SELECT 1 FROM schoolnet_private.lot5d_ci_before_acl WHERE NOT has_schema_privilege(oid,'public','USAGE'))")" = t
+          # Password exists only on disposable CI; production installation keeps NOLOGIN.
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE lot5d_recovery_gateway LOGIN PASSWORD 'release_fixture_only';"
+      - name: Recette HTTP du fichier binaire et de la passerelle pg
+        run: |
+          node --test release-candidates/lot5d-year-recovery/production/connection.test.mjs
+          node release-candidates/lot5d-year-recovery/production/recipe.mjs
+      - name: Diagnostic local
+        if: failure()
+        run: |
+          docker logs --tail 50 schoolnet-recovery-auth 2>&1 || true
+          docker logs --tail 60 schoolnet-recovery-storage 2>&1 || true
+      - name: Arret des conteneurs jetables
+        if: always()
+        run: docker rm -f schoolnet-recovery-auth schoolnet-recovery-storage || true

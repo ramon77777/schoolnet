@@ -1,0 +1,112 @@
+name: SCHOOLNET V9 - Qualification isolee 5.D
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/schoolnet-v9-lot5d-isolated.yml"
+      - "scripts/lot5d/**"
+      - "scripts/test-schoolnet-lot5d-*.mjs"
+      - "server/lot5d/**"
+      - "supabase/proposals/*lot5d*SANDBOX_ONLY.sql"
+      - "supabase/migrations/20270101081624_schoolnet_sg2_sg3_free_admissions.sql"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Contrats du moteur et de la passerelle actuellement livres
+        run: >-
+          node --experimental-strip-types --test
+          scripts/test-schoolnet-lot5d-year-recovery.mjs
+          scripts/test-schoolnet-lot5d-recovery-transport.mjs
+          server/lot5d/connection.test.mjs
+          server/lot5d/handler.test.mjs
+          release-candidates/lot5d-year-recovery/production/connection.test.mjs
+  recovery-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_recovery_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: schoolnet_lot5d_recovery_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reprise historique et concurrence (PostgreSQL jetable)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_recovery_ci
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          test "$(psql -X -qAt -c 'SELECT current_database()')" = "$PGDATABASE"
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
+          bash scripts/lot5d/install_v9_sg_guards_fixture.sh
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/recovery_fixture_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261217_schoolnet_lot5d_recovery_history_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_recovery_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_v9_recovery_sg.sql
+          bash scripts/lot5d/recovery_concurrency_postgresql17.sh
+  rollover-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: schoolnet_lot5d_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: schoolnet_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolnet_lot5d_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: schoolnet_lot5d_ci
+      PGUSER: postgres
+      PGPASSWORD: schoolnet_fixture_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Passage annuel historique (PostgreSQL jetable)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          test "$PGDATABASE" = schoolnet_lot5d_ci
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          test "$(psql -X -qAt -c 'SELECT current_database()')" = "$PGDATABASE"
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/fixture_postgresql17.sql
+          bash scripts/lot5d/install_v9_sg_guards_fixture.sh
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261118_schoolnet_lot5d_ab_consolidated_SANDBOX_ONLY.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_consolidated_postgresql17.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/lot5d/test_v9_rollover_sg.sql

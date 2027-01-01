@@ -1,4 +1,4 @@
-// Production-shaped candidate. Not in api/ and not deployed.
+// Dormant production endpoint; Vercel enables it only after separate authorization.
 // HTTP contract shared with CI; authority is the database, not the client.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields=["operation","source","student","sourceYear","sourceClass","targetYear","decision","targetClass","effectiveOn"];
@@ -28,7 +28,7 @@ export function createHandler({enabled=false,origin,authUrl,anonKey,pool}){
    const auth=await fetch(authUrl,{headers:{authorization:"Bearer "+token,apikey:anonKey},redirect:"error",signal:AbortSignal.timeout(5000)});
    if(!auth.ok)return reply(auth.status>=500?503:401);
    let c,u;try{u=await auth.json();c=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));}catch{return reply(401);}
-   if(!UUID.test(u.id??"")||c.sub!==u.id||!UUID.test(c.session_id??"")||c.role!=="authenticated"||c.aud!=="authenticated"||c.is_anonymous===true||u.is_anonymous===true||!Number.isSafeInteger(c.exp)||c.exp<=Date.now()/1000)return reply(401);
+   if(!u||typeof u!=="object"||Array.isArray(u)||!c||typeof c!=="object"||Array.isArray(c)||typeof u.id!=="string"||!UUID.test(u.id)||c.sub!==u.id||typeof c.session_id!=="string"||!UUID.test(c.session_id)||c.role!=="authenticated"||c.aud!=="authenticated"||c.is_anonymous===true||u.is_anonymous===true||!Number.isSafeInteger(c.exp)||c.exp<=Date.now()/1000)return reply(401);
    const values=[u.id,c.session_id,c.exp,b.operation,b.source,b.student,b.sourceYear,b.sourceClass,b.targetYear,b.decision,b.targetClass,b.effectiveOn];
    const {rows}=await pool.query("SELECT schoolnet_private.recover_lot5d_release($1::uuid,$2::uuid,$3::bigint,$4::uuid,$5::uuid,$6::uuid,$7::uuid,$8::uuid,$9::uuid,$10::text,$11::uuid,$12::date) AS receipt",values);
    if(rows.length!==1||!rows[0].receipt)return reply(503);
