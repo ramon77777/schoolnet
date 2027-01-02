@@ -1,3 +1,4 @@
+import { resolveLibraryResource } from "../lib/bundledLibraryResources";
 import {
   useEffect,
   useMemo,
@@ -724,10 +725,7 @@ export default function PublicLibrary() {
               <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {filteredItems.map(
                   (item) => {
-                    const resourceUrl =
-                      item.file_url?.trim() ||
-                      item.external_url?.trim() ||
-                      "";
+                    const resourceUrl = resolveLibraryResource(item);
 
                     const coverImage =
                       getAutomaticImage(

@@ -1,3 +1,4 @@
+import { bundledLibraryResource } from "@/features/public/lib/bundledLibraryResources";
 import {
   useCallback,
   useEffect,
@@ -2205,6 +2206,24 @@ export default function AdminPublicLibraryEditor({
                       )}
                     </div>
                   )}
+
+                {editingItem && !editingItem.file_url?.trim() &&
+                  !editingItem.external_url?.trim() && !pendingResourceFile &&
+                  bundledLibraryResource(editingItem) && (
+                  <div className="mt-4 rounded-xl border border-emerald-100 bg-white p-4">
+                    <p className="text-sm font-semibold text-emerald-800">
+                      Fiche pédagogique incluse dans SCHOOLNET
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-gray-600">
+                      Ce PDF intégré est utilisé si aucun fichier ou lien personnalisé n’est défini.
+                      Importez un autre fichier pour le remplacer, ou masquez la ressource pour la retirer de la bibliothèque.
+                    </p>
+                    <a href={bundledLibraryResource(editingItem)} target="_blank" rel="noreferrer"
+                       className="mt-3 inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700">
+                      Ouvrir la fiche intégrée ↗
+                    </a>
+                  </div>
+                )}
 
                 {pendingResourceFile && (
                   <div className="mt-4 rounded-xl border border-blue-200 bg-white p-4">
