@@ -8,6 +8,7 @@ on:
       - "scripts/lot5d/**"
       - "src/features/enrollments/**"
       - "src/features/admin/pages/AdminYearRollover.tsx"
+      - "src/features/admin/pages/AdminSchoolYears.tsx"
       - "scripts/test-schoolnet-lot5d-*.mjs"
       - "server/lot5d/**"
       - "release-candidates/lot5d-year-recovery/production/**"
@@ -35,6 +36,7 @@ jobs:
           scripts/test-schoolnet-lot5d-scoped-annual-decisions.mjs
           scripts/test-schoolnet-lot5d-annual-gateway.mjs
           scripts/test-schoolnet-lot5d-annual-execution.mjs
+          scripts/test-schoolnet-lot5d-calendar-protection.mjs
           scripts/test-schoolnet-lot5d-recovery-transport.mjs
           server/lot5d/connection.test.mjs
           server/lot5d/handler.test.mjs
@@ -406,6 +408,10 @@ jobs:
           set -euo pipefail
           command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
           bash scripts/lot5d/dormant_annual_recipe_v9.sh
+      - name: Verrou calendrier et restauration des sauvegardes isolees
+        env:
+          PG_SERVICE_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/lot5d/calendar_protection_recipe_v9.sh
       - name: Destruction de la base de recette
         if: always()
         env:

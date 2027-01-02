@@ -1,5 +1,6 @@
 // src/features/admin/pages/AdminSchoolYears.tsx
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/lib/auth/AuthProvider";
 
@@ -64,6 +65,10 @@ function createSchoolYearErrorMessage(err: unknown): string {
       return "Cette année scolaire existe déjà.";
     }
 
+    if (code === "23P01") {
+      return "Les dates chevauchent une autre année scolaire.";
+    }
+
     if (
       code === "23514" ||
       rawMessage.includes("school_years_dates_check")
@@ -100,43 +105,6 @@ function createSchoolYearErrorMessage(err: unknown): string {
   return "Impossible de créer l’année scolaire.";
 }
 
-function deleteSchoolYearErrorMessage(err: unknown): string {
-  if (typeof err === "object" && err !== null) {
-    const maybe = err as ErrorLike;
-
-    const code = maybe.code ?? "";
-    const rawMessage = [
-      maybe.message,
-      maybe.error_description,
-      maybe.details,
-      maybe.hint,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-
-    if (
-      code === "23503" ||
-      rawMessage.includes("foreign key") ||
-      rawMessage.includes("violates foreign key constraint")
-    ) {
-      return (
-        "Cette année scolaire ne peut pas être supprimée car elle est déjà " +
-        "utilisée par une ou plusieurs classes ou d’autres données de SchoolNet."
-      );
-    }
-
-    if (
-      code === "42501" ||
-      rawMessage.includes("permission denied")
-    ) {
-      return "Vous n’avez pas l’autorisation de supprimer cette année scolaire.";
-    }
-  }
-
-  return "Impossible de supprimer cette année scolaire.";
-}
-
 function formatDate(value: string) {
   const d = new Date(value);
 
@@ -161,9 +129,6 @@ export default function AdminSchoolYears() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
-  const [activatingId, setActivatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -289,7 +254,7 @@ export default function AdminSchoolYears() {
           name: cleanName,
           starts_on: form.startsOn,
           ends_on: form.endsOn,
-          is_current: rows.length === 0,
+          is_current: false,
         });
 
       if (insertError) {
@@ -312,97 +277,6 @@ export default function AdminSchoolYears() {
     }
   }
 
-  async function setCurrentYear(row: SchoolYearRow) {
-    if (row.is_current || activatingId) {
-      return;
-    }
-
-    const ok = window.confirm(
-      `Définir "${row.name}" comme année scolaire active ?`,
-    );
-
-    if (!ok) {
-      return;
-    }
-
-    try {
-      setActivatingId(row.id);
-      setError(null);
-
-      const { error: rpcError } = await supabase.rpc(
-        "admin_set_current_school_year",
-        {
-          p_school_year_id: row.id,
-        },
-      );
-
-      if (rpcError) {
-        throw rpcError;
-      }
-
-      await loadSchoolYears();
-    } catch (err) {
-      console.error(
-        "[AdminSchoolYears] setCurrentYear error:",
-        err,
-      );
-
-      alert(
-        safeErrorMessage(
-          err,
-          "Impossible d’activer cette année scolaire.",
-        ),
-      );
-    } finally {
-      setActivatingId(null);
-    }
-  }
-
-  async function deleteSchoolYear(row: SchoolYearRow) {
-    if (row.is_current) {
-      alert(
-        "Suppression impossible.\n\n" +
-          "L’année scolaire active ne peut pas être supprimée. " +
-          "Définissez d’abord une autre année comme année active.",
-      );
-
-      return;
-    }
-
-    const ok = window.confirm(
-      `Supprimer définitivement "${row.name}" ?`,
-    );
-
-    if (!ok) {
-      return;
-    }
-
-    try {
-      setDeletingId(row.id);
-      setError(null);
-
-      const { error: deleteError } = await supabase
-        .from("school_years")
-        .delete()
-        .eq("id", row.id);
-
-      if (deleteError) {
-        throw deleteError;
-      }
-
-      await loadSchoolYears();
-    } catch (err) {
-      console.error(
-        "[AdminSchoolYears] deleteSchoolYear error:",
-        err,
-      );
-
-      alert(deleteSchoolYearErrorMessage(err));
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
   const isLoading = authLoading || loading;
 
   return (
@@ -413,8 +287,15 @@ export default function AdminSchoolYears() {
         </div>
 
         <div className="text-sm text-gray-500">
-          Gérez les périodes académiques et définissez l’année active.
+          Consultez le calendrier et préparez les années scolaires inactives.
         </div>
+      </div>
+
+      <div className="sn-card p-4 text-sm">
+        La modification, la suppression et l’activation directe sont verrouillées.
+        <Link className="sn-btn-ghost ml-2" to="/app/admin/year-rollover">
+          Consulter le passage d’année
+        </Link>
       </div>
 
       {user?.isDemo && (
@@ -432,7 +313,7 @@ export default function AdminSchoolYears() {
             </div>
 
             <div className="text-sm text-gray-500">
-              Exemple : 2026-2027.
+              La nouvelle année reste inactive.
             </div>
           </div>
 
@@ -575,36 +456,9 @@ export default function AdminSchoolYears() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="sn-btn-ghost sn-press"
-                        onClick={() => void setCurrentYear(row)}
-                        disabled={
-                          row.is_current ||
-                          activatingId !== null
-                        }
-                      >
-                        {row.is_current
-                          ? "Année active"
-                          : activatingId === row.id
-                            ? "Activation..."
-                            : "Définir active"}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="sn-btn-ghost sn-press text-red-600"
-                        onClick={() =>
-                          void deleteSchoolYear(row)
-                        }
-                        disabled={deletingId !== null}
-                      >
-                        {deletingId === row.id
-                          ? "Suppression..."
-                          : "Supprimer"}
-                      </button>
-                    </div>
+                    {!row.is_current && (
+                      <span className="sn-badge">Inactive</span>
+                    )}
                   </div>
                 </div>
               ))}
