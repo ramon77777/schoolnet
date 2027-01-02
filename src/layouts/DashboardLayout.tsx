@@ -120,7 +120,7 @@ function subtitle(
 }
 
 function isPathAllowedForRole(pathname: string, role: UserRole) {
-  if (pathname === "/app/profile" || pathname === "/app/notifications") return true;
+  if (pathname === "/app/profile" || pathname === "/app/notifications" || pathname === "/app/guides") return true;
   if (role === "admin") return pathname.startsWith("/app/admin");
   if (role === "school_admin") return pathname.startsWith("/app/school");
   if (role === "teacher") return pathname.startsWith("/app/teacher");
@@ -688,6 +688,10 @@ export default function DashboardLayout() {
             <NavLink className={navItem} to="/app/admin/settings">⚙️ Paramètres</NavLink>
           </>
         )}
+
+        <NavLink className={navItem} to="/app/guides">
+          📖 Guides d’utilisation
+        </NavLink>
 
         <NavLink className={navItem} to="/app/profile">
           👤 Mon profil

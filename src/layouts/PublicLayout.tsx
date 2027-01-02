@@ -244,13 +244,26 @@ export default function PublicLayout() {
     };
   }, []);
 
-  const navItems = useMemo(
-    () =>
-      [...navigation]
-        .filter((item) => item.is_visible && item.path !== "/inscription" && item.path !== "/auth/login")
-        .sort((a, b) => a.sort_order - b.sort_order),
-    [navigation],
-  );
+  const navItems = useMemo(() => {
+    const items = [...navigation]
+      .filter((item) => item.is_visible && item.path !== "/inscription" && item.path !== "/auth/login")
+      .sort((a, b) => a.sort_order - b.sort_order);
+    // Guides are static, public documentation, independent of CMS availability.
+    if (!items.some((item) => item.path === "/guides")) {
+      const afterHome = items.findIndex((item) => item.path === "/") + 1;
+      items.splice(afterHome, 0, {
+        id: "schoolnet-user-guides",
+        label: "Guides",
+        path: "/guides",
+        sort_order: 0,
+        is_visible: true,
+        created_at: "",
+        updated_at: "",
+        updated_by: null,
+      });
+    }
+    return items;
+  }, [navigation]);
 
   const footerGroups = useMemo(
     () =>
@@ -346,7 +359,7 @@ export default function PublicLayout() {
                 end={item.path === "/"}
                 className={({ isActive }) =>
                   [
-                    "rounded-xl px-4 py-2.5 text-sm font-bold transition",
+                    "whitespace-nowrap rounded-xl px-2.5 py-2.5 text-sm font-bold transition 2xl:px-4",
                     isHomePage
                       ? isActive
                         ? "bg-white/15 text-white backdrop-blur-md"
@@ -529,6 +542,10 @@ export default function PublicLayout() {
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <span>{bottomText}</span>
+
+              <Link to="/guides" className="font-semibold text-slate-400 transition hover:text-white">
+                Guides d’utilisation
+              </Link>
 
               <Link
                 to="/auth/login"

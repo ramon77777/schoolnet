@@ -74,7 +74,12 @@ export default function AuthLayout() {
                 <p className="mt-1 text-sm leading-6 text-gray-500">{page.description}</p>
               </div>
               <Outlet />
-              <div className="mt-8 text-xs text-gray-400">
+              <div className="mt-6 border-t border-slate-100 pt-4 text-sm">
+                <Link to="/guides" className="font-semibold text-blue-700 hover:underline">
+                  Guides d’utilisation SCHOOLNET
+                </Link>
+              </div>
+              <div className="mt-4 text-xs text-gray-400">
                 &copy; {new Date().getFullYear()} SchoolNet. Tous droits réservés.
               </div>
             </div>

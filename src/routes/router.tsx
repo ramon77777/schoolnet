@@ -112,6 +112,7 @@ import AppIndexRedirect from "./AppIndexRedirect";
 import PublicLayout from "../layouts/PublicLayout";
 import PublicHome from "../features/public/pages/PublicHome";
 import PublicLibrary from "../features/public/pages/PublicLibrary";
+import GuidesPage from "../features/public/pages/GuidesPage";
 import PublicLevels from "../features/public/pages/PublicLevels";
 import PublicPricing from "../features/public/pages/PublicPricing";
 import PublicAbout from "../features/public/pages/PublicAbout";
@@ -145,6 +146,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <PublicHome /> },
       { path: "bibliotheque", element: <PublicLibrary /> },
+      { path: "guides", element: <GuidesPage /> },
       { path: "niveaux", element: <PublicLevels /> },
       { path: "tarifs", element: <PublicPricing /> },
       { path: "a-propos", element: <PublicAbout /> },
@@ -177,6 +179,7 @@ export const router = createBrowserRouter([
           { path: "forbidden", element: <div className="sn-card p-6">⛔ Accès interdit</div> },
 
           { path: "profile", element: <MyProfile /> },
+          { path: "guides", element: <GuidesPage inDashboard /> },
           { path: "notifications", element: <NotificationsPage /> },
 
           {
