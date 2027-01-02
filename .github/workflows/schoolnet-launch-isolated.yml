@@ -35,6 +35,8 @@ jobs:
       SCHOOLNET_LAUNCH_RECIPE: disposable-ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -48,7 +50,10 @@ jobs:
           for k in SUPABASE_ACCESS_TOKEN SUPABASE_DB_URL DATABASE_URL SUPABASE_PROJECT_ID SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
             test -z "$(printenv "$k" || true)"
           done
-          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y postgresql-client)
+          if ! command -v psql || ! command -v pdftotext || ! command -v pdfinfo; then
+            sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y postgresql-client poppler-utils
+          fi
           test "$(psql -X -qAt -c 'SELECT current_database()')" = "$PGDATABASE"
           psql -X -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE ROLE authenticator NOINHERIT LOGIN PASSWORD 'fixture_rest_only'; GRANT anon,authenticated TO authenticator; CREATE SCHEMA auth; ALTER ROLE postgres IN DATABASE schoolnet_launch_fixture_ci SET search_path TO auth, public"
           npm ci --ignore-scripts --no-audit --no-fund
