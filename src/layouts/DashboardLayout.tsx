@@ -18,7 +18,8 @@ import {
 } from "@/lib/platform/usePlatformBranding";
 import { useAuth, type UserRole } from "@/lib/auth/AuthProvider";
 import { supabase } from "@/lib/supabaseClient";
-import { getDefaultPathByRole } from "@/lib/auth";
+import { clearAuthUser, getDefaultPathByRole } from "@/lib/auth";
+import { completeLogout } from "@/lib/auth/completeLogout";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
 import {canOpenPublicationPilot} from "@/features/official-documents/lib/hostedPublicationApi";
 import {operationalR25Enabled} from "@/features/official-documents/lib/r25OperationalApi";
@@ -146,6 +147,8 @@ export default function DashboardLayout() {
 
   const [mobileMenuOpen, setMobileMenuOpen] =
     useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
 
   // Sandbox-only financial menu after the scoped RPC confirms an available pilot.
   // A stale authorization is never reused for another identity; hidden tabs clear it.
@@ -235,11 +238,23 @@ export default function DashboardLayout() {
     Notification.permission === "default";
 
   const onLogout = useCallback(async () => {
-    // Nettoie le mode démo + session supabase
-    clearDemo();
-    await supabase.auth.signOut();
-    navigate("/auth/login", { replace: true });
-  }, [clearDemo, navigate]);
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(false);
+    try {
+      await completeLogout({
+        isDemo: !!user?.isDemo,
+        signOut: () => supabase.auth.signOut(),
+        clearLocal: () => { clearAuthUser(); clearDemo(); },
+        goToLogin: () => navigate("/auth/login", { replace: true }),
+      });
+    } catch {
+      // Do not imply that logout succeeded when the SDK reported an error.
+      setLogoutError(true);
+    } finally {
+      setLoggingOut(false);
+    }
+  }, [clearDemo, navigate, loggingOut, user?.isDemo]);
 
   const nav = useMemo(() => {
     if (!user) return null;
@@ -702,6 +717,7 @@ export default function DashboardLayout() {
         <button
           type="button"
           onClick={onLogout}
+          disabled={loggingOut}
           className="
             group
             w-full
@@ -758,7 +774,7 @@ export default function DashboardLayout() {
                   group-hover:text-red-700
                 "
               >
-                Déconnexion
+                {loggingOut ? "Déconnexion en cours…" : "Déconnexion"}
               </div>
 
               <div
@@ -788,9 +804,10 @@ export default function DashboardLayout() {
             →
           </div>
         </button>
+        {logoutError && <p role="alert" className="px-3 py-2 text-xs font-medium text-red-700">La déconnexion n’a pas abouti. Réessayez avant de quitter votre appareil.</p>}
       </nav>
     );
-  }, [user, onLogout, unreadCount, pendingPublicRequests, pathname, financeNavigationAllowed]);
+  }, [user, onLogout, unreadCount, pendingPublicRequests, pathname, financeNavigationAllowed, loggingOut, logoutError]);
 
   // ✅ Loading UI (évite les redirections pendant loading)
   if (loading) {
