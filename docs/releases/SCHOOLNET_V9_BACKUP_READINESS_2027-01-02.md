@@ -31,7 +31,9 @@ RLS Storage actif, 28 politiques, aucun objet sans bucket, aucune taille inconnu
 Réutiliser les deux scripts Storage de V8. Le mode historique par défaut demeure strict : 8/27/87 688 081, 3 PDF. Le nouveau mode explicite `-V9Reviewed20270102` attend le relevé révisé 9/28, même nombre d'octets, chaque bucket selon ses droits/compteurs, zéro octet uniquement pour le marqueur attendu, les 3 PDF pilotes et double inventaire avant/après. Il est refusé dès dérive ; effectuer un nouvel audit plutôt que modifier aveuglément les nombres. Windows local seulement, CI interdite ; saisie masquée locale, ancienne clé service_role strictement liée au projet, transport Storage exclusivement en consultation, aucun nouveau secret. Le mode V9 produit un nouveau dossier privé et revalide hors ligne les chemins physiques SHA-256, l'empreinte du manifeste, la totalité des octets, compteurs et contenu PDF, sans utiliser de réseau durant cette vérification. Les tests sont fictifs, aucun téléchargement réel.
 
 ## Tests locaux
-24/24 contrôles ciblés (y compris contrats V8/G.3, marqueur, rejet de dérive et altération du fichier/manifest) ; 1 262/1 262 tests de non-régression locaux ; ESLint ciblé sans erreur. Les tests de syntaxe Windows sont confiés à la CI G.3 existante, élargie à la même branche candidate.
+24/24 contrôles ciblés (y compris contrats V8/G.3, marqueur, rejet de dérive et altération du fichier/manifest) ; 1 262/1 262 tests de non-régression locaux ; ESLint ciblé sans erreur. CI G.3 existante et élargie à la même branche candidate : 1/1 job réussi, 24/24 tests, parse PowerShell 5.1 G.3 et Storage V9 réussi (sans exécution réelle). [Preuve GitHub Actions](https://github.com/ramon77777/schoolnet/actions/runs/53270803732).
+
+Commit de qualification : `718584e693959cafaf7c8c3de4039f9e69b47196`. Après audit : 3 inscriptions, 5 événements, 3 liens de registre de classe, 1 affectation, 9 buckets et 28 objets ; année active 2026-2027. Main et Vercel production READY restent au commit `72172c59921f904808460a4cb62aec3fdf639d2e`.
 
 ## Plan opérationnel proposé pour Free (à approuver)
 
