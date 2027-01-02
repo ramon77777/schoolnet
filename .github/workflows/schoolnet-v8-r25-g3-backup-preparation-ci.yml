@@ -1,9 +1,12 @@
 name: SCHOOLNET V8 R2.5 G3 - private backup preparation (parse and synthetic contracts)
 on:
   push:
-    branches: [feature/schoolnet-v8-r25-config-20261209]
+    branches: [feature/schoolnet-v8-r25-config-20261209, feature/schoolnet-v9-lot5d-ext-b-20270101]
     paths:
       - 'scripts/private-backups/Schoolnet-R25-G3-Export-Compatible.ps1'
+      - 'scripts/private-backups/Schoolnet-V8-Backup-Storage.ps1'
+      - 'scripts/private-backups/Schoolnet-V8-Backup-Storage.mjs'
+      - 'tests/consolidation/storage-backup.test.mjs'
       - 'scripts/test-schoolnet-r25-g3-backup-contract.mjs'
       - '.github/workflows/schoolnet-v8-r25-g3-backup-preparation-ci.yml'
   workflow_dispatch:
@@ -32,3 +35,9 @@ jobs:
           [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
           if ($errors.Count -ne 0) { throw "G3_PARSE_FAILED: $($errors[0])" }
           Write-Host 'G3_PS51_PARSE_OK_NO_REAL_EXECUTION'
+          $storage = Join-Path $PWD 'scripts/private-backups/Schoolnet-V8-Backup-Storage.ps1'
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($storage,[ref]$tokens,[ref]$errors)
+          if ($errors.Count -ne 0) { throw "V9_STORAGE_PARSE_FAILED: $($errors[0])" }
+          Write-Host 'V9_STORAGE_PS51_PARSE_OK_NO_REAL_EXECUTION'

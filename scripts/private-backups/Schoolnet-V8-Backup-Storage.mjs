@@ -1,6 +1,6 @@
 // Local, read-only Storage backup. Never run with real credentials in CI.
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile, lstat, realpath } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, lstat, realpath, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const ROOT = "D:\\SCHOOLNET_BACKUPS_PRIVES";
@@ -11,6 +11,40 @@ const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const fail = code => { throw new Error(code); };
 function requireValue(condition, code) { if (!condition) fail(code); }
 const order = (a,b)=>a<b?-1:a>b?1:0;
+// Reviewed metadata-only snapshot of SCHOOLNET V9 on 2027-01-02.
+// V8 remains an independent historical contract; any later drift requires a new review.
+const V8_REVIEW = {buckets:8,objects:27,bytes:87688081,pilot:3};
+export const V9_REVIEW = Object.freeze({
+  buckets:9,objects:28,bytes:87688081,pilot:3,placeholderCount:1,
+  bucketRows:Object.freeze([
+    ["assessment-instructions",false,13,3884044],
+    ["course-resources",false,3,73992757],
+    ["homework-submissions",false,4,6344380],
+    ["platform-assets",true,1,1145790],
+    ["public-library",true,2,1108221],
+    ["schoolnet-incident-evidence",false,1,0],
+    ["schoolnet-profile-avatars",false,1,1145790],
+    ["schoolnet-v2-pilot-private-pdf",false,3,67099],
+    ["student-enrollment-documents",false,0,0],
+  ].map(row=>Object.freeze(row))),
+});
+export function selectReviewedInventory(args) {
+  if(args.length===0) return V8_REVIEW;
+  requireValue(args.length===1&&args[0]==="--v9-reviewed-20270102","NO_COMMAND_LINE_CREDENTIALS");
+  return V9_REVIEW;
+}
+function checkReviewedInventory(a,expected){
+  requireValue(a.buckets.length===expected.buckets&&a.files.length===expected.objects&&a.totalBytes===expected.bytes,"STORAGE_INVENTORY_CHANGED");
+  requireValue(a.files.filter(f=>f.bucket===PILOT).length===expected.pilot,"STORAGE_PILOT_COUNT_CHANGED");
+  if(expected.bucketRows){
+    const rows=a.buckets.map(b=>[b.bucket,b.public,b.objects,b.bytes]).sort((x,y)=>order(x[0],y[0]));
+    requireValue(JSON.stringify(rows)===JSON.stringify(expected.bucketRows),"STORAGE_BUCKET_REVIEW_CHANGED");
+  }
+  if(expected.placeholderCount!==undefined){
+    const zero=a.files.filter(f=>f.bytes===0);
+    requireValue(zero.length===expected.placeholderCount&&zero.every(f=>f.bucket==="schoolnet-incident-evidence"&&f.path.split("/").at(-1)===".emptyFolderPlaceholder"),"STORAGE_ZERO_OBJECT_REVIEW_CHANGED");
+  }
+}
 const MAX_OBJECT_BYTES = 256*1024*1024;
 const MAX_TOTAL_BYTES = 2*1024*1024*1024;
 function safeSegment(name) {
@@ -63,8 +97,7 @@ export async function inventory(storage) {
 export async function copySnapshot(storage,directory,expected){
   // The caller supplies a new private directory; no existing backup overwritten.
   const a=await inventory(storage);
-  requireValue(a.buckets.length===expected.buckets&&a.files.length===expected.objects&&a.totalBytes===expected.bytes,"STORAGE_INVENTORY_CHANGED");
-  requireValue(a.files.filter(f=>f.bucket===PILOT).length===expected.pilot,"STORAGE_PILOT_COUNT_CHANGED");
+  checkReviewedInventory(a,expected);
   const objectDir=join(directory,"objects");
   await mkdir(objectDir);
   const manifest=[];
@@ -94,6 +127,46 @@ export async function copySnapshot(storage,directory,expected){
   await writeFile(join(directory,"manifest.sha256"),hash(bytes)+"  manifest.json\n",{flag:"wx",mode:0o600});
   return {objects:manifest.length,bytes:a.totalBytes,pilot:manifest.filter(f=>f.bucket===PILOT).length};
 }
+// Offline independent check of completed archive, no remote client or upload.
+export async function verifySnapshot(directory,expected){
+  const plainDir=async p=>{const st=await lstat(p);requireValue(st.isDirectory()&&!st.isSymbolicLink(),"STORAGE_ARCHIVE_DIRECTORY_INVALID");};
+  const plainFile=async (p,limit)=>{
+    const st=await lstat(p);
+    requireValue(st.isFile()&&!st.isSymbolicLink()&&st.size<=limit,"STORAGE_ARCHIVE_FILE_INVALID");
+    return readFile(p);
+  };
+  await plainDir(directory);
+  await plainDir(join(directory,"objects"));
+  requireValue(JSON.stringify((await readdir(directory)).sort())===JSON.stringify(["manifest.json","manifest.sha256","objects"]),"STORAGE_ARCHIVE_LAYOUT_INVALID");
+  const raw=await plainFile(join(directory,"manifest.json"),8*1024*1024);
+  const digest=(await plainFile(join(directory,"manifest.sha256"),256)).toString("utf8");
+  requireValue(digest===hash(raw)+"  manifest.json\n","STORAGE_MANIFEST_HASH_MISMATCH");
+  let a;try{a=JSON.parse(raw.toString("utf8"))}catch{fail("STORAGE_MANIFEST_INVALID")}
+  requireValue(a?.format==="SCHOOLNET_STORAGE_BACKUP_V1"&&a.project===PROJECT&&Number.isFinite(Date.parse(a.createdAt))&&Array.isArray(a.buckets)&&Array.isArray(a.files)&&a.files.length<=1000&&a.buckets.length<=100,"STORAGE_MANIFEST_INVALID");
+  checkReviewedInventory(a,expected);
+  const buckets=new Map(), paths=new Set(), ids=new Set(), names=new Set();
+  let total=0;
+  for(const b of a.buckets){
+    const name=safeSegment(b.bucket);
+    requireValue(!buckets.has(name)&&typeof b.public==="boolean"&&Number.isSafeInteger(b.objects)&&b.objects>=0&&Number.isSafeInteger(b.bytes)&&b.bytes>=0,"STORAGE_MANIFEST_INVALID");
+    buckets.set(name,{expected:b,objects:0,bytes:0});
+  }
+  for(const row of a.files){
+    requireValue(typeof row.path==="string"&&row.path.length<=32768,"STORAGE_MANIFEST_INVALID");
+    row.path.split("/").forEach(safeSegment);
+    const b=buckets.get(row.bucket), k=row.bucket+"\0"+row.path, filename=hash(k)+".bin";
+    requireValue(b&&!paths.has(k)&&typeof row.id==="string"&&row.id.length>0&&!ids.has(row.id)&&row.file==="objects/"+filename&&typeof row.sha256==="string"&&/^[a-f0-9]{64}$/.test(row.sha256)&&Number.isSafeInteger(row.bytes)&&row.bytes>=0&&row.bytes<=MAX_OBJECT_BYTES,"STORAGE_MANIFEST_INVALID");
+    paths.add(k);ids.add(row.id);names.add(filename);
+    const data=await plainFile(join(directory,"objects",filename),MAX_OBJECT_BYTES);
+    requireValue(data.length===row.bytes&&hash(data)===row.sha256,"STORAGE_ARCHIVE_OBJECT_HASH_MISMATCH");
+    if(row.bucket===PILOT)requireValue(row.path.match(/-([a-f0-9]{64})\.pdf$/)?.[1]===row.sha256&&data.subarray(0,5).toString("ascii")==="%PDF-","STORAGE_PILOT_HASH_MISMATCH");
+    b.objects++;b.bytes+=data.length;total+=data.length;
+    requireValue(total<=MAX_TOTAL_BYTES,"STORAGE_SIZE_LIMIT");
+  }
+  for(const b of buckets.values())requireValue(b.objects===b.expected.objects&&b.bytes===b.expected.bytes,"STORAGE_MANIFEST_TOTAL_MISMATCH");
+  requireValue(total===a.totalBytes&&JSON.stringify((await readdir(join(directory,"objects"))).sort())===JSON.stringify([...names].sort()),"STORAGE_MANIFEST_TOTAL_MISMATCH");
+  return {objects:a.files.length,bytes:total,pilot:a.files.filter(f=>f.bucket===PILOT).length};
+}
 function storageOnlyFetch(input,init={}){
   const url=new URL(typeof input==="string"||input instanceof URL?input:input.url);
   const method=(init.method??(input instanceof Request?input.method:"GET")).toUpperCase();
@@ -104,8 +177,8 @@ function storageOnlyFetch(input,init={}){
   return fetch(input,{...init,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(120000)});
 }
 async function main(){
-  requireValue(process.platform==="win32"&&process.env.CI!=="true"&&!process.stdin.isTTY,"PRIVATE_WINDOWS_STDIN_ONLY");
-  requireValue(process.argv.length===2,"NO_COMMAND_LINE_CREDENTIALS");
+  requireValue(process.platform==="win32"&&process.env.CI!=="true"&&process.env.GITHUB_ACTIONS!=="true"&&!process.stdin.isTTY,"PRIVATE_WINDOWS_STDIN_ONLY");
+  const expected=selectReviewedInventory(process.argv.slice(2));
   const root=await lstat(ROOT);
   requireValue(root.isDirectory()&&!root.isSymbolicLink()&&(await realpath(ROOT)).toLowerCase()===resolve(ROOT).toLowerCase(),"PRIVATE_DIRECTORY_REQUIRED");
   let key="";
@@ -118,11 +191,15 @@ async function main(){
   const {createClient}=await import("@supabase/supabase-js");
   const client=createClient(ORIGIN,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:storageOnlyFetch}});
   key="";
-  const directory=await mkdtemp(join(ROOT,"STORAGE_20261208_"));
-  const result=await copySnapshot(client.storage,directory,{buckets:8,objects:27,bytes:87688081,pilot:3});
-  console.log("STORAGE_BACKUP_VERIFIED="+result.objects+"/27");
+  const directory=await mkdtemp(join(ROOT,expected===V9_REVIEW?"STORAGE_V9_20270102_":"STORAGE_20261208_"));
+  const result=await copySnapshot(client.storage,directory,expected);
+  if(expected===V9_REVIEW){
+    await verifySnapshot(directory,expected);
+    console.log("STORAGE_V9_OFFLINE_ARCHIVE_HASHES_OK");
+  }
+  console.log("STORAGE_BACKUP_VERIFIED="+result.objects+"/"+expected.objects);
   console.log("STORAGE_BYTES_VERIFIED="+result.bytes);
-  console.log("PILOT_PRIVATE_PDF_SHA256_OK="+result.pilot+"/3");
+  console.log("PILOT_PRIVATE_PDF_SHA256_OK="+result.pilot+"/"+expected.pilot);
   console.log("STORAGE_RESTORE_NOT_YET_VALIDATED");
   console.log("DO_NOT_SHARE_PRIVATE_BACKUP_OR_MANIFEST");
 }
